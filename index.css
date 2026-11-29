@@ -3266,3 +3266,30 @@ details.schedule-audit-trail > summary:hover { color: #1f3a6b; }
 
 /* 11-18 3D 공간 사이트 신청 표시(촬영 뒤 15일간) */
 .three-d-badge { display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; background:#111816; color:#d9f86b; font-size:0.72rem; font-weight:900; line-height:1.5; vertical-align:middle; letter-spacing:.02em; }
+
+      /* 11-29 사장님: 작가관리·폴더 없는 업체·계약서·카톡방을 스케줄 보드 아래 가로 한 줄로 */
+      .admin-tools-row {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+      }
+      .admin-tools-col h2 { margin-top: 0; }
+      .admin-tools-col + .admin-tools-col {
+        border-left: 1px solid #e2e6ef;
+        padding-left: 20px;
+      }
+      .admin-tools-col .company-list,
+      .admin-tools-col #memberNames {
+        max-height: 260px;
+        overflow-y: auto;
+      }
+      @media (max-width: 1100px) {
+        .admin-tools-row { grid-template-columns: 1fr 1fr; }
+        .admin-tools-col:nth-child(3) { border-left: none; padding-left: 0; }
+      }
+      @media (max-width: 760px) {
+        .admin-tools-row { grid-template-columns: 1fr; }
+        .admin-tools-col + .admin-tools-col { border-left: none; padding-left: 0; border-top: 1px solid #e2e6ef; padding-top: 14px; }
+      }

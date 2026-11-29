@@ -117,48 +117,13 @@
             </div>
             <div id="tour3dReqBox" style="margin-top:10px;"></div>
           </div>
+        </article>
+
+        <!-- 11-29 사장님: 가운데 줄에 「3D 작업 완료 업체」(왼쪽에서 옮김) · 작가관리·폴더·계약서·카톡은 아래 가로줄로 -->
+        <article class="card fill-card">
           <h2>3D 작업 완료 업체</h2>
           <p class="helper" style="margin-bottom: 8px;">완성된 3D 사이트입니다. 업체에 전달하면 「전달 완료」, 유료는 입금 받으면 「입금 확인」 — 둘 다 끝나면 사라집니다.</p>
           <div id="tour3dDoneBox" class="company-list"></div>
-        </article>
-
-        <article class="card fill-card">
-          <h2>작가 관리</h2>
-          <!-- JS의 addPhotographerBtn 토글 핸들러(registerPanel 열기/닫기)와 연결 -->
-          <button id="addPhotographerBtn" class="btn-main" type="button">+ 작가 등록</button>
-          <div id="registerPanel" class="register-panel hidden">
-            <div class="input-row">
-              <span>👤</span>
-              <input id="newPhotographerName" type="text" placeholder="작가 이름 입력" />
-            </div>
-            <div class="input-row">
-              <span>📞</span>
-              <input id="newPhotographerPhone" type="text" placeholder="작가번호(연락처) 입력" />
-            </div>
-            <div class="input-row">
-              <span>🚗</span>
-              <input id="newPhotographerCar" type="text" placeholder="작가 차량번호 입력" />
-            </div>
-            <div class="actions" style="margin-top: 8px;">
-              <button id="registerPhotographerBtn" class="btn-sm primary" type="button">등록</button>
-              <button id="closePhotographerPanelBtn" class="btn-sm" type="button">완료</button>
-            </div>
-            <div id="panelPhotographerList" class="member-names"></div>
-          </div>
-          <p class="helper">등록 인원: <strong id="memberCount">2명</strong></p>
-          <div id="memberNames" class="company-list"></div>
-          <hr style="border:none;border-top:1px solid #e2e6ef;margin:16px 0;" />
-          <h2 style="margin-top:0;">폴더 없는 업체</h2>
-          <p class="helper" style="margin-bottom: 8px;">15일간 스케줄 중 업체정보관리에 「폴더연결 주소」가 없는 업체. 업체정보관리에서 폴더 URL 저장 시 자동 사라집니다.</p>
-          <div id="missingFolderCompaniesBox" class="company-list"></div>
-          <hr style="border:none;border-top:1px solid #e2e6ef;margin:16px 0;" />
-          <h2 style="margin-top:0;">전자 촬영계약서</h2>
-          <p class="helper" style="margin-bottom: 8px;">계약서 링크를 만들어 업체에 보내면, 업체가 직접 체크·서명합니다. 체결되면 문자로 자동 발송됩니다.</p>
-          <a class="btn-main" href="./contract.html?admin=1" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;">📄 계약서 만들기 · 목록</a>
-          <hr style="border:none;border-top:1px solid #e2e6ef;margin:16px 0;" />
-          <h2 style="margin-top:0;">카톡방 오픈 대기</h2>
-          <p class="helper" style="margin-bottom: 8px;">DM 문의로 아이디·비번을 발급한 업체입니다. 실제 카톡방을 개설한 뒤 「개설완료」를 누르면 목록에서 사라집니다.</p>
-          <div id="kakaoPendingBox" class="company-list"></div>
         </article>
 
         <!-- 메인(스케줄 관리) 화면에서 업체 등록 공간 숨김. 등록·관리는 상단 '업체정보관리' 탭에서. (ID는 JS 참조용으로 DOM 유지) -->
@@ -350,6 +315,50 @@
             </div>
             <button class="btn-main" type="submit" style="background:#7c4a03;background:linear-gradient(180deg,#f0a92e,#d98b0f);">+ 무료촬영 등록</button>
           </form>
+        </article>
+
+        <article class="card admin-tools-row">
+          <div class="admin-tools-col">
+            <h2>작가 관리</h2>
+            <!-- JS의 addPhotographerBtn 토글 핸들러(registerPanel 열기/닫기)와 연결 -->
+            <button id="addPhotographerBtn" class="btn-main" type="button">+ 작가 등록</button>
+            <div id="registerPanel" class="register-panel hidden">
+              <div class="input-row">
+                <span>👤</span>
+                <input id="newPhotographerName" type="text" placeholder="작가 이름 입력" />
+              </div>
+              <div class="input-row">
+                <span>📞</span>
+                <input id="newPhotographerPhone" type="text" placeholder="작가번호(연락처) 입력" />
+              </div>
+              <div class="input-row">
+                <span>🚗</span>
+                <input id="newPhotographerCar" type="text" placeholder="작가 차량번호 입력" />
+              </div>
+              <div class="actions" style="margin-top: 8px;">
+                <button id="registerPhotographerBtn" class="btn-sm primary" type="button">등록</button>
+                <button id="closePhotographerPanelBtn" class="btn-sm" type="button">완료</button>
+              </div>
+              <div id="panelPhotographerList" class="member-names"></div>
+            </div>
+            <p class="helper">등록 인원: <strong id="memberCount">2명</strong></p>
+            <div id="memberNames" class="company-list"></div>
+          </div>
+          <div class="admin-tools-col">
+            <h2 style="margin-top:0;">폴더 없는 업체</h2>
+            <p class="helper" style="margin-bottom: 8px;">15일간 스케줄 중 업체정보관리에 「폴더연결 주소」가 없는 업체. 업체정보관리에서 폴더 URL 저장 시 자동 사라집니다.</p>
+            <div id="missingFolderCompaniesBox" class="company-list"></div>
+          </div>
+          <div class="admin-tools-col">
+            <h2 style="margin-top:0;">전자 촬영계약서</h2>
+            <p class="helper" style="margin-bottom: 8px;">계약서 링크를 만들어 업체에 보내면, 업체가 직접 체크·서명합니다. 체결되면 문자로 자동 발송됩니다.</p>
+            <a class="btn-main" href="./contract.html?admin=1" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;">📄 계약서 만들기 · 목록</a>
+          </div>
+          <div class="admin-tools-col">
+            <h2 style="margin-top:0;">카톡방 오픈 대기</h2>
+            <p class="helper" style="margin-bottom: 8px;">DM 문의로 아이디·비번을 발급한 업체입니다. 실제 카톡방을 개설한 뒤 「개설완료」를 누르면 목록에서 사라집니다.</p>
+            <div id="kakaoPendingBox" class="company-list"></div>
+          </div>
         </article>
 
         <article class="card my-schedule-card">
