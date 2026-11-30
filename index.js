@@ -18149,7 +18149,9 @@ ${folderBtn}
             lines.push(`■ ${co}`);
             list.forEach((m) => {
               const d = formatYmdToMdSlash(String(m.date || ""));
-              lines.push(`  · ${d} 3D (${stLabel[m.status] || m.status || "-"}) ${won(TOUR3D_PRICE)}`);
+              // 11-30 사장님 「완성·사진대기 같은 상태 빼고 주소 10글자」
+              const addr = String(m.place || "").replace(/\s+/g, " ").trim().slice(0, 10);
+              lines.push(`  · ${d} ${addr || "-"} ${won(TOUR3D_PRICE)}`);
             });
             if (list.length > 1) lines.push(`  → ${co} 합계 ${list.length}곳 ${won(list.length * TOUR3D_PRICE)}`);
             lines.push("");
