@@ -18128,6 +18128,39 @@ ${folderBtn}
         }
         return `<button type="button" data-action="tour3dPayMark" data-id="${id}" style="flex:0 0 auto;font-size:0.74em;font-weight:800;color:#9a3412;background:#ffedd5;border:1px solid #fdba74;border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;">입금 확인</button>`;
       }
+      // 11-30 사장님 「입금대기인 현장들 1곳당 3만원씩 책정해서 입금확인 메시지 보낼 수 있게 — 입금요약복사 누르면 미입금 전체 내역 싹 복사」
+      const TOUR3D_PRICE = 30000;
+      async function copyTour3dUnpaidSummary() {
+        const btn = document.getElementById("tour3dPayCopyBtn");
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.tour3d_%25&select=id,payload`, { headers: KAKAO_HDR, cache: "no-store" });
+          if (!res.ok) throw new Error(String(res.status));
+          const items = (await res.json()).map((r) => r.payload || {})
+            .filter((m) => m.paid && !m.paid_at && !["deleted", "cancel", "canceled", "cancelled"].includes(String(m.status || "")))
+            .sort((a, b) => String(a.company || "").localeCompare(String(b.company || ""), "ko") || String(a.date || "").localeCompare(String(b.date || "")));
+          if (!items.length) { alert("입금 대기 중인 3D 현장이 없습니다."); return; }
+          const won = (n) => n.toLocaleString("ko-KR") + "원";
+          const stLabel = { waiting: "사진 대기", ready: "작업 대기", working: "제작 중", done: "완성", delivered: "전달 완료" };
+          const byCo = new Map();
+          items.forEach((m) => { const k = String(m.company || "-").trim(); if (!byCo.has(k)) byCo.set(k, []); byCo.get(k).push(m); });
+          const lines = ["[3D 공간 사이트 미입금 요약]", `총 ${items.length}곳 × ${won(TOUR3D_PRICE)} = ${won(items.length * TOUR3D_PRICE)}`, ""];
+          byCo.forEach((list, co) => {
+            lines.push(`■ ${co} — ${list.length}곳 · ${won(list.length * TOUR3D_PRICE)}`);
+            list.forEach((m) => {
+              const d = formatYmdToMdSlash(String(m.date || ""));
+              const place = formatReceivedAddressSnippetForUnpaidSummary(m.place || "");
+              lines.push(`  · ${d} ${place} (${stLabel[m.status] || m.status || "-"}) ${won(TOUR3D_PRICE)}${m.site_url ? " " + m.site_url : ""}`);
+            });
+          });
+          const text = lines.join("\n");
+          try { await navigator.clipboard.writeText(text); }
+          catch (_) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+          if (btn) { const o = btn.textContent; btn.textContent = `✓ ${items.length}곳 복사됨`; setTimeout(() => { btn.textContent = o; }, 2500); }
+        } catch (e) { alert("입금 요약을 만들지 못했습니다: " + (e && e.message ? e.message : e)); }
+      }
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("#tour3dPayCopyBtn")) copyTour3dUnpaidSummary();
+      });
       async function tour3dSetPaid(rowId, on) {
         const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rowId)}&select=id,payload`, { headers: KAKAO_HDR });
         if (!r.ok) throw new Error(String(r.status));
