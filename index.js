@@ -17760,7 +17760,8 @@ ${folderBtn}
             (r) => String(r?.scheduleId || "").trim() && String(r?.scheduleId || "").trim() === String(item?.customerScheduleId || "").trim()
           );
           let freeShootStrip = "";
-          if (fsRow) {
+          // 11-30 사장님 「무료촬영에서 안내하기·계약성공·계약실패 버튼은 없애」 — 대시보드 줄에서는 숨김(무료촬영 탭 관리 기능은 그대로)
+          if (fsRow && false) {
             const fsid = escapeHtml(fsRow.id);
             if (fsRow.status === "success") {
               freeShootStrip = `<span style="color:#116b3e;font-weight:800;font-size:0.8rem;white-space:nowrap;">✓ 계약성공${fsRow.couponCount ? ` ${Number(fsRow.couponCount)}회권` : ""}</span>`;
