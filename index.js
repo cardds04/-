@@ -18143,15 +18143,18 @@ ${folderBtn}
           const stLabel = { waiting: "사진 대기", ready: "작업 대기", working: "제작 중", done: "완성", delivered: "전달 완료" };
           const byCo = new Map();
           items.forEach((m) => { const k = String(m.company || "-").trim(); if (!byCo.has(k)) byCo.set(k, []); byCo.get(k).push(m); });
-          const lines = ["[3D 공간 사이트 미입금 요약]", `총 ${items.length}곳 × ${won(TOUR3D_PRICE)} = ${won(items.length * TOUR3D_PRICE)}`, ""];
+          const lines = ["[3D 공간 사이트 미입금 요약]", ""];
           byCo.forEach((list, co) => {
-            lines.push(`■ ${co} — ${list.length}곳 · ${won(list.length * TOUR3D_PRICE)}`);
+            // 11-30 사장님 「주소는 빼고 각 금액과 총금액 · 업체별 총금액은 1개면 안 넣어도 돼」
+            lines.push(`■ ${co}`);
             list.forEach((m) => {
               const d = formatYmdToMdSlash(String(m.date || ""));
-              const place = formatReceivedAddressSnippetForUnpaidSummary(m.place || "");
-              lines.push(`  · ${d} ${place} (${stLabel[m.status] || m.status || "-"}) ${won(TOUR3D_PRICE)}${m.site_url ? " " + m.site_url : ""}`);
+              lines.push(`  · ${d} 3D (${stLabel[m.status] || m.status || "-"}) ${won(TOUR3D_PRICE)}`);
             });
+            if (list.length > 1) lines.push(`  → ${co} 합계 ${list.length}곳 ${won(list.length * TOUR3D_PRICE)}`);
+            lines.push("");
           });
+          lines.push(`총 ${items.length}곳 × ${won(TOUR3D_PRICE)} = 총금액 ${won(items.length * TOUR3D_PRICE)}`);
           const text = lines.join("\n");
           try { await navigator.clipboard.writeText(text); }
           catch (_) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
