@@ -18344,15 +18344,17 @@ ${folderBtn}
               const label = { waiting: "사진완료 대기", ready: "작업 대기", done: "완성(전달 대기)", delivered: "전달 끝" }[st] || st;
               msg.style.color = "#b45309"; msg.textContent = `이미 3D 목록에 있습니다 (${label}).`; btn.disabled = false; return;
             }
-            if (!window.confirm(`${cSel.value} · ${formatYmdToMdSlash(String(r.date_key || ""))} 현장을 3D 작업 신청할까요?`)) { btn.disabled = false; msg.textContent = ""; return; }
-            const payload = { schedule_id: r.id, company: cSel.value, date: r.date_key, place: r.place, status: "waiting", paid: false, manual: true, created_at: new Date().toISOString() };
+            // 11-29 사장님 「3D 작업 신청할 때 유료인지 무료인지 선택」
+            const paid = (document.querySelector('input[name="tour3dManualPaid"]:checked') || {}).value !== "free";
+            if (!window.confirm(`${cSel.value} · ${formatYmdToMdSlash(String(r.date_key || ""))} 현장을 ${paid ? "유료" : "무료"} 3D 작업으로 신청할까요?`)) { btn.disabled = false; msg.textContent = ""; return; }
+            const payload = { schedule_id: r.id, company: cSel.value, date: r.date_key, place: r.place, status: "waiting", paid, manual: true, created_at: new Date().toISOString() };
             const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
               method: "POST",
               headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
               body: JSON.stringify([{ id: rid, payload }])
             });
             if (!res.ok) throw new Error(String(res.status));
-            msg.style.color = "#16a34a"; msg.textContent = `신청 완료 — ${cSel.value} ${formatYmdToMdSlash(String(r.date_key || ""))}`;
+            msg.style.color = "#16a34a"; msg.textContent = `신청 완료(${paid ? "유료" : "무료"}) — ${cSel.value} ${formatYmdToMdSlash(String(r.date_key || ""))}`;
             const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
             renderTour3dDoneBox().catch(() => {});
           } catch (e) {
