@@ -89,6 +89,25 @@
       body:not(.customer-lite) #pyeongSection { grid-column: 1 / -1; width: auto; }
       body.customer-lite #composeOptBox, body.customer-lite .copt-guide-new, body:not(.customer-lite) .copt-guide-old { display:none; }
       body:not(.customer-lite) #lite3dBox { display:none; }
+      /* 12-01 사장님: 추가 옵션(층·호실·마당) — 인로그 접수만, 쇼픽(lite)은 숨김 */
+      body.customer-lite #extraOptBox { display:none; }
+      #extraOptBox { border:1.5px solid var(--line,#dfe5ee); border-radius:14px; background:#fff; padding:0; }
+      #extraOptBox > summary { cursor:pointer; padding:12px 14px; font-weight:800; color:#1d2326; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+      #extraOptBox > summary::-webkit-details-marker { display:none; }
+      #extraOptBox > summary::after { content:"펼치기 ▾"; font-size:0.8rem; color:#6b7480; font-weight:600; }
+      #extraOptBox[open] > summary::after { content:"접기 ▴"; }
+      #extraOptBox .xo-body { padding:0 14px 14px; display:grid; gap:12px; }
+      #extraOptBox .xo-note { font-size:0.84rem; color:#b45309; font-weight:700; }
+      #extraOptBox .xo-group { display:grid; gap:6px; }
+      #extraOptBox .xo-title { font-size:0.9rem; font-weight:800; color:#1d2326; }
+      #extraOptBox .xo-desc { font-size:0.78rem; color:#6b7480; line-height:1.45; }
+      #extraOptBox .xo-btns { display:flex; flex-wrap:wrap; gap:6px; }
+      #extraOptBox .xo-btn { border:1.5px solid #dfe5ee; background:#fff; border-radius:999px; padding:7px 12px; font:inherit; font-size:0.86rem; cursor:pointer; }
+      #extraOptBox .xo-btn small { color:#d92d20; font-weight:800; margin-left:4px; }
+      #extraOptBox .xo-btn[aria-pressed="true"] { border-color:#1d2326; background:#1d2326; color:#fff; }
+      #extraOptBox .xo-btn[aria-pressed="true"] small { color:#d9f86b; }
+      #extraOptBox details.xo-more > summary { cursor:pointer; font-size:0.8rem; color:#3f6212; font-weight:700; }
+      #extraOptBox details.xo-more p { margin:6px 0 0; font-size:0.8rem; color:#4b5563; line-height:1.5; background:#f6f8fb; border-radius:10px; padding:8px 10px; }
       #lite3dBox { display:grid; gap:6px; }
       #lite3dBox .l3d-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; border:1.5px solid var(--line,#dfe5ee); border-radius:14px; background:#fff; font:inherit; text-align:left; cursor:pointer; transition:border-color .15s, background .15s; }
       #lite3dBox .l3d-row img { width:40px; height:40px; object-fit:contain; flex:none; }
@@ -4074,6 +4093,39 @@
                 </div>
                 <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 클릭 ▶</b></button>
               </section>
+              <!-- 12-01 사장님: 추가 옵션 — 아래에 접어 두고 펼치면 선택(인로그만 · 쇼픽 해당 없음) -->
+              <details id="extraOptBox">
+                <summary>추가 옵션 (해당하는 경우만)</summary>
+                <div class="xo-body">
+                  <p class="xo-note">해당하지 않을 경우 선택하지 않아도 됩니다. (45평 이하라도 해당되면 추가)</p>
+                  <div class="xo-group" data-group="floor">
+                    <span class="xo-title">층수 <span class="xo-desc">— 2개 층 이상일 경우 1개 층당 10만원</span></span>
+                    <div class="xo-btns">
+                      <button type="button" class="xo-btn" data-v="2" aria-pressed="false">2층<small>+10만원</small></button>
+                      <button type="button" class="xo-btn" data-v="3" aria-pressed="false">3층<small>+20만원</small></button>
+                      <button type="button" class="xo-btn" data-v="4" aria-pressed="false">4층<small>+30만원</small></button>
+                    </div>
+                  </div>
+                  <div class="xo-group" data-group="room">
+                    <span class="xo-title">호실 <span class="xo-desc">— 호실이 각기 다른 객체일 경우 1개 호실당 5만원</span></span>
+                    <div class="xo-btns">
+                      <button type="button" class="xo-btn" data-v="2" aria-pressed="false">2개 호실<small>+5만원</small></button>
+                      <button type="button" class="xo-btn" data-v="3" aria-pressed="false">3개 호실<small>+10만원</small></button>
+                      <button type="button" class="xo-btn" data-v="4" aria-pressed="false">4개 호실<small>+15만원</small></button>
+                    </div>
+                    <details class="xo-more"><summary>호실 기준 자세히 보기</summary>
+                      <p>완전히 다른 호실일 경우를 말합니다.<br />한 개의 상가 안에 있는 사무실이나 클래스룸1·2 같은 공간은 해당되지 않습니다.</p>
+                    </details>
+                  </div>
+                  <div class="xo-group" data-group="yard">
+                    <span class="xo-title">마당 있음</span>
+                    <div class="xo-btns">
+                      <button type="button" class="xo-btn" data-v="1" aria-pressed="false">마당 컷 10컷 이하<small>+5만원</small></button>
+                      <button type="button" class="xo-btn" data-v="2" aria-pressed="false">마당 컷 10컷 이상<small>+10만원</small></button>
+                    </div>
+                  </div>
+                </div>
+              </details>
               <!-- 11-19 사장님: 쇼픽 접수 화면에도 3D 공간 옵션(+3만원) -->
               <section id="lite3dBox" aria-label="3D 공간 옵션">
                 <button type="button" class="l3d-row" role="checkbox" aria-checked="false">
@@ -4090,6 +4142,7 @@
                   사진(기본): 45평 이하 15만원 · 46평 이상 20만원 · 100평 이상 25만원<br />
                   영상 추가: +10만원<br />
                   3D 공간 사이트 추가: +3만원 (영상 선택 시)<br />
+                  추가 옵션(평수와 무관): 2개 층 이상 1개 층당 +10만원 · 다른 호실 1개당 +5만원 · 마당 컷 10컷 이하 +5만원 / 10컷 이상 +10만원<br />
                   <strong>저녁 6시 이후 촬영: 추가요금 5만원</strong>
                 </div>
                 <div class="compose-price-body copt-guide-old">
@@ -6604,13 +6657,45 @@
         return { label: d ? "사진 + 영상 + 3D 공간 사이트" : v ? "사진 + 영상" : "사진", add: (v ? COMPOSE_ADD.video : 0) + (d ? COMPOSE_ADD["3d"] : 0),
                  composition: v ? "사진영상 둘다" : "사진만", memo: d ? "【3D 공간 사이트 신청】" : "" };
       }
+      /* 12-01 사장님 추가 옵션: 층(2~4층 → 층당 10만) · 호실(2~4개 → 호실당 5만) · 마당(10컷 이하 5만 / 이상 10만). 쇼픽(lite) 해당 없음 */
+      const extraOptState = { floor: 0, room: 0, yard: 0 };
+      function extraOptAdd() {
+        if (isLiteCustomerMode) return 0;
+        const f = extraOptState.floor ? (extraOptState.floor - 1) * 100000 : 0;
+        const r = extraOptState.room ? (extraOptState.room - 1) * 50000 : 0;
+        const y = extraOptState.yard === 1 ? 50000 : extraOptState.yard === 2 ? 100000 : 0;
+        return f + r + y;
+      }
+      function extraOptLabel() {
+        if (isLiteCustomerMode) return "";
+        const p = [];
+        if (extraOptState.floor) p.push(`${extraOptState.floor}층`);
+        if (extraOptState.room) p.push(`${extraOptState.room}개 호실`);
+        if (extraOptState.yard) p.push(extraOptState.yard === 1 ? "마당 10컷 이하" : "마당 10컷 이상");
+        return p.join(" · ");
+      }
+      (function initExtraOpt() {
+        const box = document.getElementById("extraOptBox"); if (!box) return;
+        box.addEventListener("click", (e) => {
+          const b = e.target.closest(".xo-btn"); if (!b) return;
+          const g = b.closest(".xo-group")?.dataset.group; if (!g) return;
+          const v = Number(b.dataset.v) || 0;
+          extraOptState[g] = extraOptState[g] === v ? 0 : v;   // 다시 누르면 해제
+          b.closest(".xo-btns").querySelectorAll(".xo-btn").forEach((x) => x.setAttribute("aria-pressed", Number(x.dataset.v) === extraOptState[g] ? "true" : "false"));
+          try { updateExpectedPaymentText(); } catch (_) {}
+        });
+        document.getElementById("customerScheduleForm")?.addEventListener("reset", () => setTimeout(() => {
+          extraOptState.floor = extraOptState.room = extraOptState.yard = 0;
+          box.querySelectorAll(".xo-btn").forEach((x) => x.setAttribute("aria-pressed", "false")); box.open = false;
+        }, 0));
+      })();
       function calcComposeOptAmount(pyeong, timeOrHour = "") {
         const sel = composeSel(); if (!sel || sel.lite3d) return null;
         const areaRaw = normalize(pyeong);
         const area = areaRaw === "45평이상" ? "46평이상" : areaRaw;
         const base = COMPOSE_PHOTO_BASE[area];
         if (!base) return null;
-        return base + sel.add + eveningSurchargeForTime(timeOrHour);
+        return base + sel.add + extraOptAdd() + eveningSurchargeForTime(timeOrHour);
       }
       function setComposeOpt(key) {
         if (key === "video") { composeState.video = !composeState.video; if (!composeState.video) composeState["3d"] = false; }
@@ -8770,7 +8855,10 @@
           const _optSel = composeSel();
           const _composition = isLiteCustomerMode ? (getShopickLiteCompositionString(user) + (_optSel && _optSel.lite3d ? " + 3D 공간 사이트(+3만원)" : "")) : (_optSel ? _optSel.label : (scheduleCompositionEl.value || "미선택"));
           const _memoRaw = normalize(document.getElementById("scheduleMemo").value);
-          const _memo = _optSel && _optSel.memo && !_memoRaw.includes(_optSel.memo) ? normalize(`${_optSel.memo} ${_memoRaw}`) : _memoRaw;
+          const _memo0 = _optSel && _optSel.memo && !_memoRaw.includes(_optSel.memo) ? normalize(`${_optSel.memo} ${_memoRaw}`) : _memoRaw;
+          const _xoLabel = extraOptLabel();
+          const _xoTag = _xoLabel ? `【추가옵션: ${_xoLabel} +${(extraOptAdd() / 10000)}만원】` : "";
+          const _memo = _xoTag && !_memo0.includes(_xoTag) ? normalize(`${_xoTag} ${_memo0}`) : _memo0;
           const _amount = isLiteCustomerMode ? null : (calcComposeOptAmount(schedulePyeongEl?.value, selectedHour) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl.value, selectedHour));
           const _amountText = _amount ? `${Number(_amount).toLocaleString()}원` : null;
           const _rows = [
@@ -8780,6 +8868,7 @@
             ["장소", place],
             _pyeong ? ["평수", _pyeong] : null,
             ["촬영구성", _composition],
+            _xoLabel ? ["추가옵션", `${_xoLabel} (+${(extraOptAdd() / 10000)}만원)`] : null,
             _amountText ? ["결제예정금액", _amountText] : null,
             // 야간(18시~) 촬영 추가요금 — 금액이 안 보이는 쇼픽 간편 접수에도 반드시 안내(10-11)
             eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null,
