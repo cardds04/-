@@ -6,6 +6,8 @@
  *  { action:"admin_pw", password }                    // 잠금 화면에서 관리자 비번
  *  { action:"session", token }                        // 고객 포털: 로그인 세션 토큰 → 비번 없이
  *  { action:"admin",   token }                        // 관리자 사이트: 관리자 토큰 → 비번 없이
+ *  { action:"pub_get", vendor }                       // 12-02 업체 화면 설정: 이 쿠키로 바꿀 수 있는지 + 지금 공개 여부
+ *  { action:"pub_set", vendor, open:true|false }       // 12-02 「아이디·비번 없이 보기 허용」 켜기/끄기(그 업체 계정·관리자만)
  * 성공 시 HttpOnly 쿠키 t3d 를 심고 { ok, vendors:[{slug,url}], adm } 반환.
  */
 const g = require("../lib/tour-gate.cjs");
@@ -49,6 +51,19 @@ module.exports = async (req, res) => {
     const prev = g.readToken(g.cookieFromReq(req)) || { vs: [], adm: 0 };
     let vs = [];
     let adm = 0;
+
+    if (action === "pub_get" || action === "pub_set") {
+      const vendor = g.norm(body.vendor);
+      if (!/^[a-z0-9-]{1,60}$/.test(vendor)) return res.status(400).json({ ok: false, error: "업체가 올바르지 않습니다." });
+      const canEdit = !!(prev.adm === 1 || (Array.isArray(prev.vs) && prev.vs.includes(vendor)));
+      if (action === "pub_get") {
+        const pub = await g.readPublic();
+        return res.status(200).json({ ok: true, canEdit, open: !!pub[vendor] });
+      }
+      if (!canEdit) return res.status(403).json({ ok: false, error: "업체 아이디로 로그인해야 바꿀 수 있습니다." });
+      const pub = await g.writePublic(vendor, !!body.open);
+      return res.status(200).json({ ok: true, canEdit, open: !!pub[vendor] });
+    }
 
     if (action === "admin_pw") {
       if (!adminPwOk(body.password)) return res.status(401).json({ ok: false, error: "비밀번호가 올바르지 않습니다." });

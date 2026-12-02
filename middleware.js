@@ -1,7 +1,7 @@
 /**
  * Vercel Routing Middleware — 3D 둘러보기 업체 페이지 잠금 (사장님 2026-11-25).
  *  /tour/                → 관리자만
- *  /tour/<업체>/          → 그 업체 촬영스케줄 계정(또는 관리자)만
+ *  /tour/<업체>/          → 그 업체 촬영스케줄 계정(또는 관리자)만 · 12-02 업체가 「아이디·비번 없이 보기 허용」을 켜면 누구나
  *  /tour/<업체>/<현장>/    → 잠금 없음(여기는 매칭 안 됨)
  * 쿠키 t3d 는 /api/tour-login 이 심는다(lib/tour-gate.cjs 와 같은 서명 방식).
  */
@@ -96,6 +96,27 @@ err.textContent=j.error||(j.ok?"이 페이지를 볼 수 있는 계정이 아닙
 </script></body></html>`;
 }
 
+// 12-02 사장님 「업체가 설정에서 아이디·비번 없이 보기 허용을 누르면 그 업체 모든 현장을 누구나」
+let pubCache = { at: 0, v: {} };
+async function publicVendors() {
+  if (Date.now() - pubCache.at < 30000) return pubCache.v;
+  try {
+    const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    if (!url || !key) return pubCache.v;
+    const r = await fetch(`${url}/rest/v1/app_state?select=payload&id=eq.tourpub_settings`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (r.ok) {
+      const rows = await r.json();
+      const p = (rows && rows[0] && rows[0].payload) || {};
+      pubCache = { at: Date.now(), v: (p && p.vendors) || {} };
+    }
+  } catch (_) {}
+  return pubCache.v;
+}
+
 export default async function middleware(req) {
   const url = new URL(req.url);
   const parts = url.pathname.split("/").filter(Boolean); // ["tour", v?, "index.html"?]
@@ -109,6 +130,7 @@ export default async function middleware(req) {
 
   const claims = await readToken(getCookie(req, "t3d"));
   if (claims && (claims.adm === 1 || (vendor && Array.isArray(claims.vs) && claims.vs.includes(vendor)))) return;
+  if (vendor && (await publicVendors())[vendor]) return;
 
   return new Response(gatePage(vendor), {
     status: 401,
