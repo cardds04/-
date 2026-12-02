@@ -20,8 +20,23 @@ a.card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.10)}
 .go{margin-top:10px;font-weight:700;color:var(--accent)}
 .fine{margin-top:26px;color:var(--muted);font-size:12px;line-height:1.5}
 </style></head><body><div class="wrap">
-<header><h1 class="co">엠제이디자인</h1><p>시공한 현장을 3D로 둘러보세요. 현장을 누르면 공간을 돌려 볼 수 있습니다.</p></header>
+<header><h1 class="co">엠제이디자인</h1><p>시공한 현장을 3D로 둘러보세요. 현장을 누르면 공간을 돌려 볼 수 있습니다.</p><button type="button" class="cpy top" data-u=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>업체 링크 복사</button></header>
 <div class="ainote" role="note" style="margin:0 0 22px;padding:16px 18px;border-radius:14px;border:2px solid #f59e0b;background:#fff7e6;color:#7a3e00;font-size:15px;line-height:1.65;display:flex;gap:12px;align-items:flex-start"><span style="font-size:26px;line-height:1">⚠️</span><div><b style="display:block;font-size:16.5px;color:#9a3412;margin-bottom:4px">AI로 만든 3D 화면입니다 — 실제와 약 90% 일치</b>실제 촬영 사진을 바탕으로 AI가 사진과 사진 사이를 이어 만든 화면이라 <b>완벽하지 않습니다.</b> 조명·가구·마감 같은 세부가 실제 현장과 다르게 보일 수 있습니다.</div></div>
-<main class="grid"><a class="card" href="hugok-18danji/"><div class="ph"><img src="hugok-18danji/p/001.webp" alt="" loading="lazy"><span class="tag">360° 둘러보기</span></div><div class="bd"><h2>일산 후곡마을 18단지</h2><div class="sub">아파트 · 2026년 11월 · 사진 57장</div><div class="rooms"><span>거실</span><span>주방</span><span>안방</span><span>작은방 1</span><span>작은방 2</span><span>현관</span><span>욕실</span></div><div class="go">현장 보기 →</div></div></a></main>
+<main class="grid"><div class="cw"><a class="card" href="hugok-18danji/"><div class="ph"><img src="hugok-18danji/p/001.webp" alt="" loading="lazy"><span class="tag">360° 둘러보기</span></div><div class="bd"><h2>일산 후곡마을 18단지</h2><div class="sub">아파트 · 2026년 11월 · 사진 57장</div><div class="rooms"><span>거실</span><span>주방</span><span>안방</span><span>작은방 1</span><span>작은방 2</span><span>현관</span><span>욕실</span></div><div class="go">현장 보기 →</div></div></a><button type="button" class="cpy" data-u="hugok-18danji/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>링크 복사</button></div></main>
 <p class="fine">실제 촬영 사진을 바탕으로 AI가 만든 화면입니다. 실제 현장과 약 90% 일치하며, 세부가 실제와 다를 수 있습니다.</p>
-</div></body></html>
+</div><style>.cw{position:relative;display:flex}.cw>a.card{flex:1}
+.cpy{display:inline-flex;align-items:center;gap:6px;padding:8px 13px 8px 11px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.cpy svg{width:16px;height:16px}.cpy:hover{filter:brightness(1.08)}
+.cw>.cpy{position:absolute;right:14px;bottom:12px}
+header .cpy.top{align-self:flex-start;margin-top:6px}
+.sharetoast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translate(-50%,-12px);z-index:90;padding:10px 16px;border-radius:999px;background:rgba(15,25,28,.9);color:#fff;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.sharetoast.on{opacity:1;transform:translate(-50%,0)}</style>
+<script>(function(){
+var base=location.origin+location.pathname.replace(/index\.html$/,""); if(!/\/$/.test(base)) base+="/";
+var t=document.createElement("div"); t.className="sharetoast"; t.setAttribute("role","status"); document.body.appendChild(t);
+function toast(s){t.textContent=s;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("on")},1800);}
+function copy(u,label){ function fb(){var a=document.createElement("textarea");a.value=u;a.setAttribute("readonly","");a.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(a);a.select();a.setSelectionRange(0,u.length);var ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();if(ok)toast(label);else window.prompt("아래 링크를 길게 눌러 복사해 주세요",u);}
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(u).then(function(){toast(label)},fb)}else fb(); }
+[].forEach.call(document.querySelectorAll(".cpy"),function(b){b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();
+  var u=base+(b.dataset.u||""); var name=b.dataset.u?((b.closest(".cw").querySelector("h2")||{}).textContent||"현장"):"업체"; copy(u, name+" 링크를 복사했어요");});});
+})();</script></body></html>
