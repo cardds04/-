@@ -5018,6 +5018,29 @@
             { word: "fur boots", pos: "n.", meaning: "Winter boots that are covered in fur to keep the feet warm." },
           ],
         },
+        {
+          // 김하준 전용 — 4학년 2학기 성취도 평가(국어) 사자성어 10개(12/7 시험 1문항). 시트 그대로: 한자·독음·뜻 + 한 글자씩 훈음
+          // 보기에서 한글로도 알아보게 word = 「한자 (독음)」
+          id: "preset_idiom_20261202_hajun_achievement",
+          rev: 1,
+          title: "12.07 성취도평가 사자성어",
+          icon: "📜",
+          kind: "idiom",
+          kidIds: ["9e43f622-d3e0-46cb-b135-f21ac0cdc17b"],
+          createdAt: new Date("2026-12-02T00:00:00+09:00").getTime(),
+          vocab: [
+            { word: "百年河淸 (백년하청)", reading: "백년하청", meaning: "중국의 넓은 황하강이 맑아지기를 기다린다는 말로, 아무리 바라고 기다려도 이루어지기 어려움을 뜻함.", kid_explain: "百 일백 백 · 年 해 년 · 河 강 이름 하 · 淸 맑을 청" },
+            { word: "不問曲直 (불문곡직)", reading: "불문곡직", meaning: "옳고 그름을 따지지 아니함.", kid_explain: "不 아니 불 · 問 물을 문 · 曲 굽을 곡 · 直 곧을 직" },
+            { word: "始終如一 (시종여일)", reading: "시종여일", meaning: "처음부터 끝까지 변함없이 한결같음.", kid_explain: "始 처음 시 · 終 끝날 종 · 如 같을 여 · 一 한 일" },
+            { word: "一場訓示 (일장훈시)", reading: "일장훈시", meaning: "한바탕 가르쳐 보이거나 타이른다는 뜻.", kid_explain: "一 한 일 · 場 마당 장 · 訓 가르칠 훈 · 示 보일 시" },
+            { word: "北風寒雪 (북풍한설)", reading: "북풍한설", meaning: "북쪽에서 불어오는 차가운 바람과 눈.", kid_explain: "北 북녘 북 · 風 바람 풍 · 寒 찰 한 · 雪 눈 설" },
+            { word: "大書特筆 (대서특필)", reading: "대서특필", meaning: "특별히 두드러지게 보이도록 글자를 크게 씀.", kid_explain: "大 큰 대 · 書 쓸 서 · 特 특별할 특 · 筆 붓 필" },
+            { word: "脣亡齒寒 (순망치한)", reading: "순망치한", meaning: "입술이 없으면 이가 시리다는 뜻.", kid_explain: "脣 입술 순 · 亡 망할 망 · 齒 이 치 · 寒 찰 한" },
+            { word: "弱肉强食 (약육강식)", reading: "약육강식", meaning: "약한 자가 강한 자에게 먹힌다는 뜻.", kid_explain: "弱 약할 약 · 肉 고기 육 · 强 강할 강 · 食 먹을 식" },
+            { word: "一字無識 (일자무식)", reading: "일자무식", meaning: "글자를 한 자도 모를 정도로 무식하다는 뜻.", kid_explain: "一 한 일 · 字 글자 자 · 無 없을 무 · 識 알 식" },
+            { word: "不知不識 (부지불식)", reading: "부지불식", meaning: "생각지도 못하고 알지도 못한다는 뜻.", kid_explain: "不 아니 부 · 知 알 지 · 不 아니 불 · 識 알 식" },
+          ],
+        },
       ];
       function getHiddenPresetIds() {
         try { const a = JSON.parse(localStorage.getItem(nsKey(HIDDEN_PRESETS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -5359,6 +5382,8 @@
               // 🎒 문법 문항: 4단계 보기를 직접 정함(대명사 Quick Practice 등) · 듣고 쓰기 제외(its/it's 처럼 소리가 같은 말)
               ...(Array.isArray(v.choices) && v.choices.length ? { choices: v.choices.map((c) => String(c)) } : {}),
               ...(v.noDictation ? { noDictation: true } : {}),
+              // 🎒 프리셋이 직접 준 쉬운 풀이(사자성어 한 글자씩 훈음 등)
+              ...(typeof v.kid_explain === "string" && v.kid_explain.trim() ? { kid_explain: v.kid_explain.trim() } : {}),
             }))
             .filter((v) => {
               if (!v.word || !v.meaning) return false;
@@ -8181,7 +8206,8 @@
               : isEnDefUnit()
                 ? "🅰️ Which English word matches this meaning?"
                 : "🔤 이 뜻의 <b>영어 단어</b>는?";
-          promptBigHtml = escapeHtml(item.meaning) + (item.kid_explain ? '<div class="kid-explain">' + escapeHtml(item.kid_explain) + '</div>' : '');
+          // 사자성어는 풀이가 한 글자씩 훈음이라 답(독음)이 보이므로 문제에서는 숨긴다
+          promptBigHtml = escapeHtml(item.meaning) + (item.kid_explain && !isIdiomUnit() ? '<div class="kid-explain">' + escapeHtml(item.kid_explain) + '</div>' : '');
           choices = shuffle(buildWordChoices(item, totalChoices).slice(0, totalChoices));
           correctVal = item.word;
           showSpeak = false;
