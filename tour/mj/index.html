@@ -39,9 +39,9 @@ a.card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.10)}
 .vsave{background:var(--accent);color:#fff}.vclose{background:var(--bg);color:var(--ink)}.vsave:disabled{opacity:.6}
 .vmsg{font-size:13px;font-weight:600;min-height:18px}</style>
 <div class="vmask" id="vmask"><form class="vcard" id="vform" role="dialog" aria-modal="true" aria-label="업체 설정">
-<h3>⚙️ 설정</h3><p>켜면 이 업체 주소만 받은 고객도 로그인 없이 <b>모든 현장</b>을 볼 수 있습니다. 바꾸려면 업체 아이디·비밀번호를 넣어 주세요.</p>
+<h3>⚙️ 설정</h3><p>켜면 이 업체 주소만 받은 고객도 로그인 없이 <b>모든 현장</b>을 볼 수 있습니다. 바꾸려면 업체 비밀번호를 넣어 주세요.</p>
 <div class="vrow"><span><b>아이디·비번 없이 보기 허용</b><br><span class="st" id="vst">확인 중…</span></span><button type="button" class="vsw" id="vsw" role="switch" aria-checked="false" aria-label="아이디·비번 없이 보기 허용"></button></div>
-<input id="vid" type="text" placeholder="아이디" autocomplete="username" required><input id="vpw" type="password" placeholder="비밀번호" autocomplete="current-password" required>
+<input id="vpw" type="password" placeholder="업체 비밀번호" autocomplete="current-password" required>
 <div class="vmsg" id="vmsg"></div><div class="vbtns"><button type="button" class="vclose">닫기</button><button type="submit" class="vsave" id="vsave">저장</button></div></form></div>
 <script>(function(){
 var m=location.pathname.match(/\/tour\/([a-z0-9-]+)\/?/); if(!m) return; var v=m[1];
@@ -50,12 +50,12 @@ var b=document.createElement("button"); b.type="button"; b.className="vsetbtn"; 
 var w=document.getElementById("vmask"), f=document.getElementById("vform"), sw=document.getElementById("vsw"), st=document.getElementById("vst"), msg=document.getElementById("vmsg"), cur=false;
 function show(o){ sw.setAttribute("aria-checked",o?"true":"false"); st.textContent=o?"지금: 허용됨 (누구나 보기)":"지금: 꺼짐 (아이디·비번 필요)"; }
 function call(x){ return fetch("/tour/_api/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(x)}).then(function(r){return r.json()}); }
-b.addEventListener("click",function(){ msg.textContent=""; w.classList.add("on"); call({action:"pub_get",vendor:v}).then(function(j){ if(j&&j.ok){cur=!!j.open; show(cur);} }).catch(function(){}); setTimeout(function(){document.getElementById("vid").focus()},50); });
+b.addEventListener("click",function(){ msg.textContent=""; w.classList.add("on"); call({action:"pub_get",vendor:v}).then(function(j){ if(j&&j.ok){cur=!!j.open; show(cur);} }).catch(function(){}); setTimeout(function(){document.getElementById("vpw").focus()},50); });
 sw.addEventListener("click",function(){ show(sw.getAttribute("aria-checked")!=="true"); st.textContent+=" → 저장을 누르면 바뀝니다"; });
 w.addEventListener("click",function(e){ if(e.target===w||e.target.classList.contains("vclose")) w.classList.remove("on"); });
 f.addEventListener("submit",function(e){ e.preventDefault(); var want=sw.getAttribute("aria-checked")==="true", s=document.getElementById("vsave");
   s.disabled=true; msg.style.color=""; msg.textContent="확인 중…";
-  call({action:"pub_set",vendor:v,open:want,loginId:document.getElementById("vid").value,password:document.getElementById("vpw").value}).then(function(j){ s.disabled=false;
+  call({action:"pub_set",vendor:v,open:want,password:document.getElementById("vpw").value}).then(function(j){ s.disabled=false;
     if(j&&j.ok){ cur=!!j.open; show(cur); document.getElementById("vpw").value=""; msg.style.color="var(--accent)"; msg.textContent=cur?"저장했습니다. 이제 누구나 모든 현장을 볼 수 있습니다.":"저장했습니다. 이제 아이디·비번이 있어야 볼 수 있습니다."; }
     else { show(cur); msg.style.color="#b42318"; msg.textContent=(j&&j.error)||"저장하지 못했습니다."; } })
   .catch(function(){ s.disabled=false; show(cur); msg.style.color="#b42318"; msg.textContent="연결이 끊겼습니다. 다시 시도해 주세요."; });

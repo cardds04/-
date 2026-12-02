@@ -7,7 +7,7 @@
  *  { action:"session", token }                        // 고객 포털: 로그인 세션 토큰 → 비번 없이
  *  { action:"admin",   token }                        // 관리자 사이트: 관리자 토큰 → 비번 없이
  *  { action:"pub_get", vendor }                       // 12-02 업체 화면 설정: 이 쿠키로 바꿀 수 있는지 + 지금 공개 여부
- *  { action:"pub_set", vendor, open, loginId, password } // 12-02 「아이디·비번 없이 보기 허용」 켜기/끄기 — 매번 그 업체 아이디·비번(또는 admin) 확인
+ *  { action:"pub_set", vendor, open, password }        // 12-02 「아이디·비번 없이 보기 허용」 켜기/끄기 — 매번 그 업체 비번(또는 관리자 비번) 확인
  * 성공 시 HttpOnly 쿠키 t3d 를 심고 { ok, vendors:[{slug,url}], adm } 반환.
  */
 const g = require("../lib/tour-gate.cjs");
@@ -60,18 +60,15 @@ module.exports = async (req, res) => {
         const pub = await g.readPublic();
         return res.status(200).json({ ok: true, canEdit, open: !!pub[vendor] });
       }
-      // 12-02 사장님 「설정은 비번 넣어야 설정할 수 있게」 — 바꿀 때마다 아이디·비번 확인(쿠키만으로는 안 됨)
-      const loginId = g.norm(body.loginId);
+      // 12-02 사장님 「설정은 비번 넣어야 설정할 수 있게」「아이디까지는 필요 없고 비번만」 — 바꿀 때마다 그 업체 비번(또는 관리자 비번) 확인
       const pw = g.norm(body.password);
-      if (!loginId || !pw) return res.status(400).json({ ok: false, error: "아이디와 비밀번호를 넣어 주세요." });
-      let allowed = loginId.toLowerCase() === "admin" && adminPwOk(pw);
+      if (!pw) return res.status(400).json({ ok: false, error: "비밀번호를 넣어 주세요." });
+      let allowed = adminPwOk(pw);
       if (!allowed) {
-        const rows = await g.fetchCompanyByLogin(loginId);
-        const row = rows.find((r) => verifyRowPassword(pw, r).ok);
-        if (!row) return res.status(401).json({ ok: false, error: "아이디 또는 비밀번호가 올바르지 않습니다." });
-        allowed = (await g.vendorsForCompany(row.name)).includes(vendor);
-        if (!allowed) return res.status(403).json({ ok: false, error: "이 업체의 아이디가 아닙니다." });
+        const rows = await g.companiesForVendor(vendor);
+        allowed = rows.some((r) => verifyRowPassword(pw, r).ok);
       }
+      if (!allowed) return res.status(401).json({ ok: false, error: "비밀번호가 올바르지 않습니다." });
       const pub = await g.writePublic(vendor, !!body.open);
       return res.status(200).json({ ok: true, canEdit, open: !!pub[vendor] });
     }
