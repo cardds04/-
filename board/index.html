@@ -2615,7 +2615,10 @@ window.dash = (() => {
         // 🆕12-02 사장님 「아직 업데이트되지 않은 30일·1일·2일은 조회수를 확인해서 예상 수익 · 날짜 옆에 예상 · 확인되면 실제 수익으로 · 예상은 아래 괄호로」
         //   rows[].est_days = 집계 전 날짜별 예상(진행 중인 날은 partial·at) · rows[].est_hist = 실제가 나온 날의 옛 예상(비교용)
         const _estOf = (r, dt) => (Array.isArray(r.est_days) ? r.est_days : []).find((e) => e && e.date === dt) || null;
-        const _estDates = [...new Set(rvRows.flatMap((r) => (Array.isArray(r.est_days) ? r.est_days : []).map((e) => e.date)))].sort().slice(-3);
+        // 🆕12-02 22시 사장님 「오늘이 12/2니까 12/1 전날 것까지만 예상으로」 — 오늘(한국 날짜) 예상 칸 빼고, 실제 칸에 이미 있는 날짜는 따로 예상 칸을 만들지 않음(그 채널 칸 안에 예상 기울임으로)
+        const _todayK = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        const _l5set = new Set(last5.map((d) => d.date));
+        const _estDates = [...new Set(rvRows.flatMap((r) => (Array.isArray(r.est_days) ? r.est_days : []).map((e) => e.date)))].filter((dt) => dt < _todayK && !_l5set.has(dt)).sort().slice(-2);
         const _estLab = (dt) => { const e = rvRows.map((r) => _estOf(r, dt)).find(Boolean); return e && e.partial ? `${dLab(dt)}(${e.at} 예상)` : `${dLab(dt)}(예상)`; };
         const _estTd = (v) => { const td = el('td', 'n', v == null ? '—' : wonFull(v)); td.style.fontStyle = 'italic'; td.style.opacity = '.8'; return td; };
         const _hist = (r, dt) => (r.est_hist && r.est_hist[dt] != null ? Number(r.est_hist[dt]) : null);
@@ -2649,13 +2652,13 @@ window.dash = (() => {
         rvRows.forEach((r) => {
           const tr = el('tr');
           const w = `uc=${enc(r.uc)}`;
-          const dcells = last5.map((d) => { const v = d[r.uc]; return v == null ? el('td', 'n uc-muted', r.last_day ? '—' : '집계 전') : _withEst(markEl(el('td', 'n', wonFull(v)), 'revenue_daily', r.uc, `date=${enc(d.date)}`), _hist(r, d.date)); })
+          const dcells = last5.map((d) => { const v = d[r.uc]; const e0 = v == null ? _estOf(r, d.date) : null; if (e0) return _estTd(e0.est); return v == null ? el('td', 'n uc-muted', r.last_day ? '—' : '집계 전') : _withEst(markEl(el('td', 'n', wonFull(v)), 'revenue_daily', r.uc, `date=${enc(d.date)}`), _hist(r, d.date)); })
             .concat(_estDates.map((dt) => { const e = _estOf(r, dt); return _estTd(e ? e.est : null); }));
           tr.append(el('td', null, (r.channel || '') + (r.stale ? ' · 이전 값' : '')), ..._msCols.map((m) => el('td', 'n', wonFull(_mv(r, m)))), ...dcells);
           body.append(tr);
         });
         tb.append(thead, body); wrap.append(tb); box.append(wrap);
-        box.append(el('p', 'uc-revnote', '유튜브는 1~2일 늦게 집계 — 실제 금액이 나온 최근 5일 + 집계 전 날짜는 「예상」(기울임 글씨) · 매시 2분 갱신'));
+        box.append(el('p', 'uc-revnote', '유튜브는 1~2일 늦게 집계 — 실제 금액이 나온 최근 5일 + 어제까지 집계 전 날짜는 「예상」(기울임 글씨 · 오늘은 넣지 않음) · 매시 2분 갱신'));
         box.append(el('p', 'uc-revnote', '예상 = 그날 늘어난 조회수 × 최근 7일 조회 1회당 수익(조회 기록이 없는 구간은 최근 7일 평균) · 실제가 나오면 금액 아래 (예상 ₩…)로 남음 · 유튜브 날짜는 미국 시간 기준이라 한국 오후 5시에 하루가 넘어감'));
         // 🆕12-02 사장님 「통합으로 모아 줘 · 일자별로 모든 채널의 (롱폼) 조회수의 합 · 숏폼 조회수의 합 · 그리고 오늘 예상 수익금 · 1시간에 한 번씩」
         //   revenue rows[].today(오늘 누적 조회 증가분 × 최근 7일 조회 1회당 수익 = 추정) · rows[].mix(날짜 × 롱폼/숏폼 조회·수익 — 유튜브 분석 API)
