@@ -1053,7 +1053,8 @@ window.dash = (() => {
   .uc-revbox { background: #fffdf4; border: 1px solid #f0d77a; border-radius: 12px; padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
   .uc-revbox-h { font-size: 14px; font-weight: 900; color: #6b4a00; }
   .uc-revwrap { overflow-x: auto; min-width: 0; }
-  .uc-revtbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .uc-revtbl { width: 100%; min-width: 62rem; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }   /* 12-02 예상 칸이 늘어 좁은 화면에서 첫 칸이 세로로 눌리지 않게 — 넘치면 가로로 밀어 봄 */
+  .uc-revtbl td:first-child { min-width: 9rem; }
   .uc-revtbl th { text-align: left; font-size: 11px; font-weight: 700; color: #8592ad; padding: 3px 6px; border-bottom: 1px solid #f0e2b0; white-space: nowrap; }
   .uc-revtbl td { padding: 3px 6px; border-bottom: 1px solid #f6edd0; color: #293452; }
   .uc-revtbl .n { text-align: right; white-space: nowrap; }
@@ -2611,13 +2612,24 @@ window.dash = (() => {
         const _ms = [...new Set(rvRows.flatMap((r) => Object.keys(r.months || {})))].sort().slice(-3);
         const _mv = (r, m) => (r.months && r.months[m] != null) ? Number(r.months[m]) : (m === r.month ? Number(r.month_total || 0) : m === r.prev_month ? Number(r.prev_month_total || 0) : 0);
         const _msCols = _ms.length ? _ms : [r0.prev_month, r0.month].filter(Boolean);
-        hr.append(el('th', null, '구분'), ..._msCols.map((m) => el('th', 'n', `${+String(m).slice(5)}월`)), ...last5.map((d) => el('th', 'n', dLab(d.date))));
+        // 🆕12-02 사장님 「아직 업데이트되지 않은 30일·1일·2일은 조회수를 확인해서 예상 수익 · 날짜 옆에 예상 · 확인되면 실제 수익으로 · 예상은 아래 괄호로」
+        //   rows[].est_days = 집계 전 날짜별 예상(진행 중인 날은 partial·at) · rows[].est_hist = 실제가 나온 날의 옛 예상(비교용)
+        const _estOf = (r, dt) => (Array.isArray(r.est_days) ? r.est_days : []).find((e) => e && e.date === dt) || null;
+        const _estDates = [...new Set(rvRows.flatMap((r) => (Array.isArray(r.est_days) ? r.est_days : []).map((e) => e.date)))].sort().slice(-3);
+        const _estLab = (dt) => { const e = rvRows.map((r) => _estOf(r, dt)).find(Boolean); return e && e.partial ? `${dLab(dt)}(${e.at} 예상)` : `${dLab(dt)}(예상)`; };
+        const _estTd = (v) => { const td = el('td', 'n', v == null ? '—' : wonFull(v)); td.style.fontStyle = 'italic'; td.style.opacity = '.8'; return td; };
+        const _hist = (r, dt) => (r.est_hist && r.est_hist[dt] != null ? Number(r.est_hist[dt]) : null);
+        const _withEst = (td, v) => { if (v != null) { const x = el('div', 'uc-muted', `(예상 ${wonFull(v)})`); x.style.fontSize = '11px'; x.style.fontWeight = '400'; td.append(x); } return td; };
+        const _sumHist = (rs, dt) => { const vs = rs.map((r) => _hist(r, dt)).filter((v) => v != null); return vs.length ? vs.reduce((a, v) => a + v, 0) : null; };
+        const _sumEst = (rs, dt) => { const vs = rs.map((r) => _estOf(r, dt)).filter(Boolean); return vs.length ? vs.reduce((a, e) => a + (Number(e.est) || 0), 0) : null; };
+        hr.append(el('th', null, '구분'), ..._msCols.map((m) => el('th', 'n', `${+String(m).slice(5)}월`)), ...last5.map((d) => el('th', 'n', dLab(d.date))), ..._estDates.map((dt) => el('th', 'n', _estLab(dt))));
         thead.append(hr);
         const body = el('tbody');
         const tr0 = el('tr', 'is-total');
         tr0.append(el('td', null, '전체'),
           ..._msCols.map((m) => el('td', 'n', wonFull(rvRows.reduce((a, r) => a + _mv(r, m), 0)))),
-          ...last5.map((d) => markEl(el('td', 'n', wonFull(d.total)), 'revenue_daily', 'total', `date=${enc(d.date)}`)));
+          ...last5.map((d) => _withEst(markEl(el('td', 'n', wonFull(d.total)), 'revenue_daily', 'total', `date=${enc(d.date)}`), _sumHist(rvRows, d.date))),
+          ..._estDates.map((dt) => _estTd(_sumEst(rvRows, dt))));
         body.append(tr0);
         // 🆕11-26 사장님 「수익을 PC별 금액과 총액으로 나눠 게시현황판에」 — 채널 이름 → 채널 키(channels) → 게시 PC(posting_split) 로 묶어 PC별 소계 줄
         const _pcName = { '사무실': '🖥 사무실', PC1: '🖥 1번 PC', '제작맥': '🖥 제작맥(2번)' };
@@ -2629,19 +2641,22 @@ window.dash = (() => {
           const sum = (f) => rs.reduce((a, r) => a + Number(f(r) || 0), 0);
           const tr = el('tr', 'is-pc');
           tr.append(el('td', null, `${_pcName[m] || '🖥 ' + m} · ${rs.map((r) => r.channel).join('·')}`), ..._msCols.map((m) => el('td', 'n', wonFull(sum((r) => _mv(r, m))))),
-            ...last5.map((d) => { const vs = rs.map((r) => d[r.uc]).filter((v) => v != null); return vs.length ? el('td', 'n', wonFull(vs.reduce((a, v) => a + Number(v), 0))) : el('td', 'n uc-muted', '—'); }));
+            ...last5.map((d) => { const vs = rs.map((r) => d[r.uc]).filter((v) => v != null); return vs.length ? _withEst(el('td', 'n', wonFull(vs.reduce((a, v) => a + Number(v), 0))), _sumHist(rs, d.date)) : el('td', 'n uc-muted', '—'); }),
+            ..._estDates.map((dt) => _estTd(_sumEst(rs, dt))));
           tr.title = 'PC별 소계 — 게시분담(게시분담.json) 기준 채널 묶음';
           body.append(tr);
         });
         rvRows.forEach((r) => {
           const tr = el('tr');
           const w = `uc=${enc(r.uc)}`;
-          const dcells = last5.map((d) => { const v = d[r.uc]; return v == null ? el('td', 'n uc-muted', r.last_day ? '—' : '집계 전') : markEl(el('td', 'n', wonFull(v)), 'revenue_daily', r.uc, `date=${enc(d.date)}`); });
+          const dcells = last5.map((d) => { const v = d[r.uc]; return v == null ? el('td', 'n uc-muted', r.last_day ? '—' : '집계 전') : _withEst(markEl(el('td', 'n', wonFull(v)), 'revenue_daily', r.uc, `date=${enc(d.date)}`), _hist(r, d.date)); })
+            .concat(_estDates.map((dt) => { const e = _estOf(r, dt); return _estTd(e ? e.est : null); }));
           tr.append(el('td', null, (r.channel || '') + (r.stale ? ' · 이전 값' : '')), ..._msCols.map((m) => el('td', 'n', wonFull(_mv(r, m)))), ...dcells);
           body.append(tr);
         });
         tb.append(thead, body); wrap.append(tb); box.append(wrap);
-        box.append(el('p', 'uc-revnote', '유튜브는 1~2일 늦게 집계 — 날짜 칸은 집계된 최근 5일 · 매일 10:00·13:00 갱신'));
+        box.append(el('p', 'uc-revnote', '유튜브는 1~2일 늦게 집계 — 실제 금액이 나온 최근 5일 + 집계 전 날짜는 「예상」(기울임 글씨) · 매시 2분 갱신'));
+        box.append(el('p', 'uc-revnote', '예상 = 그날 늘어난 조회수 × 최근 7일 조회 1회당 수익(조회 기록이 없는 구간은 최근 7일 평균) · 실제가 나오면 금액 아래 (예상 ₩…)로 남음 · 유튜브 날짜는 미국 시간 기준이라 한국 오후 5시에 하루가 넘어감'));
         // 🆕12-02 사장님 「통합으로 모아 줘 · 일자별로 모든 채널의 (롱폼) 조회수의 합 · 숏폼 조회수의 합 · 그리고 오늘 예상 수익금 · 1시간에 한 번씩」
         //   revenue rows[].today(오늘 누적 조회 증가분 × 최근 7일 조회 1회당 수익 = 추정) · rows[].mix(날짜 × 롱폼/숏폼 조회·수익 — 유튜브 분석 API)
         {
