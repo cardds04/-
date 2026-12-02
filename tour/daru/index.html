@@ -20,31 +20,47 @@ a.card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.10)}
 .go{margin-top:10px;font-weight:700;color:var(--accent)}
 .fine{margin-top:26px;color:var(--muted);font-size:12px;line-height:1.5}
 </style></head><body><div class="wrap">
-<header><h1 class="co">디자인다루</h1><p>시공한 현장을 3D로 둘러보세요. 현장을 누르면 공간을 돌려 볼 수 있습니다.</p><button type="button" class="cpy top" data-u=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>업체 링크 복사</button></header><style>.vset{margin:0 0 18px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:none;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.vset.on{display:flex}.vset b{font-size:15px}.vset p{margin:2px 0 0;color:var(--muted);font-size:13px;line-height:1.5}
-.vsw{position:relative;flex:none;width:54px;height:30px;border-radius:999px;border:0;background:#c9d1d5;cursor:pointer;transition:background .2s}
-.vsw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
-.vsw[aria-checked="true"]{background:var(--accent)}.vsw[aria-checked="true"]::after{left:27px}.vsw:disabled{opacity:.5}
-.vset .st{font-size:13px;font-weight:700;color:var(--accent);min-width:3em;text-align:right}</style>
-<div class="vset" id="vset" role="region" aria-label="업체 설정"><div><b>⚙️ 설정 · 아이디·비번 없이 보기 허용</b><p>켜면 이 페이지 주소만 받은 고객도 로그인 없이 <b>모든 현장</b>을 볼 수 있습니다. 끄면 다시 아이디·비번이 필요합니다.<br>이 설정은 업체 아이디로 들어온 분에게만 보입니다.</p></div>
-<div style="display:flex;align-items:center;gap:10px"><span class="st" id="vst"></span><button type="button" class="vsw" id="vsw" role="switch" aria-checked="false" aria-label="아이디·비번 없이 보기 허용"></button></div></div>
-<script>(function(){
-var m=location.pathname.match(/\/tour\/([a-z0-9-]+)\/?/); if(!m) return; var v=m[1];
-var box=document.getElementById("vset"), sw=document.getElementById("vsw"), st=document.getElementById("vst");
-function show(open){ sw.setAttribute("aria-checked", open?"true":"false"); st.textContent=open?"허용됨":"꺼짐"; }
-function call(b){ return fetch("/api/tour-login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(b)}).then(function(r){return r.json()}); }
-call({action:"pub_get",vendor:v}).then(function(j){ if(j&&j.ok&&j.canEdit){ box.classList.add("on"); show(j.open); } }).catch(function(){});
-sw.addEventListener("click",function(){ var want=sw.getAttribute("aria-checked")!=="true";
-  if(want && !confirm("이 업체의 모든 현장을 아이디·비번 없이 누구나 볼 수 있게 할까요?")) return;
-  sw.disabled=true; st.textContent="저장 중…";
-  call({action:"pub_set",vendor:v,open:want}).then(function(j){ sw.disabled=false; if(j&&j.ok){ show(j.open); } else { show(!want); alert((j&&j.error)||"저장하지 못했습니다."); } })
-  .catch(function(){ sw.disabled=false; show(!want); alert("연결이 끊겼습니다. 다시 시도해 주세요."); });
-});
-})();</script>
+<header><h1 class="co">디자인다루</h1><p>시공한 현장을 3D로 둘러보세요. 현장을 누르면 공간을 돌려 볼 수 있습니다.</p><button type="button" class="cpy top" data-u=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>업체 링크 복사</button></header>
 <div class="ainote" role="note" style="margin:0 0 22px;padding:16px 18px;border-radius:14px;border:2px solid #f59e0b;background:#fff7e6;color:#7a3e00;font-size:15px;line-height:1.65;display:flex;gap:12px;align-items:flex-start"><span style="font-size:26px;line-height:1">⚠️</span><div><b style="display:block;font-size:16.5px;color:#9a3412;margin-bottom:4px">AI로 만든 3D 화면입니다 — 실제와 약 90% 일치</b>실제 촬영 사진을 바탕으로 AI가 사진과 사진 사이를 이어 만든 화면이라 <b>완벽하지 않습니다.</b> 조명·가구·마감 같은 세부가 실제 현장과 다르게 보일 수 있습니다.</div></div>
 <main class="grid"><div class="cw"><a class="card" href="yongi-prugio2/"><div class="ph"><img src="yongi-prugio2/p/049.webp" alt="" loading="lazy"><span class="tag">360° 둘러보기</span></div><div class="bd"><h2>용이동 푸르지오 2차</h2><div class="sub">아파트 · 2026년 11월 · 사진 68장</div><div class="rooms"><span>거실</span><span>주방</span><span>안방</span><span>안방 욕실</span><span>작은방 1</span><span>작은방 2</span><span>욕실</span><span>현관</span></div><div class="go">현장 보기 →</div></div></a><button type="button" class="cpy" data-u="yongi-prugio2/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>링크 복사</button></div></main>
 <p class="fine">실제 촬영 사진을 바탕으로 AI가 만든 화면입니다. 실제 현장과 약 90% 일치하며, 세부가 실제와 다를 수 있습니다.</p>
-</div><style>.cw{position:relative;display:flex}.cw>a.card{flex:1}
+</div><style>.vsetbtn{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:6px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.vsetbtn:hover{border-color:var(--accent);color:var(--accent)}
+.vmask{position:fixed;inset:0;z-index:80;background:rgba(10,20,25,.45);display:none;align-items:center;justify-content:center;padding:16px}.vmask.on{display:flex}
+.vcard{width:100%;max-width:400px;background:var(--card);color:var(--ink);border-radius:18px;padding:20px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;gap:10px}
+.vcard h3{margin:0;font-size:18px}.vcard p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55}
+.vcard input{font:inherit;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;width:100%;box-sizing:border-box;background:#fff;color:#17242a}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:var(--bg)}
+.vrow b{font-size:14.5px}.vrow .st{font-size:13px;font-weight:700;color:var(--accent)}
+.vsw{position:relative;flex:none;width:54px;height:30px;border-radius:999px;border:0;background:#c9d1d5;cursor:pointer;transition:background .2s}
+.vsw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+.vsw[aria-checked="true"]{background:var(--accent)}.vsw[aria-checked="true"]::after{left:27px}
+.vbtns{display:flex;gap:8px}.vbtns button{flex:1;padding:12px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer}
+.vsave{background:var(--accent);color:#fff}.vclose{background:var(--bg);color:var(--ink)}.vsave:disabled{opacity:.6}
+.vmsg{font-size:13px;font-weight:600;min-height:18px}</style>
+<div class="vmask" id="vmask"><form class="vcard" id="vform" role="dialog" aria-modal="true" aria-label="업체 설정">
+<h3>⚙️ 설정</h3><p>켜면 이 업체 주소만 받은 고객도 로그인 없이 <b>모든 현장</b>을 볼 수 있습니다. 바꾸려면 업체 아이디·비밀번호를 넣어 주세요.</p>
+<div class="vrow"><span><b>아이디·비번 없이 보기 허용</b><br><span class="st" id="vst">확인 중…</span></span><button type="button" class="vsw" id="vsw" role="switch" aria-checked="false" aria-label="아이디·비번 없이 보기 허용"></button></div>
+<input id="vid" type="text" placeholder="아이디" autocomplete="username" required><input id="vpw" type="password" placeholder="비밀번호" autocomplete="current-password" required>
+<div class="vmsg" id="vmsg"></div><div class="vbtns"><button type="button" class="vclose">닫기</button><button type="submit" class="vsave" id="vsave">저장</button></div></form></div>
+<script>(function(){
+var m=location.pathname.match(/\/tour\/([a-z0-9-]+)\/?/); if(!m) return; var v=m[1];
+var hd=document.querySelector("header"); if(!hd) return;
+var b=document.createElement("button"); b.type="button"; b.className="vsetbtn"; b.textContent="⚙️ 설정"; hd.appendChild(b);
+var w=document.getElementById("vmask"), f=document.getElementById("vform"), sw=document.getElementById("vsw"), st=document.getElementById("vst"), msg=document.getElementById("vmsg"), cur=false;
+function show(o){ sw.setAttribute("aria-checked",o?"true":"false"); st.textContent=o?"지금: 허용됨 (누구나 보기)":"지금: 꺼짐 (아이디·비번 필요)"; }
+function call(x){ return fetch("/tour/_api/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(x)}).then(function(r){return r.json()}); }
+b.addEventListener("click",function(){ msg.textContent=""; w.classList.add("on"); call({action:"pub_get",vendor:v}).then(function(j){ if(j&&j.ok){cur=!!j.open; show(cur);} }).catch(function(){}); setTimeout(function(){document.getElementById("vid").focus()},50); });
+sw.addEventListener("click",function(){ show(sw.getAttribute("aria-checked")!=="true"); st.textContent+=" → 저장을 누르면 바뀝니다"; });
+w.addEventListener("click",function(e){ if(e.target===w||e.target.classList.contains("vclose")) w.classList.remove("on"); });
+f.addEventListener("submit",function(e){ e.preventDefault(); var want=sw.getAttribute("aria-checked")==="true", s=document.getElementById("vsave");
+  s.disabled=true; msg.style.color=""; msg.textContent="확인 중…";
+  call({action:"pub_set",vendor:v,open:want,loginId:document.getElementById("vid").value,password:document.getElementById("vpw").value}).then(function(j){ s.disabled=false;
+    if(j&&j.ok){ cur=!!j.open; show(cur); document.getElementById("vpw").value=""; msg.style.color="var(--accent)"; msg.textContent=cur?"저장했습니다. 이제 누구나 모든 현장을 볼 수 있습니다.":"저장했습니다. 이제 아이디·비번이 있어야 볼 수 있습니다."; }
+    else { show(cur); msg.style.color="#b42318"; msg.textContent=(j&&j.error)||"저장하지 못했습니다."; } })
+  .catch(function(){ s.disabled=false; show(cur); msg.style.color="#b42318"; msg.textContent="연결이 끊겼습니다. 다시 시도해 주세요."; });
+});
+})();</script><style>.cw{position:relative;display:flex}.cw>a.card{flex:1}
 .cpy{display:inline-flex;align-items:center;gap:6px;padding:8px 13px 8px 11px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
 .cpy svg{width:16px;height:16px}.cpy:hover{filter:brightness(1.08)}
 .cw>.cpy{position:absolute;right:14px;bottom:12px}
