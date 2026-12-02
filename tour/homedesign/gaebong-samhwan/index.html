@@ -714,3 +714,25 @@ z.addEventListener("touchend",function(e){ var t=e.changedTouches[0]; end(t.clie
 z.addEventListener("mousedown",function(e){ if(e.target.closest("button")) return; start(e.clientX,e.clientY,1); });
 z.addEventListener("mouseup",function(e){ end(e.clientX,e.clientY); });
 })();</script>
+<style>
+/* 12-02 사장님 「3D 현장 들어가면 링크를 복사해서 고객에게 전달할 수 있게 링크 복사 버튼」 */
+.sharebtn{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto;padding:7px 13px 7px 11px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.sharebtn:hover{filter:brightness(1.08)} .sharebtn svg{width:16px;height:16px}
+.sharetoast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translate(-50%,-12px);z-index:90;padding:10px 16px;border-radius:999px;background:rgba(15,25,28,.9);color:#fff;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.sharetoast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:520px){.sharebtn{padding:6px 10px 6px 8px;font-size:13px;gap:4px}}
+</style>
+<script>(function(){
+var top=document.querySelector("header.top"); if(!top) return;
+var url=location.origin+location.pathname.replace(/index\.html$/,"");
+var b=document.createElement("button"); b.type="button"; b.className="sharebtn"; b.setAttribute("aria-label","이 현장 링크 복사");
+b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="stxt">링크 복사</span>';
+top.appendChild(b);
+var t=document.createElement("div"); t.className="sharetoast"; t.setAttribute("role","status"); document.body.appendChild(t);
+function toast(s){ t.textContent=s; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("on")},1800); }
+function fallback(){ var a=document.createElement("textarea"); a.value=url; a.setAttribute("readonly",""); a.style.cssText="position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(a); a.select(); a.setSelectionRange(0,url.length);
+  var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} a.remove(); if(ok) toast("링크를 복사했어요"); else window.prompt("아래 링크를 길게 눌러 복사해 주세요", url); }
+b.addEventListener("click",function(){
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(url).then(function(){toast("링크를 복사했어요")},fallback); } else fallback();
+});
+})();</script>
