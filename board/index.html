@@ -2642,6 +2642,40 @@ window.dash = (() => {
         });
         tb.append(thead, body); wrap.append(tb); box.append(wrap);
         box.append(el('p', 'uc-revnote', '유튜브는 1~2일 늦게 집계 — 날짜 칸은 집계된 최근 5일 · 매일 10:00·13:00 갱신'));
+        // 🆕12-02 사장님 「통합으로 모아 줘 · 일자별로 모든 채널의 (롱폼) 조회수의 합 · 숏폼 조회수의 합 · 그리고 오늘 예상 수익금 · 1시간에 한 번씩」
+        //   revenue rows[].today(오늘 누적 조회 증가분 × 최근 7일 조회 1회당 수익 = 추정) · rows[].mix(날짜 × 롱폼/숏폼 조회·수익 — 유튜브 분석 API)
+        {
+          const nf = (v) => Number(v || 0).toLocaleString('ko-KR');
+          const tds = rvRows.map((r) => r.today).filter((t) => t && t.date);
+          if (tds.length) {
+            const est = tds.reduce((a, t) => a + (Number(t.est) || 0), 0), vw = tds.reduce((a, t) => a + (Number(t.views) || 0), 0);
+            const since = tds.map((t) => String(t.since || '')).sort()[0] || '', at = tds.map((t) => String(t.at || '')).sort().slice(-1)[0] || '';
+            const p1 = el('p', 'uc-revnote'); p1.style.fontWeight = '600';
+            p1.append(`오늘 예상 수익(추정) ${wonFull(est)} · 조회 ${nf(vw)}회 · ${since}~${at} 기준`);
+            box.append(p1);
+            box.append(el('p', 'uc-revnote', '추정 = 오늘 늘어난 채널 조회수 × 그 채널 최근 7일 조회 1회당 수익 · 실제 금액은 1~2일 뒤 집계 · 매시 갱신'));
+          }
+          const byD = {};
+          rvRows.forEach((r) => (Array.isArray(r.mix) ? r.mix : []).forEach((x) => { if (!x || !x.date) return; const t = byD[x.date] || (byD[x.date] = { date: x.date, lv: 0, lr: 0, sv: 0, sr: 0 }); ['lv', 'lr', 'sv', 'sr'].forEach((k) => { t[k] += Number(x[k]) || 0; }); }));
+          const mdays = Object.values(byD).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
+          if (mdays.length) {
+            const det = el('details', 'uc-revdays'); det.open = !!view.mixOpen;
+            det.addEventListener('toggle', () => { view.mixOpen = det.open; });
+            det.append(el('summary', null, '▸ 날짜별 조회수 대비 수익(전 채널 합 · 최근 14일)'));
+            const w3 = el('div', 'uc-revwrap'); const t3 = el('table', 'uc-revtbl');
+            const h3 = el('tr'); h3.append(el('th', null, '날짜'), el('th', 'n', '롱폼 조회'), el('th', 'n', '숏폼 조회'), el('th', 'n', '롱폼 수익'), el('th', 'n', '숏폼 수익'), el('th', 'n', '수익 합'), el('th', 'n', '천 회당(롱/숏)'));
+            const th3 = el('thead'); th3.append(h3); const b3 = el('tbody');
+            const per = (r, v) => (v ? `₩${nf(Math.round(r / v * 1000))}` : '—');
+            mdays.forEach((d) => {
+              const tr = el('tr'); const pend = d.lr + d.sr === 0;
+              tr.append(el('td', null, dLab(d.date)), el('td', 'n', nf(d.lv)), el('td', 'n', nf(d.sv)),
+                el('td', 'n', pend ? '집계 전' : wonFull(d.lr)), el('td', 'n', pend ? '집계 전' : wonFull(d.sr)), el('td', 'n is-b', pend ? '집계 전' : wonFull(d.lr + d.sr)),
+                el('td', 'n', pend ? '—' : `${per(d.lr, d.lv)} / ${per(d.sr, d.sv)}`));
+              b3.append(tr);
+            });
+            t3.append(th3, b3); w3.append(t3); det.append(w3); box.append(det);
+          }
+        }
         // ▸ 날짜별(최근 7일) — 접어 둠, 펼친 상태는 다시 그려도 유지
         const dd = dash.data('revenue_daily');
         const days = dd.status === 'ok' && Array.isArray(dd.data) ? dd.data.slice(0, 7) : [];
