@@ -18197,6 +18197,43 @@ ${folderBtn}
           alert("저장 실패: " + (e && e.message ? e.message : e)); b.disabled = false; b.textContent = old;
         }
       });
+      // 12-03 사장님 「신청된 현장 리스트에서 삭제나 수정 — 수정은 유료인지 무료인지」
+      //   삭제 = status "deleted"(행은 남김 → tour3d_jobs scan 이 접수 메모로 다시 넣지 않음)
+      async function tour3dPatch(rowId, fn) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rowId)}&select=id,payload`, { headers: KAKAO_HDR, cache: "no-store" });
+        if (!r.ok) throw new Error(String(r.status));
+        const rows = await r.json();
+        if (!rows.length) throw new Error("항목을 찾지 못했습니다");
+        const payload = { ...(rows[0].payload || {}) };
+        fn(payload);
+        payload.updated_at = new Date().toISOString();
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
+          method: "POST",
+          headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify([{ id: rowId, payload }])
+        });
+        if (!res.ok) throw new Error(String(res.status));
+      }
+      document.addEventListener("click", async (event) => {
+        const b = event.target.closest('button[data-action="tour3dReqEdit"],button[data-action="tour3dReqDel"]');
+        if (!b || b.disabled) return;
+        const name = String(b.dataset.name || "").trim();
+        const isDel = b.dataset.action === "tour3dReqDel";
+        const toPaid = !b.dataset.paid;
+        const q = isDel ? `${name} — 신청 목록에서 삭제할까요?` : `${name} — ${toPaid ? "유료" : "무료"}로 바꿀까요?`;
+        if (!window.confirm(q)) return;
+        b.disabled = true; const old = b.textContent; b.textContent = "…";
+        try {
+          await tour3dPatch(b.dataset.id, (p) => {
+            if (isDel) { p.prev_status = p.status; p.status = "deleted"; p.deleted_at = new Date().toISOString(); }
+            else { p.paid = toPaid; if (!toPaid) delete p.paid_at; }
+          });
+          tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
+          await renderTour3dDoneBox();
+        } catch (e) {
+          alert("저장 실패: " + (e && e.message ? e.message : e)); b.disabled = false; b.textContent = old;
+        }
+      });
       // 3D 업체 페이지(/tour/<업체>/)·전체 목록(/tour/)은 잠겨 있다(middleware.js).
       // 관리자는 이미 로그인했으니 관리자 토큰으로 t3d 쿠키를 받아 비번 없이 연다(2026-11-25).
       let tour3dAdminCookieToken = "";
@@ -18241,7 +18278,11 @@ ${folderBtn}
               const st = ST[m.status] || [m.status, "#475569", "#f1f5f9"];
               return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:9px 11px;background:#fff;margin-bottom:6px;display:grid;grid-template-columns:1fr auto;row-gap:5px;column-gap:8px;align-items:center;">
                 <div style="display:flex;gap:6px;align-items:center;min-width:0;">${tour3dPayBadge(m)}<strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(String(m.company || ""))}</strong></div>
-                <span style="font-size:0.78em;color:#64748b;text-align:right;">${escapeHtml(formatYmdToMdSlash(String(m.date || "")))}</span>
+                <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
+                  <span style="font-size:0.78em;color:#64748b;">${escapeHtml(formatYmdToMdSlash(String(m.date || "")))}</span>
+                  <button type="button" data-action="tour3dReqEdit" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" data-paid="${m.paid ? "1" : ""}" title="유료/무료 바꾸기" style="font-size:0.72em;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">수정</button>
+                  <button type="button" data-action="tour3dReqDel" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" title="목록에서 삭제" style="font-size:0.72em;font-weight:700;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">삭제</button>
+                </div>
                 <span style="font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${escapeHtml(shortPlace(m.place))}</span>
                 <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
                   <span style="font-size:0.74em;font-weight:800;color:${st[1]};background:${st[2]};border-radius:999px;padding:2px 9px;white-space:nowrap;">${escapeHtml(st[0])}</span>
