@@ -18320,8 +18320,8 @@ ${folderBtn}
             return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:9px 11px;background:#fff;display:grid;grid-template-columns:1fr auto;row-gap:5px;column-gap:8px;align-items:center;">
               <div style="display:flex;gap:6px;align-items:center;min-width:0;">${tour3dPayBadge(m)}${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="3D 사이트 열기" style="min-width:0;overflow:hidden;color:inherit;text-decoration:none;display:flex;">${nameHtml}</a>` : nameHtml}</div>
               <span style="font-size:0.78em;color:#64748b;text-align:right;">${escapeHtml(formatYmdToMdSlash(String(m.date || "")))}</span>
-              <span style="font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${escapeHtml(place)}</span>
-              <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
+              <span style="grid-column:1/-1;font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;" title="${escapeHtml(place)}">${escapeHtml(place)}</span>
+              <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-end;">
                 ${tour3dPayButton(m)}
                 ${url ? `<a class="btn-sm" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="3D 사이트로 이동" style="text-decoration:none;display:inline-flex;align-items:center;">이동</a>` : ""}
                 ${url ? `<button type="button" class="btn-sm" data-action="tour3dCopy" data-url="${escapeHtml(url)}" title="${escapeHtml(url)}">링크 복사</button>` : ""}
