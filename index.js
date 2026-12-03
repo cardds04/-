@@ -18282,6 +18282,7 @@ ${folderBtn}
               <span style="font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${escapeHtml(place)}</span>
               <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
                 ${tour3dPayButton(m)}
+                ${url ? `<a class="btn-sm" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="3D 사이트로 이동" style="text-decoration:none;display:inline-flex;align-items:center;">이동</a>` : ""}
                 ${url ? `<button type="button" class="btn-sm" data-action="tour3dCopy" data-url="${escapeHtml(url)}" title="${escapeHtml(url)}">링크 복사</button>` : ""}
                 ${action}
               </div>
