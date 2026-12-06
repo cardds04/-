@@ -24054,13 +24054,13 @@ ${folderBtn}
 
       function submitScheduleFromForm(ignoreLimit = false) {
         const pickedDate = `${yearEl.value}-${monthEl.value.padStart(2, "0")}-${dayEl.value.padStart(2, "0")}`;
-        // 12-06: 연도 잘못 고름 방지(푸르미 2026-12-06 이 2027 로 저장돼 문자 요일이 틀림) — 6개월 넘게 뒤면 확인
+        // 12-06 사장님 「6개월 이상 차이 나는 날짜 선택은 안 되게」(푸르미 2026-12-06 이 2027 로 저장된 사고) — 앞뒤 183일 넘으면 등록 막음
         {
           const _pd = new Date(Number(yearEl.value), Number(monthEl.value) - 1, Number(dayEl.value));
           const _days = (_pd - new Date()) / 86400000;
-          if (_days > 183) {
-            const _wd = ["일", "월", "화", "수", "목", "금", "토"][_pd.getDay()];
-            if (!confirm(`촬영일이 ${yearEl.value}년 ${Number(monthEl.value)}월 ${Number(dayEl.value)}일(${_wd})로 지금부터 ${Math.round(_days)}일 뒤예요.\n연도가 맞나요?`)) return false;
+          if (Math.abs(_days) > 183) {
+            alert(`촬영일이 ${yearEl.value}년 ${Number(monthEl.value)}월 ${Number(dayEl.value)}일로 오늘과 6개월 넘게 차이 나서 등록할 수 없어요.\n연도를 확인해 주세요.`);
+            return false;
           }
         }
         const selectedTimePreference = normalizeTimePreference(scheduleTimePreferenceRegisterEl?.value);

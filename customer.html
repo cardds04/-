@@ -8784,6 +8784,11 @@
             alert("오늘 이전 날짜는 접수할 수 없습니다.");
             return;
           }
+          // 12-06 사장님 「6개월 이상 차이 나는 날짜 선택은 안 되게」 — 오늘부터 183일 넘으면 접수 막음
+          if ((new Date(year, month - 1, day) - new Date()) / 86400000 > 183) {
+            alert(`촬영일이 ${year}년 ${month}월 ${day}일로 오늘과 6개월 넘게 차이 나서 접수할 수 없어요.\n연도를 확인해 주세요.`);
+            return;
+          }
           if (date === getTodayDateKey() || date === getTomorrowDateKey()) {
             alert("오늘과 내일 날짜는 예약 접수가 마감됩니다.\n예약을 원하시면 관리자에게 문의해주세요.");
             return;
