@@ -894,7 +894,7 @@ window.dash = (() => {
   .uc-hd .gb-pf { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
   .uc-nm { font-size: 17px; font-weight: 900; color: #121c36; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
   a.uc-nm:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .ch-tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; vertical-align: middle; }
+  .ch-tag { font-weight: 800; white-space: nowrap; }
   .ch-tag.t-life { background: #e8efff; color: #1f45a8; }
   .ch-tag.t-sseol { background: #fff0e0; color: #a5550a; }
   .ch-tag.t-nasul { background: #fde8f3; color: #a8236a; }
@@ -2485,13 +2485,6 @@ window.dash = (() => {
         const nm = el(curl ? 'a' : 'span', 'uc-nm', g.name);
         if (curl) { nm.href = curl; nm.target = '_blank'; nm.rel = 'noopener noreferrer'; nm.title = `${g.name} 채널 열기`; }
         hd.append(rkEl, pfEl, nm);
-        // 12-06 사장님 「채널별로 아이콘 · 인생 채널은 인생 · 사연썰은 사연썰 · 나는술로 · 트로트」
-        if (g.platform === 'YouTube') {
-          const CH_TAGS = [['이것이 인생이다', ['인생']], ['인생도감', ['인생']], ['가족사연', ['인생']], ['살아보니', ['인생', '사연썰']], ['우리들인생', ['트로트']], ['인생은아름다워', ['나는술로']], ['인생은 아름다워', ['나는술로']]];
-          const TCLS = { '인생': 't-life', '사연썰': 't-sseol', '나는술로': 't-nasul', '트로트': 't-trot' };
-          const hit = CH_TAGS.find(([k]) => String(g.name).replace(/\s/g, '').includes(k.replace(/\s/g, '')));
-          if (hit) hit[1].forEach((t) => hd.append(el('span', `ch-tag ${TCLS[t]}`, t)));
-        }
         if (!compact) {
           const a = audBy.get(g.baseKey);
           if (a) { const b = mark(el('b', 'uc-subn', num(Number(a.latest))), 'audience_latest', 'latest', a.key); b.title = `${g.platform === 'YouTube' ? '구독자' : '팔로워'} ${num(Number(a.latest))}${a.change != null ? ' (' + (a.change >= 0 ? '+' : '') + num(Number(a.change)) + ')' : ''}${a.latest_day ? ' · ' + a.latest_day + ' 측정' : ''}`; hd.append(b); }
@@ -2508,6 +2501,14 @@ window.dash = (() => {
           hd.append(t);
         }
         return hd;
+      };
+      // 12-06 사장님 「채널별로 아이콘 · 인생 채널은 인생 · 사연썰은 사연썰 · 나는술로 · 트로트」(이름 줄은 좁아 이름이 잘려 아래 칩 줄에 둠)
+      const chTags = (g) => {
+        if (g.platform !== 'YouTube') return [];
+        const CH_TAGS = [['이것이 인생이다', ['인생']], ['인생도감', ['인생']], ['가족사연', ['인생']], ['살아보니', ['인생', '사연썰']], ['우리들인생', ['트로트']], ['인생은아름다워', ['나는술로']]];
+        const TCLS = { '인생': 't-life', '사연썰': 't-sseol', '나는술로': 't-nasul', '트로트': 't-trot' };
+        const hit = CH_TAGS.find(([k]) => String(g.name).replace(/\s/g, '').includes(k.replace(/\s/g, '')));
+        return hit ? hit[1].map((t) => el('span', `uc-pill ch-tag ${TCLS[t]}`, t)) : [];
       };
       // 🆕11-24 사장님 「게시현황판에도 어떤 컴퓨터에서 올라가는지 표시해 줘」 — 게시분담.json(채널 → 컴퓨터) · 준비 전이면 「1번→2번」(지금 1번 PC가 올리고, 담당 2번 PC 준비 중)
       const pcPill = (g) => {
@@ -2780,6 +2781,7 @@ window.dash = (() => {
         stl.append(pl, pp);
         { const pc = pcPill(g); if (pc) stl.append(pc); }
         { const np = newPill(g); if (np) stl.append(np); }
+        chTags(g).forEach((t) => stl.append(t));
         cardEl.append(stl);
         // ③ 재고 한 줄(색만)
         cardEl.append(stockLine(g));
