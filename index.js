@@ -24054,6 +24054,15 @@ ${folderBtn}
 
       function submitScheduleFromForm(ignoreLimit = false) {
         const pickedDate = `${yearEl.value}-${monthEl.value.padStart(2, "0")}-${dayEl.value.padStart(2, "0")}`;
+        // 12-06: 연도 잘못 고름 방지(푸르미 2026-12-06 이 2027 로 저장돼 문자 요일이 틀림) — 6개월 넘게 뒤면 확인
+        {
+          const _pd = new Date(Number(yearEl.value), Number(monthEl.value) - 1, Number(dayEl.value));
+          const _days = (_pd - new Date()) / 86400000;
+          if (_days > 183) {
+            const _wd = ["일", "월", "화", "수", "목", "금", "토"][_pd.getDay()];
+            if (!confirm(`촬영일이 ${yearEl.value}년 ${Number(monthEl.value)}월 ${Number(dayEl.value)}일(${_wd})로 지금부터 ${Math.round(_days)}일 뒤예요.\n연도가 맞나요?`)) return false;
+          }
+        }
         const selectedTimePreference = normalizeTimePreference(scheduleTimePreferenceRegisterEl?.value);
         const pickedTime = scheduleTimeUndecided
           ? "시간미정"

@@ -88,7 +88,9 @@
     const day = Number(m[3]);
     const dt = new Date(year, month - 1, day);
     const wd = ["일", "월", "화", "수", "목", "금", "토"][dt.getDay()] || "";
-    return `${month}/${day}${wd ? `(${wd})` : ""}`;
+    // 12-06: 올해가 아니면 연도도 같이(2027/12/6(월)) — 연도 잘못 저장된 걸 고객이 바로 알아보게
+    const yr = year !== new Date().getFullYear() ? `${year}/` : "";
+    return `${yr}${month}/${day}${wd ? `(${wd})` : ""}`;
   }
 
   /** 시간이 "시간상관없음" 이면 그대로, "HH:00" 이면 "오전/오후 H시" 또는 "HH시" 형태로. */
