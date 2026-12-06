@@ -894,6 +894,11 @@ window.dash = (() => {
   .uc-hd .gb-pf { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
   .uc-nm { font-size: 17px; font-weight: 900; color: #121c36; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
   a.uc-nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ch-tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; vertical-align: middle; }
+  .ch-tag.t-life { background: #e8efff; color: #1f45a8; }
+  .ch-tag.t-sseol { background: #fff0e0; color: #a5550a; }
+  .ch-tag.t-nasul { background: #fde8f3; color: #a8236a; }
+  .ch-tag.t-trot { background: #e6f6ec; color: #17733e; }
   .uc-st { margin-left: auto; flex: none; font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; cursor: help; white-space: nowrap; }
   .uc.is-ok .uc-st { background: #2fbf7c; color: #fff; }
   .uc.is-bad .uc-st { background: #f0476d; color: #fff; }
@@ -2480,6 +2485,13 @@ window.dash = (() => {
         const nm = el(curl ? 'a' : 'span', 'uc-nm', g.name);
         if (curl) { nm.href = curl; nm.target = '_blank'; nm.rel = 'noopener noreferrer'; nm.title = `${g.name} 채널 열기`; }
         hd.append(rkEl, pfEl, nm);
+        // 12-06 사장님 「채널별로 아이콘 · 인생 채널은 인생 · 사연썰은 사연썰 · 나는술로 · 트로트」
+        if (g.platform === 'YouTube') {
+          const CH_TAGS = [['이것이 인생이다', ['인생']], ['인생도감', ['인생']], ['가족사연', ['인생']], ['살아보니', ['인생', '사연썰']], ['우리들인생', ['트로트']], ['인생은아름다워', ['나는술로']], ['인생은 아름다워', ['나는술로']]];
+          const TCLS = { '인생': 't-life', '사연썰': 't-sseol', '나는술로': 't-nasul', '트로트': 't-trot' };
+          const hit = CH_TAGS.find(([k]) => String(g.name).replace(/\s/g, '').includes(k.replace(/\s/g, '')));
+          if (hit) hit[1].forEach((t) => hd.append(el('span', `ch-tag ${TCLS[t]}`, t)));
+        }
         if (!compact) {
           const a = audBy.get(g.baseKey);
           if (a) { const b = mark(el('b', 'uc-subn', num(Number(a.latest))), 'audience_latest', 'latest', a.key); b.title = `${g.platform === 'YouTube' ? '구독자' : '팔로워'} ${num(Number(a.latest))}${a.change != null ? ' (' + (a.change >= 0 ? '+' : '') + num(Number(a.change)) + ')' : ''}${a.latest_day ? ' · ' + a.latest_day + ' 측정' : ''}`; hd.append(b); }
