@@ -898,6 +898,7 @@ window.dash = (() => {
   .ch-tag.t-life { background: #e8efff; color: #1f45a8; }
   .ch-tag.t-sseol { background: #fff0e0; color: #a5550a; }
   .ch-tag.t-nasul { background: #fde8f3; color: #a8236a; }
+  .ch-tag.t-short { background: #eafbf1; color: #0f7a46; box-shadow: inset 0 0 0 1px #a6e3c2; }
   .ch-tag.t-trot { background: #e6f6ec; color: #17733e; }
   .uc-st { margin-left: auto; flex: none; font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; cursor: help; white-space: nowrap; }
   .uc.is-ok .uc-st { background: #2fbf7c; color: #fff; }
@@ -2505,10 +2506,10 @@ window.dash = (() => {
       // 12-06 사장님 「채널별로 아이콘 · 인생 채널은 인생 · 사연썰은 사연썰 · 나는술로 · 트로트」(이름 줄은 좁아 이름이 잘려 아래 칩 줄에 둠)
       const chTags = (g) => {
         if (g.platform !== 'YouTube') return [];
-        const CH_TAGS = [['이것이 인생이다', ['인생']], ['인생도감', ['인생']], ['가족사연', ['인생']], ['살아보니', ['인생']], ['우리들인생', ['인생']], ['인생은아름다워', ['인생']]];   // 12-06 21시 사장님 6채널 전부 인생 채널(시즌2)
+        const CH_TAGS = [['이것이 인생이다', ['인생', '숏 👴 참교육']], ['인생도감', ['인생', '숏 🔗 롱폼연결']], ['가족사연', ['인생', '숏 📻 그때그시절']], ['살아보니', ['인생', '숏 💬 사연썰']], ['우리들인생', ['인생', '숏 🖼 옛사진복원']], ['인생은아름다워', ['인생', '숏 💬 사연썰']]];   // 🆕12-07 사장님 「게시현황판에 숏폼 컨셉도 아이콘」   // 12-06 21시 사장님 6채널 전부 인생 채널(시즌2)
         const TCLS = { '인생': 't-life', '사연썰': 't-sseol', '나는술로': 't-nasul', '트로트': 't-trot' };
         const hit = CH_TAGS.find(([k]) => String(g.name).replace(/\s/g, '').includes(k.replace(/\s/g, '')));
-        return hit ? hit[1].map((t) => el('span', `uc-pill ch-tag ${TCLS[t]}`, t)) : [];
+        return hit ? hit[1].map((t) => { const p = el('span', `uc-pill ch-tag ${TCLS[t] || (t.startsWith('숏') ? 't-short' : '')}`, t); if (t.startsWith('숏')) p.title = '숏폼 컨셉(12-07 · 롱폼과 별개)'; return p; }) : [];
       };
       // 🆕11-24 사장님 「게시현황판에도 어떤 컴퓨터에서 올라가는지 표시해 줘」 — 게시분담.json(채널 → 컴퓨터) · 준비 전이면 「1번→2번」(지금 1번 PC가 올리고, 담당 2번 PC 준비 중)
       const pcPill = (g) => {
