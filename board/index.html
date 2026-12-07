@@ -2418,7 +2418,7 @@ window.dash = (() => {
           short_ = `게시 안 됨 — ${why}`;
           lines = [why];
         }
-        return { k, short: short_, title: `${{ ok: '초록 = 게시 정상', warn: '노랑 = 처리 중', bad: '빨강 = 게시 문제', off: '회색 = 게시 안 됨' }[k]}\n` + lines.join('\n') + '\n(판정: 실패·공개 미확정·반복 실패·재고 있는데 안 올라감 = 빨강 / 빈 칸이지만 재고 있고 다음 칸 잡힘 = 노랑 / 공개됐거나 다음 칸 정상·문제 처리함 = 초록 / 재고 없음·보류·중단·칸 없음 = 회색)', line, posted: posted.length, next: next ? next.x : null, bad, fixed };
+        return { k, short: short_, title: `${{ ok: '초록 = 게시 정상', warn: '노랑 = 처리 중', bad: '빨강 = 게시 문제', off: '회색 = 게시 안 됨' }[k]}\n` + lines.join('\n') + '\n(판정: 실패·공개 미확정·반복 실패·재고 있는데 안 올라감 = 빨강 / 빈 칸이지만 재고 있고 다음 칸 잡힘 = 노랑 / 공개됐거나 다음 칸 정상·문제 처리함 = 초록 / 재고 없음·보류·중단·칸 없음 = 회색)', line, posted: posted.length, postedLong: posted.filter((y) => y.x.long).length, postedShort: posted.filter((y) => !y.x.long).length, next: next ? next.x : null, bad, fixed };
       };
 
       const parts = (g) => (g.platform !== 'YouTube' ? [['툰', g.short || g.long]] : [['롱', g.long], ['숏', g.short]].filter(([, c]) => c));
@@ -2771,7 +2771,7 @@ window.dash = (() => {
           pl.classList.add('is-bad'); pl.textContent = `문제: ${w}${bad.length > 1 ? ` 외 ${bad.length - 1}칸` : ''}${ps.posted ? ` · 오늘 ${ps.posted}편` : ''}`;
         } else if (ps.k === 'warn') { pl.classList.add('is-warn'); pl.textContent = `${ps.short}${ps.posted ? ` · 오늘 ${ps.posted}편` : ''}`; }
         else if (ps.k === 'ok' && ps.fixed.length) { pl.classList.add('is-ok'); pl.textContent = `${ps.short}${ps.posted ? ` · 오늘 ${ps.posted}편` : ''}`; }
-        else if (ps.k === 'ok') { pl.classList.add('is-ok'); pl.textContent = `게시 중 ✓ 오늘 ${ps.posted}편`; }
+        else if (ps.k === 'ok') { pl.classList.add('is-ok'); pl.textContent = `게시 중 ✓ 오늘 롱 ${ps.postedLong || 0} · 숏 ${ps.postedShort || 0}`; }   /* 🆕12-07 사장님 「게시 중을 롱폼과 숏폼으로 구분 — 오늘 몇 개씩」 */
         else { pl.classList.add('is-off'); pl.textContent = `${offWord(ps)}${ps.posted ? ` · 오늘 ${ps.posted}편` : ''}`; }
         // 오늘 n편 = 오늘 공개된 칸 수(롱·숏 합) — 11-19 사장님 「게시 중에 오늘 몇 편 올렸는지」
         pl.title = ps.title;
