@@ -15577,8 +15577,11 @@ ${folderBtn}
             ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)) + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE
             : 0;
           const totalLabel = isPaidAllView ? "전체 총금액" : "월별 총금액";
+          // 12-09 사장님 「전체 미수금에 3D 미입금도」 — 촬영비 + 3D 를 나눠 보여 주고 합계
+          const unpaid3dAmount = isUnpaidTab ? visibleRows.reduce((sum, { item }) => sum + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE : 0;
+          const fmtW = (n) => n.toLocaleString("ko-KR");
           paymentMonthTotalTextEl.textContent = isUnpaidTab
-            ? `전체 미수금: ${unpaidTotalAmount.toLocaleString("ko-KR")}원`
+            ? (unpaid3dAmount ? `전체 미수금: 촬영비 ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 3D ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
             : `${totalLabel}: ${monthTotalAmount.toLocaleString("ko-KR")}원`;
         }
         if (paymentMonthMemoInputEl) {
