@@ -3968,29 +3968,12 @@
             <button class="side-menu-item active" type="button" data-tab="register">＋ 스케줄등록</button>
             <button class="side-menu-item" type="button" data-tab="status">☰ 내등록현황</button>
             <button class="side-menu-item" type="button" data-tab="shortform">🎬 숏폼신청</button>
+            <button class="side-menu-item" type="button" data-tab="natural">☀ 자연광 생성</button>
             <button class="side-menu-item" type="button" data-tab="info">○ 내정보</button>
           </div>
         </div>
         <h1>촬영 스케줄 등록</h1>
-        <div class="customer-hero-carousel" aria-label="촬영 예약 안내 배너">
-          <div class="customer-hero-slide hero-3d">
-            <img src="./assets/customer-banners/shoot-banner-3d.jpg" alt="3D 공간 사이트 미리보기" loading="eager" />
-            <div class="customer-hero-caption"><em class="hero-badge">특별할인가</em><br />3D 공간 사이트 제작 중<span>영상과 함께 신청하면 50% 할인</span></div>
-          </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-1.jpg" alt="감성적인 거실 촬영 공간" loading="eager" />
-            <div class="customer-hero-caption">공간의 첫인상을 선명하게<span>촬영 일정만 빠르게 접수하세요</span></div>
-          </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-2.jpg" alt="모던한 주택 촬영 공간" loading="lazy" />
-            <div class="customer-hero-caption">예약부터 촬영까지 간단하게<span>필요한 정보만 차분하게 입력</span></div>
-          </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-3.jpg" alt="밝은 인테리어 촬영 공간" loading="lazy" />
-            <div class="customer-hero-caption">잡지처럼 정돈된 촬영 준비<span>등록 후 현황에서 바로 확인</span></div>
-          </div>
-          <div class="customer-hero-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        </div>
+        <!-- 12-10 사장님: 맨 위 배너 돌아가는 창 없앰(주문창 위 배너 2개 회전으로 옮김) -->
         <p class="sub">전달받은 계정으로 로그인하고 필요한 일정만 빠르게 접수하세요.</p>
 
         <div id="installAppRow" class="hidden" style="margin:0 0 14px;">
@@ -4033,6 +4016,23 @@
 
           <section id="registerSection">
             <div id="closedDatesNoticeBox" class="status-card" style="margin-bottom: 8px;"></div>
+            <!-- 12-10 사장님: 주문창 위 배너 2개(자연광·3D) 번갈아 돌아감 -->
+            <style>
+              .order-banners{position:relative;margin:0 0 12px;border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(16,26,44,.18);background:#101a2c;aspect-ratio:1200/330;}
+              .order-banners .ob-track{display:flex;height:100%;transition:transform .6s cubic-bezier(.16,1,.3,1);}
+              .order-banners button.ob-slide{flex:0 0 100%;padding:0;margin:0;border:0;cursor:pointer;background:none;}
+              .order-banners img{display:block;width:100%;height:100%;object-fit:cover;}
+              .order-banners .ob-dots{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;gap:5px;}
+              .order-banners .ob-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45);}
+              .order-banners .ob-dots i.on{background:#c6f24a;width:16px;border-radius:999px;}
+            </style>
+            <div class="order-banners" id="orderBanners" aria-label="안내 배너">
+              <div class="ob-track">
+                <button type="button" class="ob-slide" id="nlBannerBtn" aria-label="초고화질 자연광 생성 바로가기"><img src="./assets/customer-banners/natural-light-banner.jpg" alt="초고화질 자연광 생성 바로가기 클릭 — 나노바나나3 활용 8K 초고해상도 이미지 생성" /></button>
+                <button type="button" class="ob-slide" id="t3dBannerBtn" aria-label="3D 공간 사이트 소개 영상 보기"><img src="./assets/customer-banners/3d-site-banner.jpg" alt="3D 공간 사이트 제작 — 영상과 함께 신청하면 6만원에서 3만원" /></button>
+              </div>
+              <div class="ob-dots"><i class="on"></i><i></i></div>
+            </div>
             <form id="customerScheduleForm" class="form">
               <div class="date-helper">
                 <span>예약 날짜/시간</span>
@@ -4208,10 +4208,94 @@
             </article>
           </section>
 
+
+          <section id="naturalSection" class="hidden">
+            <style>
+              #naturalSection .card{padding:20px 16px 22px!important;}
+              #naturalSection .card::before,#naturalSection .card::after{content:none!important;display:none!important;height:0!important;}
+              #naturalSection h2{margin:0 0 6px!important;font-size:1.2rem;}
+              #naturalSection .nl-sub{margin:0 0 14px;color:var(--muted);font-size:0.9rem;line-height:1.5;}
+              #naturalSection .nl-wallet{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#101a2c;color:#fff;border-radius:16px;padding:14px 16px;}
+              #naturalSection .nl-wallet b{font-size:1.6rem;color:#c6f24a;}
+              #naturalSection .nl-wallet small{display:block;color:#aab6c8;font-size:0.78rem;}
+              #naturalSection .nl-btn{border:0;border-radius:12px;padding:11px 14px;font-weight:800;font-size:0.92rem;cursor:pointer;background:var(--blue,#466ba9);color:#fff;}
+              #naturalSection .nl-btn.light{background:#fff;color:#101a2c;}
+              #naturalSection .nl-btn.ghost{background:#eef2f7;color:#334155;}
+              #naturalSection .nl-btn:disabled{opacity:.45;cursor:default;}
+              #naturalSection .nl-h3{margin:20px 0 8px;font-size:1rem;font-weight:800;}
+              #naturalSection .nl-sites{display:flex;flex-direction:column;gap:8px;}
+              #naturalSection .nl-site{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;border:1px solid #d9e3ef;background:#fff;border-radius:12px;padding:12px;cursor:pointer;font-size:0.92rem;}
+              #naturalSection .nl-site.on{border-color:var(--blue,#466ba9);box-shadow:0 0 0 2px rgba(70,107,169,.25);}
+              #naturalSection .nl-site .d{font-weight:800;white-space:nowrap;}
+              #naturalSection .nl-site .p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569;}
+              #naturalSection .nl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+              #naturalSection .nl-ph{position:relative;padding:0;border:0;background:#e2e8f0;border-radius:8px;overflow:hidden;aspect-ratio:1/1;cursor:pointer;}
+              #naturalSection .nl-ph img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s, transform .35s;transform:scale(1.04);}
+              #naturalSection .nl-ph img.in{opacity:1;transform:none;}
+              #naturalSection .nl-ph i{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);font-style:normal;color:#fff;font-size:13px;line-height:18px;text-align:center;}
+              #naturalSection .nl-ph.on{outline:3px solid #c6f24a;outline-offset:-3px;}
+              #naturalSection .nl-ph.on i{background:#c6f24a;color:#101a2c;border-color:#101a2c;}
+              #naturalSection .nl-wait{padding:22px 10px;text-align:center;color:#475569;font-size:0.92rem;background:#f1f5f9;border-radius:12px;}
+              #naturalSection .nl-bar{position:sticky;bottom:78px;margin-top:12px;display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.96);padding:10px;border-radius:14px;box-shadow:0 6px 24px rgba(15,23,42,.18);}
+              #naturalSection .nl-bar span{flex:1;font-size:0.88rem;font-weight:700;}
+              #naturalSection .nl-req{border:1px solid #d9e3ef;border-radius:12px;padding:12px;margin-bottom:8px;background:#fff;}
+              #naturalSection .nl-req .top{display:flex;justify-content:space-between;gap:8px;font-size:0.88rem;}
+              #naturalSection .nl-req .st{font-weight:800;white-space:nowrap;}
+              #naturalSection .nl-res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;}
+              #naturalSection .nl-res a{display:block;border-radius:8px;overflow:hidden;position:relative;}
+              #naturalSection .nl-res img{width:100%;display:block;}
+              #naturalSection .nl-res a span{position:absolute;left:6px;bottom:6px;background:rgba(16,26,44,.8);color:#fff;font-size:0.72rem;font-weight:800;padding:3px 7px;border-radius:999px;}
+              #naturalSection .nl-modal{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;}
+              #naturalSection .nl-modal .box{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));}
+              #naturalSection .nl-pack{display:flex;justify-content:space-between;align-items:center;width:100%;border:1px solid #d9e3ef;border-radius:12px;padding:14px;margin-bottom:8px;background:#fff;cursor:pointer;font-size:1rem;}
+              #naturalSection .nl-pack b{font-size:1.05rem;}
+              #naturalSection .nl-note{font-size:0.82rem;color:var(--muted);line-height:1.5;}
+              #naturalSection .nl-opts{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;}
+              #naturalSection .nl-opt{display:flex;align-items:center;gap:10px;margin:4px 0;}
+              #naturalSection .nl-opt>span{width:36px;font-weight:800;font-size:0.9rem;}
+              #naturalSection .nl-seg{flex:1;display:grid;grid-template-columns:1fr 1fr;background:#e2e8f0;border-radius:10px;padding:3px;gap:3px;}
+              #naturalSection .nl-seg button{border:0;background:none;border-radius:8px;padding:9px 4px;font-weight:700;font-size:0.88rem;color:#475569;cursor:pointer;}
+              #naturalSection .nl-seg button.on{background:#101a2c;color:#c6f24a;}
+            </style>
+            <article class="card">
+              <h2>초고화질 자연광 생성하기</h2>
+              <p class="nl-sub">촬영한 현장 사진을 골라 주시면, 조명을 끈 맑은 낮 자연광 사진(8K)으로 만들어 드려요. 사진 1장 = 1회.</p>
+              <div class="nl-wallet">
+                <div><small>남은 횟수</small><b id="nlBalance">-</b><b style="font-size:1rem;color:#fff;"> 회</b></div>
+                <button type="button" class="nl-btn light" id="nlBuyOpen">쿠폰 구매</button>
+              </div>
+              <div id="nlPending"></div>
+              <div class="nl-h3">1. 현장 고르기</div>
+              <div class="nl-sites" id="nlSites"><div class="nl-wait">불러오는 중…</div></div>
+              <div id="nlPick" class="hidden">
+                <div class="nl-h3">2. 자연광으로 만들 사진 고르기</div>
+                <div id="nlThumbs"></div>
+                <div class="nl-h3">3. 옵션 고르기</div>
+                <div class="nl-opts">
+                  <div class="nl-opt"><span>가구</span><div class="nl-seg" data-nl-opt="furniture"><button type="button" data-v="0" class="on">안 넣기</button><button type="button" data-v="1">가구 넣기</button></div></div>
+                  <div class="nl-opt"><span>햇빛</span><div class="nl-seg" data-nl-opt="sun"><button type="button" data-v="0" class="on">부드러운 자연광</button><button type="button" data-v="1">직사광 넣기</button></div></div>
+                  <p class="nl-note" style="margin:6px 0 0;">가구 넣기 = 거실은 소파·테이블·스탠드, 방은 침대를 놓아 드려요(주방·욕실은 빛만). 직사광 = 창으로 햇빛이 바닥까지 길게 들어오는 사진.</p>
+                </div>
+                <div class="nl-bar"><span id="nlSelInfo">사진을 골라 주세요</span><button type="button" class="nl-btn" id="nlSubmit" disabled>자연광 신청</button></div>
+              </div>
+              <div class="nl-h3">신청 내역</div>
+              <div id="nlReqs"><div class="nl-note">아직 신청한 자연광이 없어요.</div></div>
+            </article>
+            <div class="nl-modal hidden" id="nlBuyModal">
+              <div class="box">
+                <h3 style="margin:0 0 12px;">자연광 쿠폰 구매</h3>
+                <div id="nlPacks"></div>
+                <p class="nl-note">구매 신청 후 아래 계좌로 입금해 주세요. 입금이 확인되면 횟수가 충전돼요.<br><b id="nlBank"></b></p>
+                <button type="button" class="nl-btn ghost" id="nlBuyClose" style="width:100%;margin-top:8px;">닫기</button>
+              </div>
+            </div>
+          </section>
+
           <nav class="app-bottom-nav" aria-label="고객 메뉴">
             <button id="registerTabBtn" class="active" type="button"><span class="bottom-nav-icon" aria-hidden="true">＋</span><span class="bottom-nav-label">스케줄등록</span></button>
             <button id="statusTabBtn" type="button"><span class="bottom-nav-icon" aria-hidden="true">☰</span><span class="bottom-nav-label">내등록현황</span></button>
             <button id="shortformTabBtn" type="button"><span class="bottom-nav-icon" aria-hidden="true">🎬</span><span class="bottom-nav-label">숏폼신청</span></button>
+            <button id="naturalTabBtn" type="button"><span class="bottom-nav-icon" aria-hidden="true">☀</span><span class="bottom-nav-label">자연광</span></button>
             <button id="infoTabBtn" type="button"><span class="bottom-nav-icon" aria-hidden="true">○</span><span class="bottom-nav-label">내정보</span></button>
           </nav>
         </div>
@@ -7359,11 +7443,13 @@
         const isStatus = tab === "status";
         const isInfo = tab === "info";
         const isShortform = tab === "shortform";
-        currentCustomerTab = isInfo ? "info" : isStatus ? "status" : isShortform ? "shortform" : "register";
+        const isNatural = tab === "natural";
+        currentCustomerTab = isInfo ? "info" : isStatus ? "status" : isShortform ? "shortform" : isNatural ? "natural" : "register";
         registerTabBtnEl.classList.toggle("active", isRegister);
         statusTabBtnEl.classList.toggle("active", isStatus);
         infoTabBtnEl?.classList.toggle("active", isInfo);
         shortformTabBtnEl?.classList.toggle("active", isShortform);
+        document.getElementById("naturalTabBtn")?.classList.toggle("active", isNatural);
         sideMenuEl?.querySelectorAll(".side-menu-item[data-tab]").forEach((btn) => {
           btn.classList.toggle("active", btn.dataset.tab === currentCustomerTab);
         });
@@ -7371,9 +7457,11 @@
         statusSectionEl.classList.toggle("hidden", !isStatus);
         infoSectionEl?.classList.toggle("hidden", !isInfo);
         shortformSectionEl?.classList.toggle("hidden", !isShortform);
+        document.getElementById("naturalSection")?.classList.toggle("hidden", !isNatural);
         if (isRegister) renderClosedDatesNotice();
         if (isStatus) renderStatusList();
         if (isShortform) initShortformTab();
+        if (isNatural && typeof window.nlInitTab === "function") window.nlInitTab();
         if (isInfo) {
           const user = getCurrentSessionUser();
           myInfoOpen = true;
@@ -9307,6 +9395,19 @@
       statusTabBtnEl.addEventListener("click", () => switchCustomerTab("status"));
       infoTabBtnEl?.addEventListener("click", () => switchCustomerTab("info"));
       shortformTabBtnEl?.addEventListener("click", () => switchCustomerTab("shortform"));
+      document.getElementById("naturalTabBtn")?.addEventListener("click", () => switchCustomerTab("natural"));
+      document.getElementById("nlBannerBtn")?.addEventListener("click", () => { switchCustomerTab("natural"); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      document.getElementById("t3dBannerBtn")?.addEventListener("click", () => { document.querySelector("#composeOptBox [data-act='3dinfo'], #lite3dBox [data-act='3dinfo']")?.click(); });
+      (function orderBannerRotate() {
+        const box = document.getElementById("orderBanners"); if (!box) return;
+        const track = box.querySelector(".ob-track"), dots = [...box.querySelectorAll(".ob-dots i")], n = dots.length;
+        let i = 0, sx = null;
+        const go = (k) => { i = (k + n) % n; track.style.transform = `translateX(-${i * 100}%)`; dots.forEach((d, j) => d.classList.toggle("on", j === i)); };
+        let timer = setInterval(() => go(i + 1), 4500);
+        box.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+        box.addEventListener("touchend", (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { clearInterval(timer); go(i + (dx < 0 ? 1 : -1)); timer = setInterval(() => go(i + 1), 4500); } });
+      })();
+      window.nlReadToken = readCustomerSessionToken;
       orderHistoryBtnEl.addEventListener("click", () => {
         renderOrderHistorySummary();
         orderHistoryModalEl.classList.remove("hidden");
@@ -9626,5 +9727,164 @@
         syncUtilityRow();
       })();
     </script>
-  </body>
+  
+    <script>
+      /* 12-10 사장님 「초고화질 자연광 생성하기」 — 고객이 자기 현장 사진을 골라 신청 → 제작맥이 나노바나나 8K 로 만들어 바로 공개 */
+      (function () {
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+        let state = null, curSid = "", photos = [], picked = new Set(), thumbTimer = 0, reqTimer = 0, busy = false;
+        const opts = { furniture: false, sun: false };
+        const optText = (o) => [o && o.furniture ? "가구" : "", o && o.sun ? "직사광" : ""].filter(Boolean).join("·") || "자연광";
+
+        async function api(body) {
+          const token = typeof window.nlReadToken === "function" ? window.nlReadToken() : "";
+          const res = await fetch("/api/natural-light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ token }, body)) });
+          const j = await res.json().catch(() => ({}));
+          if (!j.ok && j.reason === "invalid_token") throw new Error("로그인이 만료됐어요. 다시 로그인해 주세요.");
+          return j;
+        }
+        function shortPlace(p) {
+          const s = String(p || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+          const parts = s.split(" ");
+          return parts.length > 4 ? parts.slice(-4).join(" ") : s;
+        }
+        function renderWallet() {
+          $("nlBalance").textContent = state ? state.balance : "-";
+          const pend = (state?.purchases || []).filter((b) => b.status === "pending");
+          $("nlPending").innerHTML = pend.map((b) => `<div class="nl-note" style="margin-top:8px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:8px 10px;">⏳ ${b.pack}회권 ${won(b.price)} — 입금 확인 대기 중 · ${esc(state.bank)} <button type="button" data-nl-cancel="${esc(b.id)}" style="border:0;background:none;color:#9a3412;font-weight:800;cursor:pointer;">취소</button></div>`).join("");
+        }
+        function renderSites() {
+          const sites = state?.sites || [];
+          if (!sites.length) { $("nlSites").innerHTML = `<div class="nl-wait">사진을 촬영한 현장이 아직 없어요.</div>`; return; }
+          $("nlSites").innerHTML = sites.slice(0, 60).map((s) => `<button type="button" class="nl-site${s.sid === curSid ? " on" : ""}" data-nl-site="${esc(s.sid)}"><span class="d">${esc(s.date.slice(2).replace(/-/g, "."))}</span><span class="p">${esc(shortPlace(s.place))}</span><span style="color:#94a3b8;">›</span></button>`).join("");
+        }
+        function statusText(r) {
+          if (r.status === "done") return r.failed ? `완성 ${r.results.length}장 · 실패 ${r.failed}장(횟수 돌려드림)` : `완성 ${r.results.length}장`;
+          if (r.status === "error") return "만들지 못했어요(횟수 돌려드림)";
+          if (r.status === "working") return "만드는 중… (1~3분)";
+          return "대기 중…";
+        }
+        function renderReqs() {
+          const reqs = state?.requests || [];
+          if (!reqs.length) { $("nlReqs").innerHTML = `<div class="nl-note">아직 신청한 자연광이 없어요.</div>`; return; }
+          $("nlReqs").innerHTML = reqs.slice(0, 30).map((r) => `
+            <div class="nl-req">
+              <div class="top"><span>${esc((r.date || "").slice(2).replace(/-/g, "."))} ${esc(shortPlace(r.place))} · ${r.count}장 · ${optText(r.opts)}</span><span class="st" style="color:${r.status === "done" ? "#166534" : r.status === "error" ? "#b91c1c" : "#466ba9"}">${statusText(r)}</span></div>
+              ${r.results.length ? `<div class="nl-res">${r.results.map((x) => `<a href="${esc(x.full)}" target="_blank" rel="noopener" download><img src="${esc(x.prev)}" alt="" loading="lazy"><span>8K 받기</span></a>`).join("")}</div>` : ""}
+            </div>`).join("");
+        }
+        async function loadState() {
+          state = await api({ action: "state" });
+          if (!state.ok) throw new Error(state.message || "불러오지 못했어요");
+          renderWallet(); renderSites(); renderReqs();
+          clearTimeout(reqTimer);
+          if ((state.requests || []).some((r) => r.status === "queued" || r.status === "working") || (state.purchases || []).some((b) => b.status === "pending")) {
+            reqTimer = setTimeout(() => { if (!$("naturalSection").classList.contains("hidden")) loadState().catch(() => {}); }, 8000);
+          }
+        }
+        function renderThumbs(st, msg) {
+          const box = $("nlThumbs");
+          if (st !== "ready") {
+            box.innerHTML = `<div class="nl-wait">${st === "none" || st === "error" ? esc(msg || "사진을 불러오지 못했어요.") : "현장 사진을 불러오는 중이에요… (처음 한 번은 1~2분 걸려요)"}</div>`;
+            return;
+          }
+          box.innerHTML = `<div class="nl-grid">${photos.map((p, i) => `<button type="button" class="nl-ph${picked.has(p.n) ? " on" : ""}" data-nl-ph="${esc(p.n)}"><img data-src="${esc(p.t)}" alt=""><i>${picked.has(p.n) ? "✓" : ""}</i></button>`).join("")}</div>`;
+          // 짜라라락 — 위에서부터 차례로 나타남
+          box.querySelectorAll("img[data-src]").forEach((img, i) => {
+            img.onload = () => setTimeout(() => img.classList.add("in"), Math.min(i, 40) * 35);
+            img.src = img.dataset.src;
+          });
+          updateBar();
+        }
+        function updateBar() {
+          const n = picked.size, bal = state ? state.balance : 0;
+          $("nlSelInfo").textContent = n ? `${n}장 선택 · ${n}회 사용 (남은 ${bal}회)` : "사진을 골라 주세요";
+          $("nlSubmit").disabled = !n || busy;
+          $("nlSubmit").textContent = n > bal ? "쿠폰 부족" : "자연광 신청";
+        }
+        async function openSite(sid) {
+          curSid = sid; picked = new Set(); photos = [];
+          renderSites();
+          $("nlPick").classList.remove("hidden");
+          renderThumbs("requested");
+          clearTimeout(thumbTimer);
+          const poll = async () => {
+            if (curSid !== sid) return;
+            const j = await api({ action: "thumbs", sid }).catch((e) => ({ ok: false, message: e.message }));
+            if (!j.ok) { renderThumbs("error", j.message); return; }
+            if (j.status === "ready") { photos = j.photos || []; renderThumbs("ready"); return; }
+            renderThumbs(j.status, j.message);
+            if (j.status === "requested" || j.status === "working") thumbTimer = setTimeout(poll, 5000);
+          };
+          poll();
+          setTimeout(() => $("nlPick").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+        }
+        async function submit() {
+          const n = picked.size;
+          if (!n) return;
+          if (n > (state?.balance || 0)) { openBuy(); return; }
+          if (!confirm(`사진 ${n}장을 자연광으로 만들까요?\n옵션: 가구 ${opts.furniture ? "넣기" : "안 넣기"} · ${opts.sun ? "직사광" : "부드러운 자연광"}\n(${n}회 사용)`)) return;
+          busy = true; updateBar();
+          try {
+            const j = await api({ action: "request", sid: curSid, photos: [...picked], opts });
+            if (!j.ok) { alert(j.message || "신청하지 못했어요"); if (j.reason === "balance") openBuy(); return; }
+            picked = new Set(); renderThumbs("ready");
+            await loadState();
+            $("nlReqs").scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch (e) { alert(e.message); } finally { busy = false; updateBar(); }
+        }
+        function openBuy() {
+          $("nlPacks").innerHTML = (state?.packs || []).map((p) => `<button type="button" class="nl-pack" data-nl-pack="${p.pack}"><b>${p.pack}회권</b><span>${won(p.price)} <small style="color:#64748b;">(장당 ${won(Math.round(p.price / p.pack))})</small></span></button>`).join("");
+          $("nlBank").textContent = state?.bank || "";
+          $("nlBuyModal").classList.remove("hidden");
+        }
+        async function buy(pack) {
+          if (!confirm(`${pack}회권을 구매 신청할까요?\n입금이 확인되면 충전돼요.`)) return;
+          const j = await api({ action: "buy", pack }).catch((e) => ({ ok: false, message: e.message }));
+          if (!j.ok) { alert(j.message || "구매 신청하지 못했어요"); return; }
+          $("nlBuyModal").classList.add("hidden");
+          alert(`구매 신청됐어요.\n${won(j.price)}을 ${j.bank} 으로 입금해 주세요.\n입금 확인 후 ${pack}회가 충전돼요.`);
+          await loadState();
+        }
+        document.addEventListener("click", (ev) => {
+          const sec = $("naturalSection");
+          if (!sec || !sec.contains(ev.target)) return;
+          const site = ev.target.closest("[data-nl-site]");
+          if (site) { openSite(site.dataset.nlSite); return; }
+          const ph = ev.target.closest("[data-nl-ph]");
+          if (ph) {
+            const n = ph.dataset.nlPh;
+            if (picked.has(n)) picked.delete(n); else picked.add(n);
+            ph.classList.toggle("on", picked.has(n));
+            ph.querySelector("i").textContent = picked.has(n) ? "✓" : "";
+            updateBar();
+            return;
+          }
+          const seg = ev.target.closest("[data-nl-opt] button");
+          if (seg) {
+            const box = seg.parentElement;
+            opts[box.dataset.nlOpt] = seg.dataset.v === "1";
+            box.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === seg));
+            return;
+          }
+          const pk = ev.target.closest("[data-nl-pack]");
+          if (pk) { buy(Number(pk.dataset.nlPack)); return; }
+          const cancel = ev.target.closest("[data-nl-cancel]");
+          if (cancel) {
+            if (!confirm("이 쿠폰 구매 신청을 취소할까요?")) return;
+            api({ action: "buy_cancel", id: cancel.dataset.nlCancel }).then(loadState).catch((e) => alert(e.message));
+            return;
+          }
+          if (ev.target.closest("#nlSubmit")) { submit(); return; }
+          if (ev.target.closest("#nlBuyOpen")) { openBuy(); return; }
+          if (ev.target.closest("#nlBuyClose") || ev.target === $("nlBuyModal")) $("nlBuyModal").classList.add("hidden");
+        });
+        window.nlInitTab = function () {
+          loadState().catch((e) => { $("nlSites").innerHTML = `<div class="nl-wait">${esc(e.message)}</div>`; });
+        };
+      })();
+    </script>
+</body>
 </html>

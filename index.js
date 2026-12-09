@@ -18334,6 +18334,45 @@ ${folderBtn}
       });
       // 3D 업체 페이지(/tour/<업체>/)·전체 목록(/tour/)은 잠겨 있다(middleware.js).
       // 관리자는 이미 로그인했으니 관리자 토큰으로 t3d 쿠키를 받아 비번 없이 연다(2026-11-25).
+
+      /* 12-10 사장님 「초고화질 자연광」 — 고객 쿠폰 구매 입금확인 · 신청 현황 (api/natural-light admin_*) */
+      async function nlAdminApi(body) {
+        const res = await fetch("/api/natural-light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ adminToken: readAdminSessionToken() }, body)) });
+        return res.json().catch(() => ({ ok: false, message: String(res.status) }));
+      }
+      async function renderNlAdminBox() {
+        const box = document.getElementById("nlAdminBox");
+        if (!box) return;
+        const j = await nlAdminApi({ action: "admin_list" });
+        if (!j.ok) { box.textContent = j.message || "불러오지 못했습니다"; return; }
+        const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+        const md = (iso) => (iso ? new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+        const pend = j.purchases.filter((b) => b.status === "pending");
+        const paid = j.purchases.filter((b) => b.status === "paid").slice(0, 5);
+        const btn = (act, id, label, bg, bd) => `<button type="button" data-nl-admin="${act}" data-id="${escapeHtml(id)}" style="font-size:0.78rem;font-weight:800;background:${bg};border:1px solid ${bd};border-radius:999px;padding:3px 10px;cursor:pointer;white-space:nowrap;">${label}</button>`;
+        const row = (b, acts) => `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line);"><div style="flex:1;min-width:0;"><strong>${escapeHtml(b.company || "")}</strong> · ${b.pack}회권 ${won(b.price)}<div style="font-size:0.78rem;color:#64748b;">${md(b.created_at)} 신청${b.paid_at ? ` · ${md(b.paid_at)} 입금확인` : ""}</div></div>${acts}</div>`;
+        const reqs = j.requests.slice(0, 8);
+        const st = (r) => r.status === "done" ? `완성 ${r.results.length}${r.failed ? `·실패 ${r.failed}` : ""}` : r.status === "error" ? "실패" : r.status === "working" ? "만드는 중" : "대기";
+        box.innerHTML = `
+          <div style="font-weight:800;margin:4px 0;">입금 대기 ${pend.length}건${pend.length ? ` · ${won(pend.reduce((a, b) => a + Number(b.price || 0), 0))}` : ""}</div>
+          ${pend.map((b) => row(b, btn("admin_confirm", b.id, "입금확인", "#fde047", "#eab308") + btn("admin_cancel", b.id, "삭제", "#f8fafc", "#cbd5e1"))).join("") || `<div style="color:#94a3b8;">없음</div>`}
+          ${paid.length ? `<div style="font-weight:800;margin:10px 0 4px;">최근 입금확인</div>${paid.map((b) => row(b, btn("admin_unconfirm", b.id, "되돌리기", "#dcfce7", "#86efac"))).join("")}` : ""}
+          <div style="font-weight:800;margin:10px 0 4px;">최근 자연광 신청</div>
+          ${reqs.map((r) => `<div style="display:flex;gap:6px;padding:4px 0;font-size:0.85rem;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${escapeHtml(r.company)}</strong> ${escapeHtml((r.date || "").slice(5))} · ${r.count}장</span><span style="white-space:nowrap;font-weight:700;">${st(r)}</span>${r.results[0] ? `<a href="${escapeHtml(r.results[0].prev)}" target="_blank" rel="noopener">보기</a>` : ""}</div>`).join("") || `<div style="color:#94a3b8;">없음</div>`}`;
+      }
+      document.addEventListener("click", async (event) => {
+        const b = event.target.closest("button[data-nl-admin]");
+        if (!b) return;
+        const act = b.dataset.nlAdmin;
+        const msg = { admin_confirm: "입금 확인하고 고객 횟수를 충전할까요?", admin_cancel: "이 구매 신청을 삭제할까요?", admin_unconfirm: "입금 확인을 되돌리고 충전한 횟수를 빼까요?" }[act];
+        if (msg && !confirm(msg)) return;
+        b.disabled = true;
+        const j = await nlAdminApi({ action: act, id: b.dataset.id });
+        if (!j.ok) alert(j.message || "실패했습니다");
+        renderNlAdminBox().catch(() => {});
+      });
+      setTimeout(() => { renderNlAdminBox().catch(() => {}); setInterval(() => renderNlAdminBox().catch(() => {}), 60000); }, 1500);
+
       let tour3dAdminCookieToken = "";
       function ensureTour3dAdminCookie() {
         const t = readAdminSessionToken();
