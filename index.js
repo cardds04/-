@@ -15548,14 +15548,18 @@ ${folderBtn}
         if (isUnpaidTab) {
           const bySid = new Map();
           data.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) bySid.set(k, it); });
+          const otherSid = new Map();
+          onHoldPayments.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) otherSid.set(k, ["촬영비 보류", it]); });
+          refundPayments.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) otherSid.set(k, ["촬영비 환불", it]); });
           payTour3dUnpaidBySid.forEach((t, sid) => {
-            const it = bySid.get(sid);
-            if (it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
+            const other = otherSid.get(sid);
+            const it = bySid.get(sid) || (other ? other[1] : null);
+            if (!other && it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
             latestTour3dOnlyRows.push({
               date: String(it?.date || t.date || "").trim(),
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
               place: String(it?.place || t.place || "").trim(),
-              shootNote: it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : "촬영 없음",
+              shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : "촬영 없음",
             });
           });
           latestTour3dOnlyRows.sort((a, b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company, "ko"));
