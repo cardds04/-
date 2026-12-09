@@ -15250,7 +15250,7 @@ ${folderBtn}
             const t = r?.payload || {};
             const sid = String(t.schedule_id || "").trim().toLowerCase();
             if (!sid || !t.paid || t.paid_at || t.deleted_at || ["deleted", "cancel", "canceled", "cancelled"].includes(String(t.status || ""))) continue;
-            m.set(sid, t);
+            m.set(sid, { ...t, _rowId: r.id });
           }
           const changed = m.size !== payTour3dUnpaidBySid.size || [...m.keys()].some((k) => !payTour3dUnpaidBySid.has(k));
           payTour3dUnpaidBySid = m; payTour3dLoadedAt = Date.now();
@@ -15559,6 +15559,7 @@ ${folderBtn}
               date: String(it?.date || t.date || "").trim(),
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
               place: String(it?.place || t.place || "").trim(),
+              rowId: t._rowId || "",
               shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : (t.schedule_id ? "스케줄 삭제됨 · 확인 필요" : "촬영 없음"),
             });
           });
@@ -15880,7 +15881,7 @@ ${folderBtn}
               <td>-</td><td>-</td>
               <td style="white-space:nowrap;">0<span style="font-weight:700;color:#1d4ed8;">+${PAY_TOUR3D_PRICE}</span></td>
               <td>3D 미입금</td>
-              <td><span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
+              <td style="white-space:nowrap;">${r.rowId ? `<button type="button" class="btn" data-action="payTour3dMark" data-id="${escapeHtml(r.rowId)}" data-name="${escapeHtml(`${r.date.slice(5)} ${r.company}`)}" style="font-size:0.78rem;font-weight:800;background:#fde047;border:1px solid #eab308;border-radius:999px;padding:3px 10px;cursor:pointer;margin-right:6px;">입금확인</button>` : ""}<span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
             </tr>`).join("")}`);
         }
         if (paymentSortRowEl) {
@@ -18260,6 +18261,22 @@ ${folderBtn}
         });
         if (!res.ok) throw new Error(String(res.status));
       }
+      /* 12-09 사장님 「여기서도 입금확인 버튼」 — 입금 관리 「3D만 미입금」 칸에서 바로 3D 입금 확인(3D 리스트와 같은 paid_at) */
+      document.addEventListener("click", async (event) => {
+        const b = event.target.closest('button[data-action="payTour3dMark"]');
+        if (!b || b.disabled) return;
+        const name = String(b.dataset.name || "").trim();
+        if (!window.confirm(`${name} — 3D 비용 30,000원 입금 받으셨나요?`)) return;
+        b.disabled = true; const old = b.textContent; b.textContent = "저장 중…";
+        try {
+          await tour3dSetPaid(b.dataset.id, true);
+          await loadPayTour3dState(true);
+          try { renderPaymentList(); } catch (e) {}
+          try { tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) { box.dataset.rendered = ""; renderTour3dDoneBox(); } } catch (e) {}
+        } catch (e) {
+          alert("저장 실패: " + (e && e.message ? e.message : e)); b.disabled = false; b.textContent = old;
+        }
+      });
       document.addEventListener("click", async (event) => {
         const b = event.target.closest('button[data-action="tour3dPayMark"],button[data-action="tour3dPayUndo"]');
         if (!b || b.disabled) return;
