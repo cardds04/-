@@ -6655,7 +6655,7 @@
         if (isLiteCustomerMode) return liteState3d ? { label: null, add: COMPOSE_ADD["3d"], composition: null, memo: "【3D 공간 사이트 신청】", lite3d: true } : null;
         const v = composeState.video, d = v && composeState["3d"];
         return { label: d ? "사진 + 영상 + 3D 공간 사이트" : v ? "사진 + 영상" : "사진", add: (v ? COMPOSE_ADD.video : 0) + (d ? COMPOSE_ADD["3d"] : 0),
-                 composition: v ? "사진영상 둘다" : "사진만", memo: d ? "【3D 공간 사이트 신청】" : "" };
+                 composition: v ? "사진영상 둘다" : "사진만", memo: d ? "【3D 공간 사이트 신청】" : "", has3d: d };
       }
       /* 12-01 사장님 추가 옵션: 층(2~4층 → 층당 10만) · 호실(2~4개 → 호실당 5만) · 마당(10컷 이하 5만 / 이상 10만). 쇼픽(lite) 해당 없음 */
       const extraOptState = { floor: 0, room: 0, yard: 0 };
@@ -6695,7 +6695,8 @@
         const area = areaRaw === "45평이상" ? "46평이상" : areaRaw;
         const base = COMPOSE_PHOTO_BASE[area];
         if (!base) return null;
-        return base + sel.add + extraOptAdd() + eveningSurchargeForTime(timeOrHour);
+        // 12-09 사장님 「3D는 촬영 금액에 포함시키지 말아줘 헷갈려서」 — 3D 3만원은 3D 공간 사이트 미입금으로 따로 청구, 촬영 결제예정금액엔 빼고 저장
+        return base + sel.add - (sel.has3d ? COMPOSE_ADD["3d"] : 0) + extraOptAdd() + eveningSurchargeForTime(timeOrHour);
       }
       function setComposeOpt(key) {
         if (key === "video") { composeState.video = !composeState.video; if (!composeState.video) composeState["3d"] = false; }
@@ -6759,7 +6760,8 @@
         const hourNow = scheduleHourEl?.value;
         const amount = calcComposeOptAmount(schedulePyeongEl?.value, hourNow) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl?.value, hourNow);
         const eveningNote = eveningSurchargeForTime(hourNow) ? " <span style=\"color:#b45309;\">(저녁 6시 이후 추가요금 5만원 포함)</span>" : "";
-        expectedPaymentTextEl.innerHTML = `<strong>결제예정금액:</strong> ${amount ? formatWonText(amount) : "-"}${amount ? eveningNote : ""}`;
+        const note3d = composeSel()?.has3d ? " <span style=\"color:#5f6c88;\">(3D 공간 사이트 3만원은 별도)</span>" : "";
+        expectedPaymentTextEl.innerHTML = `<strong>결제예정금액:</strong> ${amount ? formatWonText(amount) : "-"}${amount ? eveningNote : ""}${amount ? note3d : ""}`;
       }
       function setCustomerScheduleSubmittingState(isSubmitting) {
         customerScheduleSubmitting = Boolean(isSubmitting);
@@ -8874,7 +8876,7 @@
             _pyeong ? ["평수", _pyeong] : null,
             ["촬영구성", _composition],
             _xoLabel ? ["추가옵션", `${_xoLabel} (+${(extraOptAdd() / 10000)}만원)`] : null,
-            _amountText ? ["결제예정금액", _amountText] : null,
+            _amountText ? ["결제예정금액", _amountText + (_optSel && (_optSel.has3d || _optSel.lite3d) ? " (3D 공간 사이트 3만원 별도)" : "")] : null,
             // 야간(18시~) 촬영 추가요금 — 금액이 안 보이는 쇼픽 간편 접수에도 반드시 안내(10-11)
             eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null,
             _memo ? ["메모", _memo] : null,
