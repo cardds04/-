@@ -13282,7 +13282,7 @@ ${folderBtn}
           alert("미입금 업체 탭에서만 복사할 수 있습니다.");
           return;
         }
-        if (latestUnpaidSummaryRows.length === 0) {
+        if (latestUnpaidSummaryRows.length === 0 && !latestTour3dOnlyRows.length) {
           alert("복사할 미입금 내역이 없습니다.");
           return;
         }
@@ -13333,6 +13333,10 @@ ${folderBtn}
         }
         if (duplicatedCompanyBlocks.length) {
           lines.push("", "[동일업체 미입금 업체]", ...duplicatedCompanyBlocks);
+        }
+        if (latestTour3dOnlyRows.length) {
+          lines.push("", "[3D만 미입금 (촬영비 입금완료)]",
+            ...latestTour3dOnlyRows.map((r) => `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} 0+${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원`));
         }
         const text = lines.join("\n");
         try {
@@ -15233,6 +15237,7 @@ ${folderBtn}
       const PAY_TOUR3D_PRICE = 30000;
       let payTour3dUnpaidBySid = new Map();   // schedule_id → tour3d payload(유료·미입금)
       let payTour3dLoadedAt = 0, payTour3dLoading = false;
+      let latestTour3dOnlyRows = [];   // 12-09 사장님 「밑에 따로 남겨줘」 — 촬영비는 입금완료(쿠폰)인데 3D 만 미입금
       async function loadPayTour3dState(force = false) {
         if (payTour3dLoading || (!force && Date.now() - payTour3dLoadedAt < 60000)) return;
         payTour3dLoading = true;
@@ -15539,6 +15544,22 @@ ${folderBtn}
           if (price) latestAutoAmountByRow.set(item, String(price.amount));
         }
         const amountTextWithAuto = (item) => String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
+        latestTour3dOnlyRows = [];
+        if (isUnpaidTab) {
+          const bySid = new Map();
+          data.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) bySid.set(k, it); });
+          payTour3dUnpaidBySid.forEach((t, sid) => {
+            const it = bySid.get(sid);
+            if (it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
+            latestTour3dOnlyRows.push({
+              date: String(it?.date || t.date || "").trim(),
+              company: normalizeCompanyName(it?.company || t.company || "") || "-",
+              place: String(it?.place || t.place || "").trim(),
+              shootNote: it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : "촬영 없음",
+            });
+          });
+          latestTour3dOnlyRows.sort((a, b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company, "ko"));
+        }
         copyUnpaidSummaryBtnEl?.classList.toggle("hidden", !isUnpaidTab);
         // 일괄 입력 바: 미입금 탭에서만 노출 + 검색된 건수 표시.
         if (paymentBulkApplyBarEl) paymentBulkApplyBarEl.style.display = isUnpaidTab ? "flex" : "none"; // 인라인 display:flex 가 .hidden 을 이겨 다른 탭에도 보이던 문제
@@ -15548,7 +15569,7 @@ ${folderBtn}
             ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(item?.paymentAmount) || 0)), 0)
             : 0;
           const unpaidTotalAmount = isUnpaidTab
-            ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)) + payTour3dAddFor(item), 0)
+            ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)) + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE
             : 0;
           const totalLabel = isPaidAllView ? "전체 총금액" : "월별 총금액";
           paymentMonthTotalTextEl.textContent = isUnpaidTab
@@ -15844,6 +15865,19 @@ ${folderBtn}
               <td colspan="7">표시할 내역이 없습니다.</td>
             </tr>
           `;
+        }
+        if (isUnpaidTab && latestTour3dOnlyRows.length) {
+          paymentListBodyEl.insertAdjacentHTML("beforeend", `
+            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">3D만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 촬영비는 입금완료(쿠폰) · 3D 리스트에서 입금 확인하면 빠짐</span></td></tr>
+            ${latestTour3dOnlyRows.map((r) => `
+            <tr style="background:#f7f9ff;">
+              <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? escapeHtml(r.date.slice(5)) : escapeHtml(r.date || "-")}</td>
+              <td>${escapeHtml(r.company)}</td>
+              <td>-</td><td>-</td>
+              <td style="white-space:nowrap;">0<span style="font-weight:700;color:#1d4ed8;">+${PAY_TOUR3D_PRICE}</span></td>
+              <td>3D 미입금</td>
+              <td><span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
+            </tr>`).join("")}`);
         }
         if (paymentSortRowEl) {
           paymentSortRowEl.querySelectorAll("[data-payment-sort-key]").forEach((btn) => {
