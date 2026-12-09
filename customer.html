@@ -4259,21 +4259,20 @@
               #naturalSection .nl-seg button{border:0;background:none;border-radius:8px;padding:9px 4px;font-weight:700;font-size:0.88rem;color:#475569;cursor:pointer;}
               #naturalSection .nl-seg button.on{background:#101a2c;color:#c6f24a;}
               #naturalSection .pf{margin:14px 0 18px;}
-              #naturalSection .pf-rail{overflow:hidden;margin:8px -16px 0;padding:2px 0;}
-              #naturalSection .pf-track{display:flex;gap:8px;width:max-content;animation:pfRail 60s linear infinite;}
-              #naturalSection .pf-rail:hover .pf-track,#naturalSection .pf-rail.hold .pf-track{animation-play-state:paused;}
-              @keyframes pfRail{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-              #naturalSection .pf-card{position:relative;flex:0 0 auto;width:210px;aspect-ratio:3/2;border-radius:12px;overflow:hidden;border:0;padding:0;cursor:pointer;background:#e2e8f0;}
-              #naturalSection .pf-card img{width:100%;height:100%;object-fit:cover;display:block;}
-              #naturalSection .pf-card span{position:absolute;left:8px;bottom:8px;background:rgba(16,26,44,.82);color:#fff;font-size:0.72rem;font-weight:800;padding:3px 9px;border-radius:999px;}
-              #naturalSection .pf-card i{position:absolute;right:8px;top:8px;background:#c6f24a;color:#101a2c;font-style:normal;font-size:0.68rem;font-weight:900;padding:3px 8px;border-radius:999px;}
+              #naturalSection .pf-main{position:relative;display:block;width:100%;aspect-ratio:16/9;border:0;padding:0;border-radius:14px;overflow:hidden;cursor:zoom-in;background:#e2e8f0;}
+              #naturalSection .pf-main img{width:100%;height:100%;object-fit:cover;display:block;}
+              #naturalSection .pf-main span{position:absolute;right:10px;bottom:10px;background:rgba(16,26,44,.82);color:#fff;font-size:0.78rem;font-weight:800;padding:5px 11px;border-radius:999px;}
+              #naturalSection .pf-thumbs{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scrollbar-width:none;}
+              #naturalSection .pf-thumbs button{flex:0 0 auto;width:84px;aspect-ratio:16/9;border:2px solid transparent;border-radius:8px;overflow:hidden;padding:0;cursor:pointer;background:#e2e8f0;opacity:.75;}
+              #naturalSection .pf-thumbs button.on{border-color:#101a2c;opacity:1;}
+              #naturalSection .pf-thumbs img{width:100%;height:100%;object-fit:cover;display:block;}
               #naturalSection .pf-hint{font-size:0.78rem;color:var(--muted);margin:6px 0 0;}
               .pf-modal{position:fixed;inset:0;z-index:99999;background:rgba(8,12,22,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;}
               .pf-modal.hidden{display:none;}
               .pf-modal .pf-in{width:100%;max-width:560px;color:#fff;}
               .pf-modal .pf-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:800;}
               .pf-modal .pf-x{border:0;background:#fff;color:#101a2c;border-radius:999px;width:36px;height:36px;font-size:1.1rem;font-weight:900;cursor:pointer;}
-              .pf-cmp{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1e293b;touch-action:pan-y;user-select:none;cursor:ew-resize;}
+              .pf-cmp{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:#1e293b;touch-action:pan-y;user-select:none;cursor:ew-resize;}
               .pf-cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;}
               .pf-cmp .pf-line{position:absolute;top:0;bottom:0;left:30%;width:3px;margin-left:-1.5px;background:#c6f24a;box-shadow:0 0 8px rgba(0,0,0,.4);}
               .pf-cmp .pf-knob{position:absolute;top:50%;left:30%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#c6f24a;color:#101a2c;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.35);}
@@ -4294,7 +4293,8 @@
               <!-- 12-10 사장님: 자연광 포트폴리오 = 가구+자연광 샘플 레일 → 누르면 비포/애프터 -->
               <div class="pf" id="nlPortfolio">
                 <div class="nl-h3" style="margin-top:0;">이렇게 만들어 드려요 <span style="color:#e11d48;">· 첫 5회 무료</span></div>
-                <div class="pf-rail" id="pfRail"><div class="pf-track" id="pfTrack"></div></div>
+                <button type="button" class="pf-main" id="pfMain"><img alt="가구 + 자연광 샘플" /><span>눌러서 원본과 비교 ⤢</span></button>
+                <div class="pf-thumbs" id="pfThumbs"></div>
               </div>
               <div class="nl-wallet">
                 <div><small>남은 횟수</small><b id="nlBalance">-</b><b style="font-size:1rem;color:#fff;"> 회</b></div>
@@ -9925,43 +9925,35 @@
     </script>
 
     <script>
-      /* 12-10 자연광 포트폴리오 — 가구+자연광 샘플 레일 → 누르면 비포/애프터 창 */
+      /* 12-10 자연광 포트폴리오 — 큰 미리보기 + 밑에 작은 사진 · 큰 사진 누르면 비교 창 */
       (function () {
         const B = "./assets/natural-portfolio/";
-        const N = 11;
-        const S = Array.from({ length: N }, (_, i) => ({ k: "s" + String(i + 1).padStart(2, "0"), name: "샘플 " + (i + 1) }));
-        const track = document.getElementById("pfTrack"); if (!track) return;
-        const card = (x, i) => `<button type="button" class="pf-card" data-pf="${i}"><img src="${B + x.k}_a.jpg" loading="lazy" alt="${x.name} 가구 + 자연광 결과" /><i>8K</i><span>${x.name} · 가구 + 자연광</span></button>`;
-        track.innerHTML = S.map(card).join("") + S.map(card).join("");
-        const rail = document.getElementById("pfRail");
-        rail.addEventListener("touchstart", () => rail.classList.add("hold"), { passive: true });
-        rail.addEventListener("touchend", () => setTimeout(() => rail.classList.remove("hold"), 1500));
+        const N = 3;
+        const S = Array.from({ length: N }, (_, i) => "s" + String(i + 1).padStart(2, "0"));
+        const main = document.getElementById("pfMain"), th = document.getElementById("pfThumbs"); if (!main) return;
+        let cur = 0;
+        const pick = (i) => { cur = i; main.querySelector("img").src = B + S[i] + "_a.jpg"; th.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i)); };
+        th.innerHTML = S.map((k, i) => `<button type="button" data-i="${i}" aria-label="샘플 ${i + 1}"><img src="${B + k}_a.jpg" loading="lazy" alt="" /></button>`).join("");
+        th.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) pick(+b.dataset.i); });
         const m = document.createElement("div"); m.className = "pf-modal hidden";
         m.innerHTML = `<div class="pf-in"><div class="pf-head"><span id="pfTitle"></span><button type="button" class="pf-x" aria-label="닫기">✕</button></div>
-          <div class="pf-cmp"><img class="pf-a" alt="자연광 결과" /><img class="pf-b" alt="촬영 원본" /><div class="pf-line"></div><div class="pf-knob">‹›</div><span class="pf-tag l">촬영 원본</span><span class="pf-tag r">가구 + 자연광 8K</span></div>
-          <div class="pf-row"><button type="button" class="nav" data-d="-1">‹</button><a class="fb" target="_blank" rel="noopener">원본 크게</a><a class="fa" target="_blank" rel="noopener">결과 크게 (초고화질)</a><button type="button" class="nav" data-d="1">›</button></div></div>`;
+          <div class="pf-cmp"><img class="pf-a" alt="자연광 결과" /><img class="pf-b" alt="촬영 원본" /><div class="pf-line"></div><div class="pf-knob">‹›</div><span class="pf-tag l">촬영 원본</span><span class="pf-tag r">가구 + 자연광</span></div>
+          <div class="pf-row"><a class="fa" target="_blank" rel="noopener">크게 보기</a></div></div>`;
         document.body.appendChild(m);
         const cmp = m.querySelector(".pf-cmp"), ia = m.querySelector(".pf-a"), ib = m.querySelector(".pf-b"), line = m.querySelector(".pf-line"), knob = m.querySelector(".pf-knob");
         const setX = (p) => { p = Math.max(0, Math.min(100, p)); ib.style.clipPath = `inset(0 ${100 - p}% 0 0)`; line.style.left = knob.style.left = p + "%"; };
-        let cur = 0;
-        const open = (i) => {
-          cur = (i + N) % N; const x = S[cur];
-          ia.src = B + x.k + "_a.jpg"; ib.src = B + x.k + "_b.jpg";
-          m.querySelector(".fb").href = B + x.k + "_b_hd.jpg"; m.querySelector(".fa").href = B + x.k + "_a_hd.jpg";
-          document.getElementById("pfTitle").textContent = `${x.name} / ${N}`;
-          setX(30); m.classList.remove("hidden");
-        };
-        track.addEventListener("click", (e) => { const c = e.target.closest("[data-pf]"); if (c) open(+c.dataset.pf); });
-        m.addEventListener("click", (e) => {
-          if (e.target === m || e.target.closest(".pf-x")) { m.classList.add("hidden"); return; }
-          const nv = e.target.closest(".nav"); if (nv) open(cur + +nv.dataset.d);
+        main.addEventListener("click", () => {
+          const k = S[cur]; ia.src = B + k + "_a.jpg"; ib.src = B + k + "_b.jpg"; m.querySelector(".fa").href = B + k + "_a_hd.jpg";
+          document.getElementById("pfTitle").textContent = `샘플 ${cur + 1} / ${N}`; setX(30); m.classList.remove("hidden");
         });
+        m.addEventListener("click", (e) => { if (e.target === m || e.target.closest(".pf-x")) m.classList.add("hidden"); });
         let drag = false;
         const mv = (cx) => { const r = cmp.getBoundingClientRect(); setX(((cx - r.left) / r.width) * 100); };
         cmp.addEventListener("pointerdown", (e) => { drag = true; mv(e.clientX); try { cmp.setPointerCapture(e.pointerId); } catch (_) {} });
         cmp.addEventListener("pointermove", (e) => { if (drag) mv(e.clientX); });
         cmp.addEventListener("pointerup", () => { drag = false; });
         cmp.addEventListener("pointercancel", () => { drag = false; });
+        pick(0);
       })();
     </script>
 </body>
