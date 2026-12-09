@@ -13301,13 +13301,16 @@ ${folderBtn}
           const placeSnippet = formatReceivedAddressSnippetForUnpaidSummary(receivedAddressRaw);
           const amountRaw = String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
           const amountValue = parseAmountToNumber(amountRaw);
-          const amountText = amountValue === null ? amountRaw || "-" : `${amountValue.toLocaleString("ko-KR")}원`;
+          const add3d = payTour3dAddFor(item);
+          const amountText = add3d
+            ? `${(Math.max(0, Number(amountValue) || 0)).toLocaleString("ko-KR")}+${add3d.toLocaleString("ko-KR")}원`
+            : amountValue === null ? amountRaw || "-" : `${amountValue.toLocaleString("ko-KR")}원`;
           if (!companyGroups.has(companyName)) {
             companyGroups.set(companyName, { rows: [], sum: 0 });
           }
           const bucket = companyGroups.get(companyName);
           bucket.rows.push(`${dateLabel} ${companyName} ${placeSnippet} ${amountText}`);
-          bucket.sum += Math.max(0, Number(amountValue) || 0);
+          bucket.sum += Math.max(0, Number(amountValue) || 0) + add3d;
         });
 
         const singleCompanyLines = [];
@@ -15225,7 +15228,37 @@ ${folderBtn}
         void saveShortformInvRow(row).then((ok) => { if (!ok) alert("서버 저장에 실패했어요. 새로고침 후 다시 시도해주세요."); });
         return true;
       }
+      /* 12-09 사장님: 미입금 금액 = 「촬영비+30000」(3D 공간 사이트 미입금이면) — 3D 는 고정 3만원, 3D 리스트에서 입금 확인(paid_at)되면 빼고 표기.
+         촬영 없이 3D 만이면 「0+30000」. 입금체크로 바꾸는 금액은 촬영비만(3D 는 손대지 않음). */
+      const PAY_TOUR3D_PRICE = 30000;
+      let payTour3dUnpaidBySid = new Map();   // schedule_id → tour3d payload(유료·미입금)
+      let payTour3dLoadedAt = 0, payTour3dLoading = false;
+      async function loadPayTour3dState(force = false) {
+        if (payTour3dLoading || (!force && Date.now() - payTour3dLoadedAt < 60000)) return;
+        payTour3dLoading = true;
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.tour3d_%25&select=id,payload`, {
+            headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, cache: "no-store" });
+          if (!res.ok) return;
+          const m = new Map();
+          for (const r of await res.json()) {
+            const t = r?.payload || {};
+            const sid = String(t.schedule_id || "").trim().toLowerCase();
+            if (!sid || !t.paid || t.paid_at || t.deleted_at || ["deleted", "cancel", "canceled", "cancelled"].includes(String(t.status || ""))) continue;
+            m.set(sid, t);
+          }
+          const changed = m.size !== payTour3dUnpaidBySid.size || [...m.keys()].some((k) => !payTour3dUnpaidBySid.has(k));
+          payTour3dUnpaidBySid = m; payTour3dLoadedAt = Date.now();
+          if (changed) { try { renderPaymentList(); } catch (e) {} }
+        } catch (e) {
+        } finally { payTour3dLoading = false; }
+      }
+      function payTour3dAddFor(item) {
+        const sid = String(item?.customerScheduleId || "").trim().toLowerCase();
+        return sid && payTour3dUnpaidBySid.has(sid) ? PAY_TOUR3D_PRICE : 0;
+      }
       function renderPaymentList() {
+        loadPayTour3dState();
         // 인라인 편집 중이면 background re-render 차단. 편집 상태가 바뀐 직후엔 통과.
         if (
           editingPaymentIndex !== null && editingPaymentIndex !== undefined &&
@@ -15515,7 +15548,7 @@ ${folderBtn}
             ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(item?.paymentAmount) || 0)), 0)
             : 0;
           const unpaidTotalAmount = isUnpaidTab
-            ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)), 0)
+            ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)) + payTour3dAddFor(item), 0)
             : 0;
           const totalLabel = isPaidAllView ? "전체 총금액" : "월별 총금액";
           paymentMonthTotalTextEl.textContent = isUnpaidTab
@@ -15627,7 +15660,14 @@ ${folderBtn}
             const feelPrice = source === "active" ? autoShootPriceForRow(item) : null;
             const amountMode = resolvePresetAmountMode(item.paymentAmount || (feelPrice ? String(feelPrice.amount) : ""), feelPrice);
             // 더필링 기준과 다른 금액이면 표시(부가세 10%·반만입금 금액은 맞는 것으로 봄)
-            const feelAmountHtml = (() => {
+            const tour3dAdd = source === "active" && item.paymentStatus !== "입금완료" ? payTour3dAddFor(item) : 0;
+            const tour3dTail = tour3dAdd
+              ? `<span title="3D 공간 사이트(고정 · 3D 리스트에서 입금 확인되면 빠짐)" style="white-space:nowrap;font-weight:700;color:#1d4ed8;">+${tour3dAdd}</span>`
+              : "";
+            const feelAmountHtml = tour3dAdd ? (() => {
+              const shoot = String(item.paymentAmount || "").trim() || (feelPrice ? String(feelPrice.amount) : "0");
+              return `<span style="white-space:nowrap;">${escapeHtml(shoot)}${tour3dTail}</span>`;
+            })() : (() => {
               if (!feelPrice) return escapeHtml(item.paymentAmount || "-");
               const tip = `${feelPrice.label} 기준: 사진 ${feelPrice.photo / 10000}만 · 영상 ${feelPrice.videoOnly / 10000}만${feelPrice.big ? " (45평이상)" : ""}`;
               const cur = String(item.paymentAmount || "").trim();
