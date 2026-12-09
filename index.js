@@ -15559,7 +15559,7 @@ ${folderBtn}
               date: String(it?.date || t.date || "").trim(),
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
               place: String(it?.place || t.place || "").trim(),
-              shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : "촬영 없음",
+              shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : (t.schedule_id ? "스케줄 삭제됨 · 확인 필요" : "촬영 없음"),
             });
           });
           latestTour3dOnlyRows.sort((a, b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company, "ko"));
