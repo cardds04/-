@@ -457,7 +457,7 @@ h1, h2, h3, p { margin: 0; }
   photos.forEach(function (ph) { if (labels.indexOf(ph.room) < 0) labels.push(ph.room); });
   ["전체"].concat(labels).forEach(function (lb) {
     var c = document.createElement("button"); c.className = "chip"; c.type = "button"; c.textContent = lb; c.dataset.room = lb;
-    if (rooms.some(function (r) { return nz(r.name) === nz(lb); })) { var tg = document.createElement("span"); tg.className = "c360"; tg.textContent = "360"; c.appendChild(tg); c.classList.add("has360"); }   /* 12-10 360° 화면이 있는 공간 단추에만 표시 */ c.addEventListener("click", function () { setFilter(lb); }); $("filt").appendChild(c);
+    if (rooms.some(function (r) { return nz(r.name) === nz(lb); })) { var tg = document.createElement("span"); tg.className = "c360"; tg.textContent = "360"; c.appendChild(tg); c.classList.add("has360"); }   /* 12-10 360° 화면이 있는 공간 단추에만 표시 */ c.addEventListener("click", function () { var rr = rooms.filter(function (r) { return nz(r.name) === nz(lb); })[0]; if (rr) go(rr.key); else setFilter(lb); });   /* 12-10 360 공간 단추를 누르면 위 화면도 그 공간 360으로 */ $("filt").appendChild(c);
   });
   (function () { var t = document.createElement("button"); t.type = "button"; t.className = "to360"; t.dataset.keep = "1"; t.innerHTML = I360; t.setAttribute("aria-label", "360도 화면으로 돌아가기"); t.addEventListener("click", back360); $("strip").appendChild(t); })();
   photos.forEach(function (ph, i) {
