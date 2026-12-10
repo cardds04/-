@@ -124,7 +124,8 @@ h1, h2, h3, p { margin: 0; }
 .strip button[hidden] { display: none; }
 .strip img { display: block; height: 100%; width: auto; }
 .strip button.cur { border-color: var(--accent); }
-.strip button { position: relative; } .strip .t360 { position: absolute; left: 4px; top: 4px; padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font: 700 10px/1.4 var(--mono, monospace); letter-spacing: .02em; pointer-events: none; }
+.chip .c360 { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 6px; background: var(--accent); color: var(--accent-ink, #fff); font: 700 10px/1.6 var(--mono, monospace); vertical-align: 1px; }
+.chip[aria-pressed="true"] .c360 { background: #fff; color: var(--accent); }
 .fine { font-size: 11px; line-height: 1.4; color: var(--muted); padding: 0 4px; }
 /* 사진 크게 보기 */
 .lb { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(6,10,11,.96); color: #fff; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
@@ -451,20 +452,20 @@ h1, h2, h3, p { margin: 0; }
   });
 
   /* ── 전체 사진: 공간별로 걸러 보기 + 크게 보기(썸네일 줄은 그대로 아래에) ── */
+  function nz(x) { return String(x || "").replace(/\s+/g, ""); }   /* 12-10 「욕실 1」↔「욕실1」 띄어쓰기 무시 */
   var filter = "전체", labels = [];
   photos.forEach(function (ph) { if (labels.indexOf(ph.room) < 0) labels.push(ph.room); });
   ["전체"].concat(labels).forEach(function (lb) {
-    var c = document.createElement("button"); c.className = "chip"; c.type = "button"; c.textContent = lb; c.dataset.room = lb; c.addEventListener("click", function () { setFilter(lb); }); $("filt").appendChild(c);
+    var c = document.createElement("button"); c.className = "chip"; c.type = "button"; c.textContent = lb; c.dataset.room = lb;
+    if (rooms.some(function (r) { return nz(r.name) === nz(lb); })) { var tg = document.createElement("span"); tg.className = "c360"; tg.textContent = "360"; c.appendChild(tg); c.classList.add("has360"); }   /* 12-10 360° 화면이 있는 공간 단추에만 표시 */ c.addEventListener("click", function () { setFilter(lb); }); $("filt").appendChild(c);
   });
   (function () { var t = document.createElement("button"); t.type = "button"; t.className = "to360"; t.dataset.keep = "1"; t.innerHTML = I360; t.setAttribute("aria-label", "360도 화면으로 돌아가기"); t.addEventListener("click", back360); $("strip").appendChild(t); })();
   photos.forEach(function (ph, i) {
     var bt = document.createElement("button"), im = document.createElement("img"); bt.type = "button"; bt.dataset.room = ph.room; bt.dataset.i = String(i); bt.setAttribute("aria-label", ph.room + " 사진 크게 보기");
     im.src = "p/t_" + ph.n + ".jpg"; im.alt = ""; im.loading = "lazy"; im.width = ph.tw; im.height = ph.th; bt.appendChild(im);
-    if (rooms.some(function (r) { return nz(r.name) === nz(ph.room); })) { var tg = document.createElement("span"); tg.className = "t360"; tg.textContent = "360"; bt.appendChild(tg); }   /* 12-10 360° 화면이 있는 공간 사진에 작게 표시 */
     bt.addEventListener("click", function () { showPhoto(i); }); $("strip").appendChild(bt);
   });
   function visible() { var v = []; photos.forEach(function (ph, i) { if (filter === "전체" || ph.room === filter) v.push(i); }); return v; }
-  function nz(x) { return String(x || "").replace(/\s+/g, ""); }   /* 12-10 「욕실 1」(공간 목록) ↔ 「욕실1」(사진 이름) 띄어쓰기 달라 아래 사진이 안 따라오던 것 */
   function setFilter(lb) {
     if (labels.indexOf(lb) < 0) { var hit = labels.filter(function (x) { return nz(x) === nz(lb); })[0]; lb = hit || "전체"; } filter = lb;
     each($("filt").children, function (c) { c.setAttribute("aria-pressed", c.dataset.room === lb ? "true" : "false"); });
