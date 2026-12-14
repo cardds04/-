@@ -5565,6 +5565,10 @@
         const serverAllIds = new Set(); // 카테고리 무관 전체 ID 셋
         const serverHoldIds = new Set(); // holdRows 구성용 (별도 유지)
         const serverRefundIds = new Set(); // refundRows 구성용 (별도 유지)
+        // ✨ 12-14 회차권 「1회적용」이 몇 초 뒤 미입금으로 되돌아오던 원인 차단.
+        //   조회(약 1,800행·0.5~1초)가 떠 있는 동안 화면에서 입금 처리를 하면, 조회가 가져온 값은
+        //   그 처리 「이전」 값이다. 출발 시각을 적어 두고, 그 뒤에 손댄 행은 아래에서 덮지 않는다.
+        const pullStartedAtMs = Date.now();
         const rows = await fetchPaymentsFromSupabase();
         updateLastPullTime(STORAGE_LAST_PAYMENT_PULL_AT, rows, "updated_at");
         const identityMap = new Map();
@@ -5642,6 +5646,13 @@
             const identity = getPaymentIdentity(item);
             const remote = identityMap.get(identity);
             if (!remote) return;
+            // 이 조회가 출발한 뒤 화면에서 고친 행 → 받아 온 값이 옛값이므로 로컬을 지킨다(클라 시각끼리 비교).
+            //   서버 반영은 이미 걸려 있는 입금 저장(queuePaymentsSync)이 맡고, 그 뒤 조회에서 다시 맞춰진다.
+            const editedAtMs = Math.max(
+              recentlyEditedScheduleEditMs.get(String(item?.customerScheduleId || "").trim()) || 0,
+              Date.parse(String(item?.localUpdatedAt || "")) || 0
+            );
+            if (editedAtMs >= pullStartedAtMs) return;
             item.paymentPayer = String(remote.paymentPayer || "").trim();
             item.paymentAmount = String(remote.paymentAmount || "").trim();
             item.paymentDate = String(remote.paymentDate || "").trim();
