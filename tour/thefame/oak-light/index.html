@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="ko"><!-- oak-light / 현장 조립본 --><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f4f3ef">
+<title>오크와 빛으로 잇는 집 공간 둘러보기 · 더페임비앤비웍스</title>
+<style>
+:root{--card:#fff;--ink:#242c2b;--soft:#f1f6f4;--muted:#58655f;--line:#dedfd9;--accent:#126453}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f4f3ef;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;letter-spacing:-.022em}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}button{background:none;border:0;padding:0}a{color:inherit;text-decoration:none}button:hover,a:hover{color:var(--accent)}:focus-visible{outline:3px solid #cb8a39;outline-offset:2px}h1,h2,p{margin:0}h1{font-size:clamp(17px,2.3vw,25px);letter-spacing:-.06em;line-height:1.3}h2{font-size:18px;letter-spacing:-.05em}small,.small{font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+.app{max-width:1536px;margin:auto;display:grid;gap:16px;padding:0 24px 25px;grid-template-columns:minmax(260px,1fr) minmax(375px,1.57fr) minmax(277px,1fr);grid-template-areas:"top top top" "plan view pts" "photos photos photos" "fine fine fine";grid-template-rows:auto clamp(654px,calc(100svh - 243px),994px) auto auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;min-width:0;overflow:hidden}
+.top{grid-area:top;display:flex;gap:17px;align-items:center;min-height:78px;border-bottom:1px solid var(--line)}#co{font-weight:700;color:#4e5c55;font-size:13px}.homebtn{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;display:grid;place-items:center}.homebtn svg{width:18px;height:18px}.sharebtn{white-space:nowrap}
+.plan{grid-area:plan;padding:18px;overflow:auto}.planline,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#mini{display:block;width:100%;max-width:460px;height:auto;max-height:clamp(220px,26svh,345px);margin:10px auto}
+#mini .mm-room[data-key]{cursor:pointer}
+#mini .mm-room[aria-current=true]{filter:drop-shadow(0 0 2px #2c6d57)}
+#chips{display:grid;gap:4px;margin-top:12px}.chip{font-size:15px;font-weight:650;padding:7px 12px;text-align:left;border-radius:9px;white-space:nowrap}.chip[aria-pressed=true]{background:var(--accent);color:#fff}.chip:hover:not([aria-pressed=true]){background:var(--soft)}#chips .chip::after{float:right;opacity:.88;font-size:12px;line-height:22px}#chips .chip:not([data-panorama=full])::after{content:attr(data-count)}
+.tour-slot{grid-area:view;min-width:0;min-height:0}.tour-slot>.view{width:100%;height:100%;max-height:100%;align-self:center}.tour-slot>.view:has(#stage.immersed){height:auto}.stage{position:relative;overflow:hidden}.stage.photo{background:#f2f1ed;touch-action:pan-y;cursor:zoom-in}.stage.photo img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.photofoot{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:5px 12px;font-size:13px;font-weight:600;min-height:44px}.plain{border:1px solid var(--line);background:white;border-radius:24px;font-weight:600;font-size:13px;padding:6px 12px}
+.pts{grid-area:pts;padding:18px;overflow:auto}.lead{font-size:15px;color:#45524d;margin:8px 0 16px;line-height:1.65}
+.point{display:grid;grid-template-columns:minmax(66px,32%) 1fr;gap:14px;width:100%;text-align:left;align-items:start;padding:15px 0;border-top:1px solid var(--line)}.point img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:9px}.point b{display:block;font-size:15px;margin-bottom:4px}.point span{display:block;font-size:14px;line-height:1.6;color:var(--muted)}
+.photos{grid-area:photos;padding:10px 14px 12px}.photos h2{font-size:15px}.strip{display:flex;gap:6px;overflow-x:auto;margin-top:9px;scrollbar-width:thin;scroll-snap-type:x proximity}.strip button{height:70px;flex:0 0 auto;border:2px solid transparent;overflow:hidden;border-radius:8px;scroll-snap-align:start}.strip img{display:block;height:100%;width:auto}.strip button.cur{border-color:var(--accent)}.strip .to360{min-width:71px;background:var(--soft);font-weight:700;color:var(--accent)}
+.fine{grid-area:fine;line-height:1.65;font-size:13px;color:var(--muted);padding:0 5px}.mobile{display:none}
+dialog{padding:0;border:none;max-width:none;max-height:none;width:100%;height:100%;margin:0;background:#fcfbf9;color:var(--ink)}dialog::backdrop{background:#131614e6}body:has(dialog[open]){overflow:hidden}.dialogbar{padding:12px 16px;display:flex;align-items:center;gap:10px;background:inherit;position:sticky;top:0;z-index:1}.dialogbar b{margin-right:auto}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(144px,40vw),1fr));gap:6px;padding:12px}.grid img{width:100%;height:100%;object-fit:cover;display:block}.grid button{aspect-ratio:1.38;border-radius:7px;overflow:hidden}.filters{display:flex;overflow:auto;padding:0 12px;gap:6px}.filters .chip{font-size:14px}.zoom{background:#191a19;color:white;overflow:hidden}.zoom[open]{display:flex;flex-direction:column}.zoomport{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}.zoomport img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}.zoom button{color:white;font-size:15px;border:1px solid #ffffff50;border-radius:24px;padding:6px 12px}.zoom .photofoot{max-width:590px;width:100%;margin:auto;padding-bottom:max(15px,env(safe-area-inset-bottom))}
+@media(max-width:999px),(max-width:1199px) and (orientation:portrait){
+ .app{display:flex;flex-direction:column;gap:10px;padding:0 max(12px,env(safe-area-inset-right)) 25px max(12px,env(safe-area-inset-left))}
+ .top{min-height:65px;gap:10px}.top #co{font-size:12px}.homebtn{width:30px;height:30px;flex:none}.plan{background:none;display:flex;flex-direction:column;padding:0;border:0;border-radius:0}.mobile{display:inline-flex}
+ .planline{display:none}.plangroup{background:white;border-radius:12px;padding:12px;margin-top:8px;order:2}.plangroup:not(.expanded){display:none}
+ #chips{display:flex;overflow-x:auto;scrollbar-width:none;margin:0;padding:0 1px}.chip{font-size:14px;padding:7px 11px;background:#fff;border-radius:22px}#chips .chip::after{line-height:21px;float:none}#chips .chip:not([data-panorama=full])::after{display:none}
+ .tour-slot>.view{height:auto}.app .tour-slot>.card.view #stage.photo{height:auto!important;flex:none!important;aspect-ratio:var(--photo-ratio,3/2);max-height:72svh}
+ .photos{padding:9px 10px}.strip button{height:61px}.pts{padding:15px}.point{grid-template-columns:minmax(75px,25%) 1fr}.point img{max-width:160px}.fine{padding:0 4px}
+}
+</style>
+</head><body>
+<main class="app" id="app">
+<header class="top">
+<a href="../" class="homebtn" aria-label="업체 첫 화면으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div><a id="co" href="../">더페임비앤비웍스</a><h1>오크와 빛으로 잇는 집</h1></div>
+</header>
+<section class="plan card" id="planBox" aria-label="공간 선택">
+<div class="planline"><h2>공간 둘러보기</h2><small>방을 선택하세요</small></div>
+<div class="plangroup" id="planGroup"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="mini" class="mini" viewBox="202 8 935 993" role="group" aria-label="공간 선택용 배치 개략도" preserveAspectRatio="xMidYMid meet">
+  <title>도면에서 둘러볼 공간을 선택하세요</title>
+  <desc>사진과 공개 평면을 대조한 개략도입니다. 거실 위쪽은 주방, 왼쪽은 현관, 오른쪽은 안방입니다. 창과 발코니 범위는 추정입니다.</desc>
+  <style>
+    #mini.mini{display:block;width:100%;height:auto;background:#fff}
+    #mini .pl-structure,#mini .pl-annotation{pointer-events:none}
+    #mini text{font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR",system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;letter-spacing:-.035em;user-select:none;pointer-events:none;paint-order:stroke;stroke-linejoin:round}
+    #mini .pl-annotation text{font-size:30px;font-weight:550;fill:#85847e;stroke:#f6f4f0;stroke-width:5}
+    #mini .mm-room{cursor:pointer;outline:none;touch-action:manipulation}
+    #mini .mm-room>path{fill:transparent;stroke:none;pointer-events:all;transition:fill .15s}
+    #mini .mm-room>text{fill:#203b3a;stroke:#fdfcf9;stroke-width:7;font-size:46px;font-weight:780}
+    #mini .mm-room>text.pl-sm{font-size:37px}
+    #mini .mm-room>text.pl-xs{font-size:33px}
+    #mini .mm-room:hover>path,#mini .mm-room:focus-visible>path{fill:#328774;fill-opacity:.15;stroke:#348574;stroke-width:3}
+    #mini .mm-room[aria-current="true"]>path{fill:#208674;fill-opacity:.28;stroke:#166f62;stroke-width:5;stroke-linejoin:round}
+    #mini .mm-room[aria-current="true"]>text{fill:#084a42;stroke:#e1f4ec}
+    #mini .mm-room:focus-visible>path{stroke:#0c3a34;stroke-width:6;stroke-dasharray:10 5}
+  </style>
+  <defs>
+    <linearGradient id="pl-base" x2=".72" y2="1"><stop stop-color="#eeeae4"/><stop offset=".75" stop-color="#f7f5f1"/><stop offset="1" stop-color="#fffdf8"/></linearGradient>
+    <pattern id="pl-stone" width="142" height="72" patternUnits="userSpaceOnUse">
+      <path d="M0 0H142 M0 36H142 M0 0V36 M71 36V72" fill="none" stroke="#b1a99e" stroke-width="1.1" opacity=".43"/>
+    </pattern>
+    <pattern id="pl-tile" width="33" height="33" patternUnits="userSpaceOnUse">
+      <rect width="33" height="33" fill="#e3e3de"/><path d="M0 33V0H33" stroke="#fbfbf8" stroke-width="2.8" fill="none"/>
+    </pattern>
+    <filter id="pl-sh" x="-20%" y="-20%" width="145%" height="145%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="9"/></filter>
+    <path id="pl-shell" d="M240 457H452V133H514V50H1099V443H1070V542H1099V963H240Z"/>
+    <path id="pl-ridge" d="M263 457H240V963H1099V542H1070V443H1099V50H514V133H452V457H350 M452 133H725V159H752 M818 159H856 M1060 159H1099 M832 159V405H842 M920 405H1099 M452 323H674V457H561 M484 457H452 M966 405V542H980 M1051 542H1070 M966 542H922 M834 542H812V963 M240 574H391 M459 574H463V963 M240 849H273 M428 849H500 M774 849H854 M1056 849H1099 M390 457V470 M390 563V574"/>
+    <path id="pl-glazing" d="M544 50H696 M745 50H997 M855 159H1061 M271 849H429 M498 849H776 M852 849H1058 M267 963H433 M490 963H785 M839 963H1074"/>
+  </defs>
+  <g class="pl-structure" aria-hidden="true">
+    <use xlink:href="#pl-shell" transform="translate(4 17)" fill="#514737" opacity=".18" filter="url(#pl-sh)"/>
+    <use xlink:href="#pl-shell" transform="translate(0 7)" fill="#bebbb5" stroke="#c9c6c1" stroke-width="10"/>
+    <use xlink:href="#pl-shell" fill="url(#pl-base)"/>
+    <use xlink:href="#pl-shell" fill="url(#pl-stone)"/>
+    <path d="M514 50H1099V159H725V133H514Z M240 849H1099V963H240Z" fill="#e8e9e6"/>
+    <path d="M240 457H390V574H240Z M452 323H674V457H452Z M966 405H1099V443H1070V542H966Z" fill="url(#pl-tile)"/>
+    <path d="M240 457H390V574H240Z" fill="#ac9c80" opacity=".08"/>
+    <path d="M390 470V562" fill="none" stroke="#97b7bd" stroke-width="4" stroke-dasharray="9 5"/>
+    <path d="M269 444L241 377" fill="none" stroke="#756856" stroke-width="6"/>
+    <path d="M241 377A73 73 0 0 1 342 444" fill="none" stroke="#c0b5a6" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <use xlink:href="#pl-ridge" transform="translate(6 4)" fill="none" stroke="#62584c" stroke-width="25" opacity=".25" filter="url(#pl-sh)"/>
+    <g stroke-linecap="square" fill="none" stroke-linejoin="miter">
+      <use xlink:href="#pl-ridge" stroke="#b7b5ae" stroke-width="13"/>
+      <use xlink:href="#pl-ridge" transform="translate(0 -3)" stroke="#e3dfd7" stroke-width="13"/>
+      <use xlink:href="#pl-ridge" transform="translate(0 -9)" stroke="#faf9f6" stroke-width="13"/>
+      <use xlink:href="#pl-ridge" transform="translate(0 -16)" stroke="#464944" stroke-width="11"/>
+      <use xlink:href="#pl-ridge" transform="translate(0 -16)" stroke="#555953" stroke-width="8"/>
+    </g>
+    <g fill="none">
+      <use xlink:href="#pl-glazing" stroke="#b4c7c9" stroke-width="7"/>
+      <use xlink:href="#pl-glazing" transform="translate(0 -8)" stroke="#e2f1f3" stroke-width="19"/>
+      <use xlink:href="#pl-glazing" transform="translate(0 -16)" stroke="#729ba3" stroke-width="8"/>
+      <use xlink:href="#pl-glazing" transform="translate(0 -16)" stroke="white" stroke-width="3"/>
+      <path d="M620 30v22M829 30v22M913 30v22M925 140v22M990 140v22M350 829v22M589 829v22M687 829v22M923 829v22M990 829v22M350 943v22M589 943v22M687 943v22M923 943v22M990 943v22" stroke="#85a7ae" stroke-width="4"/>
+    </g>
+  </g>
+  <g class="pl-annotation" aria-hidden="true">
+    <text x="801" y="91">다용도실</text><text x="965" y="275">방</text>
+    <text x="350" y="707">방</text><text x="637" y="897">발코니</text>
+  </g>
+  <g class="mm-room" data-key="living" role="button" tabindex="0" aria-label="거실" aria-current="true">
+    <path d="M473 553H802V822H473Z"/><text data-for="living" x="638" y="687">거실</text>
+  </g>
+  <g class="mm-room" data-key="kitchen" role="button" tabindex="0" aria-label="주방">
+    <path d="M462 142H715V168H822V390H684V298H462Z"/><text data-for="kitchen" x="641" y="225">주방</text>
+  </g>
+  <g class="mm-room" data-key="master" role="button" tabindex="0" aria-label="안방">
+    <path d="M822 552H1089V822H822Z"/><text data-for="master" x="954" y="687">안방</text>
+  </g>
+  <g class="mm-room" data-key="bath" role="button" tabindex="0" aria-label="공용욕실">
+    <path d="M462 331H664V432H462Z"/><text class="pl-sm" data-for="bath" x="563" y="381">공용욕실</text>
+  </g>
+  <g class="mm-room" data-key="mbath" role="button" tabindex="0" aria-label="안방욕실">
+    <path d="M975 412H1062V517H975Z"/><text class="pl-xs" data-for="mbath" x="1018" y="445"><tspan x="1018">안방</tspan><tspan x="1018" dy="39">욕실</tspan></text>
+  </g>
+  <g class="mm-room" data-key="entrance" role="button" tabindex="0" aria-label="현관">
+    <path d="M249 462H384V547H249Z"/><text class="pl-sm" data-for="entrance" x="316" y="505">현관</text>
+  </g>
+</svg><p class="small">사진과 공개 평면도를 참고해 그린 배치도입니다. 실제 치수와 일부 구조가 다를 수 있습니다.</p></div>
+<nav id="chips" aria-label="공간 고르기"></nav>
+</section>
+<div class="tour-slot"><section class="card view" aria-label="선택한 공간">
+<div class="stage" id="stage"><img id="shot" alt="" hidden draggable="false"></div>
+<div class="photofoot" id="photofoot" hidden><button class="plain" id="prev" type="button">‹ 이전</button><span id="picpos"></span><button id="bigBtn" class="plain">확대</button><button class="plain" id="next">다음 ›</button></div>
+</section></div>
+<section class="card photos"><div class="row"><h2 id="phName"></h2><button class="plain mobile" id="showplan" aria-expanded="false" aria-controls="planGroup">배치도</button><button id="all" class="plain">전체 사진 65장</button></div>
+<div class="strip" id="strip"></div></section>
+<section id="ptsBox" class="card pts"><div class="row"><h2 id="roomName"></h2><small>시공 포인트</small></div><p class="lead" id="lead"></p><div id="points"></div></section>
+<footer class="fine">거실과 안방의 360° 화면은 현장 사진 여러 장을 이어 재구성했습니다. 사진을 잇는 모서리와 바닥의 비율이 실물과 다를 수 있습니다. 다른 공간은 촬영한 순서와 동선을 고려해 사진으로 보여 드립니다.</footer>
+</main>
+<dialog id="gallery" aria-label="전체 사진"><div class="dialogbar"><b>전체 사진 65장</b><button class="plain" id="closegallery">닫기</button></div><div class="filters" id="filt"></div><div class="grid" id="grid"></div></dialog>
+<dialog id="zoom" class="zoom" aria-label="사진 확대"><div class="dialogbar"><b id="zoomname"></b><button id="zoomout" aria-label="축소">−</button><button id="zreset">100%</button><button id="zoomin" aria-label="확대">＋</button><button id="zclose">닫기</button></div>
+<div class="zoomport" id="port"><img id="big" alt="" draggable="false"></div><div class="photofoot"><button id="zprev">‹ 이전</button><span id="zpos"></span><button id="znext">다음 ›</button></div></dialog>
+<style>.view.card {display:flex;flex-direction:column;min-height:0}
+.view .stage {width:100%;height:auto;flex:1;min-height:0}
+.turn-bar {box-sizing:border-box;flex:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:7px 12px;background:var(--card);border-bottom:1px solid var(--line);color:var(--ink);font:600 13px/1.4 system-ui,sans-serif;min-height:36px}
+.turn-actions {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.turn-bar button {border:1px solid var(--line);border-radius:30px;background:var(--card);color:var(--accent);font:600 12px/1.4 system-ui,sans-serif;padding:5px 11px;cursor:pointer}
+.turn-pane[hidden],.turn-bar [hidden],.stage.photo .turn-pane {display:none!important}
+.stage.immersed:not(.photo)>:not(.turn-pane):not(#cv) {visibility:hidden!important;pointer-events:none!important}
+.stage.immersed:not(.photo)>#cv {visibility:hidden!important}
+.stage .turn-pane {position:absolute;inset:0;isolation:isolate;background:#252b28;color:#fff;touch-action:pan-y;cursor:grab}
+.turn-pane.dragging {cursor:grabbing}
+.stage .turn-pane canvas {position:absolute;inset:0;width:100%;height:100%;max-height:none;max-width:none;display:block;pointer-events:none}
+.turn-axis {box-sizing:border-box;flex:none;display:flex;align-items:center;gap:5px;width:100%;padding:3px 8px;background:var(--card);color:var(--ink);border-top:1px solid var(--line);font:600 12px/1.4 system-ui,sans-serif}
+.turn-axis[hidden] {display:none}
+.turn-axis button {font:inherit;color:inherit;background:transparent;border:0;border-radius:6px;min-width:32px;min-height:36px;cursor:pointer}
+.turn-axis button:hover,.turn-axis button:focus-visible {background:var(--soft);color:var(--accent)}
+.turn-axis input {min-width:20px;flex:1;accent-color:var(--accent);cursor:pointer}
+.turn-axis output {min-width:35px;text-align:center;font-variant-numeric:tabular-nums}
+.turn-axis .turn-prev,.turn-axis .turn-next {font-size:20px}
+.turn-axis .turn-auto {white-space:nowrap;padding:0 6px}
+.turn-load {display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#182420ca;border-radius:9px;padding:8px 12px;font:13px system-ui}
+.turn-pane.loading .turn-load {display:block}
+#jumpList button[data-panorama="full"] .k {color:var(--accent);font-weight:750}
+#chips button[data-panorama="full"]::after {content:' 360°';font-size:.8em;font-weight:700}
+@media(max-width:600px){.turn-bar{font-size:12px;padding:6px 9px}.view.card .stage.immersed{min-height:min(53svh,114vw)}}
+.room-without-tour #strip .to360,.stage.photos-only #back360,.stage.photo #engineStations,.stage.photo #viewOptions {display:none!important}
+#stage .turn-pane>canvas {width:100%!important;height:100%!important;object-fit:fill!important}
+@media(max-width:999px), (max-width:1199px) and (orientation:portrait){
+  .view.card #stage.immersed,.view.card #stage.photo {height:clamp(205px,calc(100svh - 335px - env(safe-area-inset-bottom,0px)),min(116vw,610px))!important;min-height:0!important;flex:0 0 auto;aspect-ratio:auto}
+  #stage.immersed>#cv,#stage.photo>#cv {display:none!important}
+}
+@media all and (max-height:520px) and (width < 1000px){
+  .app section.card.photos {position:static!important}
+  .view.card #stage.immersed,.view.card #stage.photo {height:clamp(205px,64svh,340px)!important}
+}
+
+.tour-slot {display:contents}
+.tour-slot:has(#stage.immersed) {display:grid;min-width:0;min-height:0;place-items:center}
+.tour-slot > .card.view:has(#stage.immersed) {
+  grid-area:auto;width:min(100%,var(--portrait-width,360px));min-width:0;
+  align-self:center;justify-self:center;container-type:inline-size;
+}
+.tour-slot .card.view #stage.immersed:not(.photo) {
+  flex:none;aspect-ratio:2 / 3;width:100%!important;height:auto!important;
+  max-width:100%!important;max-height:none!important;min-height:0!important;margin:0!important;
+}
+@media(min-width:1200px), (min-width:1000px) and (orientation:landscape){.tour-slot:has(#stage.immersed){grid-area:view}}
+
+/* 세로 파노라마는 휴대폰 폭을 기준으로 크기를 정한다. */
+@media(max-width:1199px) and (orientation:portrait){
+  .app .tour-slot:has(#stage.immersed) {
+    justify-self:stretch;
+    margin-left:calc(0px - max(12px,env(safe-area-inset-left,0px)));
+    margin-right:calc(0px - max(12px,env(safe-area-inset-right,0px)));
+  }
+  .tour-slot > .card.view:has(#stage.immersed) {
+    width:100%;justify-self:stretch;border-inline:0;border-radius:0;
+  }
+  .app:has(#stage.immersed) .card.photos {
+    position:static;box-shadow:none;border-radius:14px;
+  }
+  .app:has(#stage.immersed) > .pts {order:1}
+  .app:has(#stage.immersed) > .fine {order:2}
+  .app:has(#stage.immersed) {padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+  body:has(#stage.immersed) {padding-bottom:0}
+}
+
+@container(max-width:300px){
+  .turn-hint {display:none}
+  .turn-axis {gap:3px;padding:3px 4px}
+  .turn-axis button {min-width:26px;padding:0 3px}
+  .turn-axis output {min-width:29px}
+}
+@container(max-width:220px){
+  .turn-axis {display:grid;grid-template-columns:28px minmax(0,1fr) 28px;row-gap:0}
+  .turn-axis input {width:100%}
+  .turn-axis output {grid-column:1/3;text-align:left;padding-left:6px}
+  .turn-axis .turn-auto {grid-column:3;justify-self:end;width:max-content}
+}
+
+</style>
+<script>(() => {
+  'use strict';
+  const stage = document.getElementById('stage');
+  const bar = document.createElement('div');
+  bar.className = 'turn-bar';
+  bar.innerHTML = '<span class="turn-status"></span><div class="turn-actions"><button class="turn-switch" type="button" hidden></button></div>';
+  stage.before(bar);
+  const pane = document.createElement('div');
+  pane.className = 'turn-pane'; pane.hidden = true; pane.tabIndex = 0;
+  pane.setAttribute('role','group');
+  pane.innerHTML = '<canvas aria-hidden="true"></canvas><span class="turn-load" role="status">파노라마를 불러오는 중</span>';
+  stage.append(pane);
+  const controls=document.createElement('div');
+  controls.className='turn-axis';controls.hidden=true;
+  controls.setAttribute('role','group');controls.setAttribute('aria-label','파노라마 회전');
+  controls.innerHTML='<button class="turn-prev" type="button" aria-label="왼쪽으로 회전">‹</button><input type="range" aria-label="수평 회전 각도" step=".1"><button class="turn-next" type="button" aria-label="오른쪽으로 회전">›</button><output></output><button class="turn-auto" type="button">자동 회전</button>';
+  stage.after(controls);
+  const status=bar.querySelector('.turn-status'), mode=bar.querySelector('.turn-switch');
+  const prev=controls.querySelector('.turn-prev'), next=controls.querySelector('.turn-next'), slider=controls.querySelector('input');
+  const auto=controls.querySelector('.turn-auto'), angle=controls.querySelector('output');
+  const rad=Math.PI/180;
+  let room=null, info=null, image=null, pending=null, active=false, yaw=0;
+  let openPhotos=null,openTour=null,photoCount=0;
+  const angleQuery=new URLSearchParams(location.search).get('angle');
+  const angleRoom=location.hash.slice(1);
+  let openingAngle=angleQuery?.trim()?Number(angleQuery):NaN;
+  let min=0,max=360,half=0,aspect=1,centerPitch=0, left=-180,right=180, low=-60,high=60,full=false;
+  let raf=0, spin=false, spinSign=1, last=0, drag=null;
+  let canvas=pane.querySelector('canvas'), gl=null, gpu=null, cpu=null, pixels=null, grid=null;
+  function fallback() {
+    const replacement=canvas.cloneNode(false); canvas.replaceWith(replacement); canvas=replacement;
+    gl=null;gpu=null;cpu=canvas.getContext('2d');pixels=null;grid=null;
+  }
+  function initRenderer() {
+    if(gl || cpu) return;
+    try {
+      gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true});
+      if(!gl){fallback();return;}
+      function shader(type,code){
+        const s=gl.createShader(type); gl.shaderSource(s,code);gl.compileShader(s);
+        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('shader');
+        return s;
+      }
+      const program=gl.createProgram();
+      gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}'));
+      gl.attachShader(program,shader(gl.FRAGMENT_SHADER,
+        'precision highp float;varying vec2 v;uniform sampler2D tex;uniform vec4 cam;uniform vec4 span;uniform vec2 tilt;void main(){float ny=v.y*cam.y/cam.z;vec3 d=normalize(vec3(v.x*cam.y,ny*tilt.x+tilt.y,tilt.x-ny*tilt.y));float lon=atan(d.x,d.z)+cam.x;float u=(lon-span.x)/(span.y-span.x);u=cam.w>0.5?fract(u):clamp(u,0.,1.);float t=(span.z-asin(d.y))/(span.z-span.w);gl_FragColor=texture2D(tex,vec2(u,clamp(t,0.,1.)));}'));
+      gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('program');
+      gl.useProgram(program);
+      const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      const attr=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,param,gl.LINEAR);
+      for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE);
+      gpu={tex,cam:gl.getUniformLocation(program,'cam'),span:gl.getUniformLocation(program,'span'),tilt:gl.getUniformLocation(program,'tilt')};
+      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback();if(image){upload();draw();}});
+    } catch(e){fallback();}
+  }
+  function bitmap(maxSize) {
+    const scale=Math.min(1,maxSize/Math.max(image.width,image.height));
+    const temp=document.createElement('canvas');temp.width=Math.max(1,Math.round(image.width*scale));temp.height=Math.max(1,Math.round(image.height*scale));
+    temp.getContext('2d').drawImage(image,0,0,temp.width,temp.height);return temp;
+  }
+  function upload() {
+    if(gl){
+      const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      const src=Math.max(image.width,image.height)>maxSize?bitmap(maxSize):image;
+      gl.bindTexture(gl.TEXTURE_2D,gpu.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);
+    } else {
+      const temp=bitmap(4096),data=temp.getContext('2d').getImageData(0,0,temp.width,temp.height);
+      pixels={w:temp.width,h:temp.height,rgba:new Uint32Array(data.data.buffer)};
+    }
+    grid=null;
+  }
+  const slot=stage.closest('.tour-slot');
+  const card=stage.closest('.card.view');
+  const dock=document.querySelector('.card.photos');
+  const app=slot.closest('.app');
+  const edgePortrait=matchMedia('(max-width:1199px) and (orientation:portrait)');
+  function fitPortrait(){
+    if(!active || !stage.classList.contains('immersed'))return;
+    if(edgePortrait.matches){
+      slot.style.removeProperty('--portrait-width');
+      return;
+    }
+    const desktop=matchMedia('(min-width:1200px), (min-width:1000px) and (orientation:landscape)').matches;
+    const rect=slot.getBoundingClientRect();
+    const border=card.offsetWidth-card.clientWidth;
+    const chromeHeight=bar.offsetHeight+controls.offsetHeight+border;
+    let height=rect.height;
+    if(!desktop){
+      const viewport=document.documentElement.clientHeight;
+      const hasDock=getComputedStyle(dock).position==='fixed';
+      const bottom=hasDock?dock.getBoundingClientRect().top:viewport;
+      // An expanded floor plan can be scrolled past before looking around.
+      const intro=Math.min(Math.max(0,rect.top+window.scrollY),viewport*.34);
+      // Short phones still get a readable picture. The view may start further down the document.
+      const comfortable=Math.min(Math.min(rect.width*.86,304)*1.5+chromeHeight,bottom-12);
+      height=hasDock?Math.min(bottom-6,Math.max(comfortable,bottom-intro-6+controls.offsetHeight)):Math.max(260,viewport-16);
+    }
+    const width=Math.max(1,Math.floor(Math.min(rect.width,(height-chromeHeight)*2/3+border)));
+    const value=width+'px';
+    if(slot.style.getPropertyValue('--portrait-width')!==value)slot.style.setProperty('--portrait-width',value);
+  }
+  let fitFrame=0;
+  function queueFit(){
+    if(!fitFrame && active)fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitPortrait();});
+  }
+  const layoutObserver=new ResizeObserver(queueFit);
+  [slot,bar,controls,dock,app.querySelector('.top'),app.querySelector('.plan')].forEach(el=>layoutObserver.observe(el));
+  let lastWidth=window.innerWidth,lastHeight=window.innerHeight;
+  window.addEventListener('resize',()=>{
+    queueFit();
+    if(window.innerWidth===lastWidth && window.innerHeight===lastHeight)return;
+    lastWidth=window.innerWidth;lastHeight=window.innerHeight;
+    if(active)revealPortrait();
+  });
+
+  let entryFrame=0;
+  function revealPortrait(){
+    cancelAnimationFrame(entryFrame);
+    entryFrame=requestAnimationFrame(()=>{
+      fitPortrait();
+      if(edgePortrait.matches || !active || !matchMedia('(max-width:999px), (max-width:1199px) and (orientation:portrait)').matches)return;
+      const rect=card.getBoundingClientRect();
+      const viewport=document.documentElement.clientHeight;
+      const trayHeight=dock.offsetHeight+12;
+      const reserve=edgePortrait.matches && rect.height+trayHeight<=viewport-6 ? trayHeight : 0;
+      const bottom=(getComputedStyle(dock).position==='fixed'?dock.getBoundingClientRect().top:viewport-reserve)-6;
+      const delta=rect.bottom-bottom;
+      if(delta>1 && rect.top>=0 && rect.top<window.innerHeight && rect.top-delta>=0){
+        window.scrollBy({top:delta,behavior:'instant'});
+      }
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',revealPortrait,{once:true});
+
+  function size() {
+    const box=pane.getBoundingClientRect();
+    if(!box.width||!box.height)return false;
+    const scale=gl?Math.min(devicePixelRatio||1,2,1800/Math.max(box.width,box.height)):Math.min(1,640/Math.max(box.width,box.height));
+    const w=Math.max(1,Math.round(box.width*scale)),h=Math.max(1,Math.round(box.height*scale));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;grid=null;}
+    aspect=w/h;
+    const maxHorizontal=box.width<600?58:74;
+    const oldPitch=centerPitch;
+    centerPitch=full?(low+high)*.5*rad:0;
+    let verticalMargin=full?(high-low)/2:Math.min(high,-low);
+    if(info.pitchGuide){
+      // Keep the camera within the directly photographed band as it turns toward a reflected wall.
+      const guide=info.pitchGuide, c=Math.cos((yaw-guide.frontYaw)*rad);
+      const t=Math.max(0,Math.min(1,(.5-c)/.75));centerPitch=(guide.front+ (guide.back-guide.front)*t*t*(3-2*t))*rad;
+      verticalMargin=Math.min(verticalMargin,guide.verticalHalf);
+    }
+    if(!gl && Math.abs(centerPitch-oldPitch)>.000001)grid=null;
+    half=Math.min(Math.tan(maxHorizontal*rad/2),aspect*Math.tan(verticalMargin*rad*.98));
+    if(!full)half=Math.min(half,Math.tan(Math.min(80,right-left-200.1)*rad/2));
+    const edge=Math.atan(half)/rad;
+    min=full?0:left+edge;max=full?360:right-edge;
+    slider.min=min;slider.max=max;
+    return true;
+  }
+  function cpuDraw() {
+    if(!pixels)return;
+    const w=canvas.width,h=canvas.height,tex=pixels;
+    if(!grid){
+      const longitude=new Float32Array(w*h),rows=new Int32Array(w*h);
+      const ct=Math.cos(centerPitch),st=Math.sin(centerPitch);
+      for(let x=0;x<w;x++){
+        const dx=(2*(x+.5)/w-1)*half;
+        for(let y=0;y<h;y++){
+          const dy=(1-2*(y+.5)/h)*half/aspect,dz=ct-dy*st;
+          const pitch=Math.atan2(dy*ct+st,Math.hypot(dx,dz))/rad;
+          longitude[y*w+x]=(Math.atan2(dx,dz)/rad-left)/(right-left)*tex.w;
+          rows[y*w+x]=Math.max(0,Math.min(tex.h-1,Math.floor((high-pitch)/(high-low)*tex.h)))*tex.w;
+        }
+      }
+      const frame=cpu.createImageData(w,h);
+      grid={longitude,rows,frame,out:new Uint32Array(frame.data.buffer)};
+    }
+    const shift=yaw/(right-left)*tex.w;
+    for(let i=0;i<w*h;i++){
+      const u=Math.floor(grid.longitude[i]+shift);
+      const col=full?((u%tex.w)+tex.w)%tex.w:Math.max(0,Math.min(tex.w-1,u));
+      grid.out[i]=tex.rgba[grid.rows[i]+col];
+    }
+    cpu.putImageData(grid.frame,0,0);
+  }
+  function normalize(deg){return full?((deg%360)+360)%360:Math.max(min,Math.min(max,deg));}
+  function draw() {
+    if(!active||stage.classList.contains('photo')||!image||!size())return;
+    yaw=normalize(yaw);
+    if(gl){
+      gl.viewport(0,0,canvas.width,canvas.height);gl.uniform4f(gpu.cam,yaw*rad,half,aspect,full?1:0);
+      gl.uniform2f(gpu.tilt,Math.cos(centerPitch),Math.sin(centerPitch));gl.uniform4f(gpu.span,left*rad,right*rad,high*rad,low*rad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }else cpuDraw();
+    const degrees=full?Math.round(yaw)%360:Math.round(yaw-min);
+    angle.value=degrees+'°';slider.value=yaw;slider.setAttribute('aria-valuetext',angle.value);
+    if(!full)refresh();pane.dataset.yaw=yaw.toFixed(2);pane.dataset.ready='true';pane.classList.remove('loading');
+  }
+  function stop(){
+    spin=false;if(raf)cancelAnimationFrame(raf);raf=0;last=0;
+    auto.textContent='자동 회전';auto.setAttribute('aria-pressed','false');
+  }
+  function turn(amount){yaw=normalize(yaw+amount);draw();}
+  function tick(t){
+    if(!active||!spin||document.hidden||stage.classList.contains('photo')){stop();return;}
+    if(last){if(!full&&(yaw>=max-.1||yaw<=min+.1))spinSign=yaw>=max-.1?-1:1;turn(Math.min(64,t-last)*.016*spinSign);}
+    last=t;raf=requestAnimationFrame(tick);
+  }
+  auto.onclick=()=>{if(spin){stop();return;}spin=true;spinSign=1;auto.textContent='일시 정지';auto.setAttribute('aria-pressed','true');raf=requestAnimationFrame(tick);};
+  prev.onclick=()=>{stop();turn(-15);};next.onclick=()=>{stop();turn(15);};
+  slider.oninput=()=>{stop();yaw=normalize(Number(slider.value));draw();};
+  pane.addEventListener('pointerdown',e=>{
+    e.stopPropagation();
+    if(e.button!==0)return;
+    stop();drag={id:e.pointerId,x:e.clientX,yaw};pane.setPointerCapture(e.pointerId);pane.classList.add('dragging');
+    pane.focus({preventScroll:true});
+  });
+  pane.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const span=2*Math.atan(half)/rad;
+    yaw=normalize(drag.yaw+(drag.x-e.clientX)*span*1.65/Math.max(1,pane.clientWidth));draw();
+  });
+  pane.addEventListener('lostpointercapture',()=>{drag=null;pane.classList.remove('dragging');});
+  window.addEventListener('keydown',e=>{
+    if(!active||stage.classList.contains('photo')||document.querySelector('dialog[open],.fixmask.on')||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    if(e.target.matches('input,textarea,select')&&e.target!==slider)return;
+    if(e.target.closest('button,a,input,textarea,select')&&!controls.contains(e.target))return;
+    e.stopImmediatePropagation();e.preventDefault();stop();turn((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?15:5));
+  },true);
+  function refresh() {
+    if(!room)return;
+    if(active){
+      if(full){if(!status.querySelector('.turn-hint'))status.innerHTML='360°<span class=turn-hint> · 좌우로 끌어 한 바퀴 보기</span>';}else status.textContent='부분 투어 · 좌우 회전 '+Math.round(max-min)+'°';
+    }else{status.textContent='공간 사진 · '+photoCount+'장';}
+    mode.hidden=!info;mode.textContent=active?'공간 사진 보기':(info?.kind==='full'?'360°로 돌아가기':'부분 투어로 돌아가기');
+  }
+  function close(){
+    stop();pending=null;image=null;pixels=null;grid=null;active=false;drag=null;
+    pane.hidden=true;controls.hidden=true;pane.dataset.ready='false';stage.classList.remove('immersed');refresh();
+  }
+  function activate(){
+    if(!info)return;
+    stop();active=true;full=info.kind==='full';left=info.left;right=info.right;low=info.bottom;high=info.top;
+    yaw=full && room.key===angleRoom && Number.isFinite(openingAngle)?normalize(openingAngle):(info.start||0);pane.hidden=false;controls.hidden=false;pane.dataset.ready='false';pane.dataset.kind=info.kind;pane.classList.add('loading');
+    pane.setAttribute('aria-label',room.name+' '+(full?'360° 파노라마':'부분 파노라마'));
+    stage.classList.add('immersed');refresh();fitPortrait();size();initRenderer();revealPortrait();
+    const im=new Image();pending=im;image=null;pixels=null;grid=null;
+    im.onload=()=>{if(pending!==im||!active)return;image=im;upload();draw();revealPortrait();};
+    im.onerror=()=>{if(pending===im){close();openPhotos();status.textContent='파노라마를 불러오지 못해 공간 사진을 표시합니다.';}};
+    im.src=info.src;
+  }
+  mode.onclick=()=>{if(active){close();openPhotos();}else openTour();};
+  new ResizeObserver(()=>{if(active)draw();}).observe(pane);
+  window.addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  window.tourSpaceViewer={
+    enter(r,count,onPhotos,onTour){
+      close();room=r;photoCount=count;openPhotos=onPhotos;openTour=onTour;info=room.panorama||null;
+      bar.dataset.room=room.key;stage.classList.toggle('photos-only',!info);stage.closest('.app').classList.toggle('room-without-tour',!info);
+      if(info)activate();else {openPhotos();refresh();}
+      openingAngle=NaN;
+    },
+    photo(){if(active)close();refresh();}
+  };
+})();
+</script>
+
+<script>
+var DATA = {"co":"더페임비앤비웍스","apt":"오크와 빛으로 잇는 집","home":"living","rooms":[{"key":"living","name":"거실","lead":"커튼을 따라 길게 이어지는 빛이 거실의 흰 벽과 바닥에 부드럽게 번집니다.","route":["037","042","041","040","039","038","031","032","033","059","060","061"],"pts":[["창가의 두 가지 빛","얇은 흰 커튼으로 들어오는 햇빛에 천장 안쪽의 따뜻한 조명을 더했습니다.","038"],["천장의 선과 곡선","세 날개 실링팬 양옆에 가느다란 검은 조명을 두 줄로 넣었습니다.","059"],["주방으로 이어지는 길","가운데 벽 양쪽으로 통로를 열어 두었습니다. 낮은 나무 조리대가 보이는 쪽이 주방입니다.","041"]],"panorama":{"kind":"full","left":-180,"right":180,"top":40,"bottom":-40,"start":0,"src":"m/living.webp"}},{"key":"kitchen","name":"주방","lead":"거실에서 바라보면 나무 조리대 옆으로 모서리가 둥근 다용도실 입구가 보입니다.","route":["044","043","045","046","049","050","051","034","035","036","047","048","052","053","054","055","056","057","058","064","065"],"pts":[["조명 아래 작은 선반","높은 수납장 한 칸을 비워 안쪽까지 밝은 나무로 감쌌습니다.","045"],["가로로 긴 창","싱크대 위 짧은 가로창을 따라 상부장 아래 조명이 길게 이어집니다.","049"],["거실을 향한 조리대","조리대 안쪽에서 바라보면 식탁처럼 뻗은 상판 너머로 거실 창이 보입니다.","051"]]},{"key":"master","name":"안방","lead":"문에서 창으로 이어지는 벽 한쪽에 수납장과 화장대를 나란히 두었습니다.","route":["009","012","011","010","008","013","020","021","022"],"pts":[["옷장과 한 몸인 화장대","붙박이장 끝에 거울과 서랍을 넣어 창가로 이어지는 통로를 비웠습니다.","010"],["창까지 이어지는 간접등","천장 단차를 따라 놓인 조명이 벽 모서리까지 닿습니다.","008"],["서로 다른 두 문","방 출입문과 욕실 문에 나뭇결을 맞췄습니다. 화장대에 가까운 쪽이 욕실입니다.","011"]],"panorama":{"kind":"full","left":-180,"right":180,"top":40,"bottom":-40,"start":0,"src":"m/master.webp"}},{"key":"mbath","name":"안방욕실","lead":"밝은 회색 타일에 흰 세면대와 모서리가 둥근 거울을 맞췄습니다.","route":["016","014","015","017","018","019"],"pts":[["벽 안으로 넣은 선반","변기 위 벽을 안쪽으로 들여 작은 수납 공간을 마련했습니다.","018"],["거울 아래의 빛","긴 거울 아래로 빛이 흘러 세면대 뒤 타일의 잔잔한 결이 드러납니다.","015"]]},{"key":"bath","name":"공용욕실","lead":"짙은 회색 타일 사이로 둥근 흰 세면대와 타원형 거울이 눈에 들어옵니다.","route":["004","002","001","003","005","006","007"],"pts":[["둥근 세면대와 거울","상판에 얹은 흰 세면대 위로 거울 가장자리의 조명이 이어집니다.","002"],["샤워 공간의 경계","타일 칸막이 너머 샤워기 옆 벽에 두 칸의 선반을 넣었습니다.","005"]]},{"key":"entrance","name":"현관","lead":"현관문 옆 신발장과 거울을 지나 나무 테두리의 반투명 중문으로 이어집니다.","route":["025","024","026","027","030","023","028","029"],"pts":[["신발장 사이의 빛","수납장 중간을 길게 비우고 나뭇결 위로 조명을 비췄습니다.","024"],["둥근 조명 한 쌍","중문 옆 좁은 벽에 둥근 조명 두 개를 위아래로 놓았습니다.","027"]]},{"key":"hall","name":"복도","lead":"양쪽 방문 사이 복도 끝을 흰 수납장으로 마감했습니다.","route":["062","063"],"pts":[["복도의 끝","벽과 비슷한 색의 문으로 수납장 앞면을 정리했습니다.","062"]]}],"photos":[{"n":"031","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"032","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"033","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"037","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"038","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"039","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"040","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"041","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"042","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"059","ext":".webp","room":"거실","w":853,"h":1280,"tw":108,"th":162},{"n":"060","ext":".webp","room":"거실","w":1280,"h":853,"tw":243,"th":162},{"n":"061","ext":".webp","room":"거실","w":853,"h":1280,"tw":108,"th":162},{"n":"034","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"035","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"036","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"043","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"044","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"045","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"046","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"047","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"048","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"049","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"050","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"051","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"052","ext":".webp","room":"주방","w":853,"h":1280,"tw":108,"th":162},{"n":"053","ext":".webp","room":"주방","w":853,"h":1280,"tw":108,"th":162},{"n":"054","ext":".webp","room":"주방","w":854,"h":1280,"tw":108,"th":162},{"n":"055","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"056","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"057","ext":".webp","room":"주방","w":853,"h":1280,"tw":108,"th":162},{"n":"058","ext":".webp","room":"주방","w":853,"h":1280,"tw":108,"th":162},{"n":"064","ext":".webp","room":"주방","w":1280,"h":853,"tw":243,"th":162},{"n":"065","ext":".webp","room":"주방","w":854,"h":1280,"tw":108,"th":162},{"n":"008","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"009","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"010","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"011","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"012","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"013","ext":".webp","room":"안방","w":853,"h":1280,"tw":108,"th":162},{"n":"020","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"021","ext":".webp","room":"안방","w":1280,"h":853,"tw":243,"th":162},{"n":"022","ext":".webp","room":"안방","w":853,"h":1280,"tw":108,"th":162},{"n":"014","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"015","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"016","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"017","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"018","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"019","ext":".webp","room":"안방욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"001","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"002","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"003","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"004","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"005","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"006","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"007","ext":".webp","room":"공용욕실","w":853,"h":1280,"tw":108,"th":162},{"n":"023","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"024","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"025","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"026","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"027","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"028","ext":".webp","room":"현관","w":854,"h":1280,"tw":108,"th":162},{"n":"029","ext":".webp","room":"현관","w":1280,"h":853,"tw":243,"th":162},{"n":"030","ext":".webp","room":"현관","w":853,"h":1280,"tw":108,"th":162},{"n":"062","ext":".webp","room":"복도","w":853,"h":1280,"tw":108,"th":162},{"n":"063","ext":".webp","room":"복도","w":853,"h":1280,"tw":108,"th":162}]};
+
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),stage=$('stage'),shot=$('shot'),strip=$('strip'),chips=$('chips'),gallery=$('gallery'),zoom=$('zoom'),big=$('big'),port=$('port'),viewer=window.tourSpaceViewer;
+const byKey=Object.fromEntries(DATA.rooms.map(r=>[r.key,r])), byPhoto=Object.fromEntries(DATA.photos.map(p=>[p.n,p])), byName=Object.fromEntries(DATA.rooms.map(r=>[r.name,r]));
+let room,at=-1,swipe=null,scale=1,dx=0,dy=0;
+function btn(txt,cls,fn){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.onclick=fn;return b}
+function thumb(n){const im=new Image();im.alt=byPhoto[n].room+' 사진 '+Number(n);im.loading='lazy';im.src='p/t_'+n+'.jpg';im.width=byPhoto[n].tw;im.height=byPhoto[n].th;return im}
+function toView(){requestAnimationFrame(()=>{const rec=stage.closest('.view').getBoundingClientRect();if(rec.top<0||rec.top>innerHeight*.45)stage.closest('.view').scrollIntoView({block:'start',behavior:'instant'})})}
+function align(el){if(!el)return;const p=el.parentElement;if(p.scrollHeight>p.clientHeight){const r=el.getBoundingClientRect(),box=p.getBoundingClientRect();if(r.top<box.top||r.bottom>box.bottom)p.scrollTop+=r.top-box.top+(r.height-box.height)/2}if(p.scrollWidth>p.clientWidth){const r=el.getBoundingClientRect(),box=p.getBoundingClientRect();if(r.left<box.left||r.right>box.right)p.scrollLeft+=r.left-box.left+(r.width-box.width)/2}}
+function currentButton(){const selected=Array.from(strip.children).find(b=>b.dataset.n===(room.route[at]||''));for(const b of strip.children){b.classList.toggle('cur',b===selected);b.setAttribute('aria-pressed',String(b===selected))}align(selected)}
+function showPhoto(i){
+ viewer.photo();at=(i+room.route.length)%room.route.length;
+ const n=room.route[at],p=byPhoto[n];stage.classList.add('photo');stage.style.setProperty('--photo-ratio',p.w+'/'+p.h);
+ shot.hidden=false;shot.alt=p.room+' 사진 '+Number(n);shot.src='p/'+n+p.ext;shot.dataset.n=n;
+ $('photofoot').hidden=false;$('picpos').textContent=(at+1)+' / '+room.route.length;currentButton();
+ if(zoom.open)updateZoom();
+}
+function tour(){at=-1;stage.classList.remove('photo');shot.hidden=true;$('photofoot').hidden=true;currentButton();viewer.enter(room,room.route.length,()=>showPhoto(0),tour)}
+function render(r){
+ room=r;$('roomName').textContent=r.name;$('lead').textContent=r.lead;$('points').replaceChildren();$('ptsBox').scrollTop=0;
+ $('phName').textContent=r.name+' · '+r.route.length+'장';
+ for(const [title,desc,num] of r.pts){
+  const b=btn('','point',()=>{showPhoto(r.route.indexOf(num));toView()});const t=document.createElement('div');t.innerHTML='<b>'+title+'</b><span>'+desc+'</span>';b.append(thumb(num),t);$('points').append(b)
+ }
+ for(const c of chips.querySelectorAll('.chip'))c.setAttribute('aria-pressed',String(c.dataset.key===r.key));
+ align(chips.querySelector('[aria-pressed=true]'));
+ for(const g of document.querySelectorAll('#mini .mm-room'))g.setAttribute('aria-current',String(g.dataset.key===r.key));
+ strip.replaceChildren();strip.scrollLeft=0;
+ if(r.panorama){const b=btn('360°','to360',()=>{tour();toView()});b.dataset.n='';strip.append(b)}
+ r.route.forEach((n,i)=>{const b=btn('','thumb',()=>{showPhoto(i);toView()});b.dataset.n=n;b.append(thumb(n));strip.append(b)});
+ tour()
+}
+function pick(key,photo,write=true){
+ const r=byKey[key]||byKey[DATA.home];
+ if(write&&location.hash!=='#'+r.key){const url=new URL(location.href);url.hash=r.key;url.searchParams.delete('angle');history.pushState(null,'',url)}
+ if($('planGroup').classList.contains('expanded'))togglePlan(false);
+ render(r);if(photo)showPhoto(r.route.indexOf(photo));if(write)toView()
+}
+function togglePlan(on){
+ $('planGroup').classList.toggle('expanded',on);$('showplan').setAttribute('aria-expanded',String(on));$('showplan').textContent=on?'접기':'배치도';
+ if(on)$('planGroup').scrollIntoView({block:'start',behavior:'instant'})
+}
+$('showplan').onclick=()=>togglePlan(!$('planGroup').classList.contains('expanded'));
+DATA.rooms.forEach(r=>{
+ const b=btn(r.name,'chip',()=>pick(r.key));b.dataset.key=r.key;b.dataset.count=r.route.length+'장';if(r.panorama)b.dataset.panorama=r.panorama.kind;chips.append(b)
+});
+document.querySelectorAll('#mini .mm-room[data-key]').forEach(g=>{g.setAttribute('role','button');g.setAttribute('tabindex','0');g.onclick=()=>pick(g.dataset.key);g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pick(g.dataset.key)}}});
+window.addEventListener('hashchange',()=>pick(location.hash.slice(1),null,false));
+$('prev').onclick=()=>showPhoto(at-1);$('next').onclick=()=>showPhoto(at+1);
+function filter(key){
+ const ps=key?byKey[key].route:DATA.photos.map(p=>p.n);
+ for(const b of $('filt').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
+ const grid=$('grid');grid.replaceChildren();
+ for(const n of ps){const b=btn('','griditem',()=>{gallery.close();pick(byName[byPhoto[n].room].key,n);openZoom()});const im=thumb(n);im.removeAttribute('width');im.removeAttribute('height');b.append(im);grid.append(b)}
+}
+for(const r of [{key:'',name:'전체'},...DATA.rooms]){const b=btn(r.name,'chip',()=>filter(r.key));b.dataset.key=r.key;$('filt').append(b)}
+$('all').onclick=()=>{filter('');gallery.showModal();gallery.scrollTop=0;$('filt').scrollLeft=0};
+$('closegallery').onclick=()=>gallery.close();
+function adjust(s,x=dx,y=dy){
+ scale=Math.max(1,Math.min(5,s));const b=byPhoto[room.route[at]],k=Math.min(port.clientWidth/b.w,port.clientHeight/b.h)*scale;
+ const px=Math.max(0,(k*b.w-port.clientWidth)/2),py=Math.max(0,(k*b.h-port.clientHeight)/2);
+ dx=Math.max(-px,Math.min(px,x));dy=Math.max(-py,Math.min(py,y));
+ big.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';$('zreset').textContent=Math.round(scale*100)+'%'
+}
+function updateZoom(){
+ const n=room.route[at];big.src='p/h_'+n+'.webp';big.alt=shot.alt;
+ $('zoomname').textContent=room.name;$('zpos').textContent=$('picpos').textContent;adjust(1,0,0)
+}
+function openZoom(){if(at<0)return;zoom.showModal();updateZoom()}
+$('zprev').onclick=()=>showPhoto(at-1);$('znext').onclick=()=>showPhoto(at+1);
+$('bigBtn').onclick=openZoom;$('zoomin').onclick=()=>adjust(scale*1.5);$('zoomout').onclick=()=>adjust(scale/1.5);
+$('zreset').onclick=()=>adjust(1);$('zclose').onclick=()=>zoom.close();
+const touches=new Map();let lastSpan=0,firstX=null;
+const dist=()=>{const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)};
+port.onpointerdown=e=>{if(e.button!==0)return;port.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});firstX=touches.size===1&&scale===1?e.clientX:null;if(touches.size===2)lastSpan=dist()};
+port.onpointermove=e=>{
+ const old=touches.get(e.pointerId);if(!old)return;
+ touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(touches.size===2){const cur=dist();adjust(scale*cur/Math.max(1,lastSpan));lastSpan=cur}
+ else if(scale>1)adjust(scale,dx+e.clientX-old.x,dy+e.clientY-old.y)
+};
+port.onpointerup=e=>{if(firstX!==null&&Math.abs(firstX-e.clientX)>52&&scale===1)showPhoto(at+(firstX>e.clientX?1:-1));firstX=null;touches.delete(e.pointerId)};
+port.onlostpointercapture=e=>touches.delete(e.pointerId);
+zoom.onclose=()=>touches.clear();
+port.ondblclick=()=>adjust(scale>1?1:2.5);
+port.onwheel=e=>{e.preventDefault();adjust(scale*Math.exp(-e.deltaY*.002))};
+stage.onpointerdown=e=>{if(e.button||!stage.classList.contains('photo'))return;swipe={x:e.clientX,y:e.clientY,id:e.pointerId};stage.setPointerCapture(e.pointerId)};
+stage.onpointerup=e=>{
+ if(!swipe||swipe.id!==e.pointerId)return;const x=swipe.x-e.clientX,y=swipe.y-e.clientY;swipe=null;
+ if(Math.abs(x)>35&&Math.abs(x)>Math.abs(y))showPhoto(at+(x>0?1:-1));
+ else if(Math.abs(x)+Math.abs(y)<10)openZoom()
+};stage.onpointercancel=()=>swipe=null;
+window.addEventListener('keydown',e=>{
+ if(document.querySelector('.fixmask.on')){if(e.key==='Escape')document.querySelector('.fixmask.on').classList.remove('on');return}
+ if(gallery.open||at<0||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();showPhoto(at+(e.key==='ArrowRight'?1:-1))
+});
+pick(location.hash.slice(1),null,false);
+})();
+</script>
+<style>
+/* 11-19 사장님 「360도 화면 양옆 화살표 없애고, 「360° 화면보기」 자리에 「옆으로 드래그」」 */
+.stage:not(.photo) .arrow.l,.stage:not(.photo) .arrow.r{display:none!important}
+.fixbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:0;background:#ffd84d;color:#3a2e00;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.fixbtn svg{width:17px;height:17px}.fixbtn:hover{background:#ffcd1f}
+.fixbtn.float{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:auto;margin:0;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.fixmask{position:fixed;inset:0;z-index:70;background:rgba(10,20,25,.45);display:none;align-items:flex-end;justify-content:center;padding:16px}
+.fixmask.on{display:flex}@media(min-width:700px){.fixmask{align-items:center}}
+.fixcard{width:100%;max-width:440px;background:var(--card);color:var(--ink);border-radius:18px;padding:18px 16px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;gap:10px}
+.fixcard h3{margin:0;font-size:17px}.fixcard p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.fixcard label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.fixcard select,.fixcard textarea,.fixcard input{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.fixcard textarea{min-height:110px;resize:vertical}
+.fixrow{display:flex;gap:8px}.fixrow button{flex:1;padding:12px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer}
+.fixsend{background:var(--accent);color:#fff}.fixclose{background:#eef0f2;color:var(--ink)}
+.fixmsg{font-size:13px;font-weight:600;min-height:18px}
+</style>
+<script>(function(){var bd=document.querySelector("#b360 span:last-child"); if(bd) bd.textContent="옆으로 드래그";})();</script>
+<script>(function(){
+/* 11-19 사장님 「고객이 수정사항을 요청할 수 있는 버튼 → 하루에 한 번 확인해서 수정」 */
+var m=location.pathname.match(/\/tour\/([a-z0-9-]+)\/([a-z0-9-]+)\/?/); if(!m) return;
+var rooms=[].map.call(document.querySelectorAll("#chips .chip"),function(c){return c.textContent.trim()});
+var b=document.createElement("button"); b.className="fixbtn"; b.type="button";
+b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>수정 요청';
+var w=document.createElement("div"); w.className="fixmask";
+w.innerHTML='<div class="fixcard" role="dialog" aria-modal="true" aria-label="수정 요청"><h3>수정 요청</h3><p>고칠 부분을 적어 주시면 확인 후 하루 안에 반영해 드립니다.</p>'+
+ '<label>어느 공간인가요?<select id="fixRoom"><option value="">전체 / 잘 모르겠음</option>'+rooms.map(function(r){return '<option>'+r.replace(/</g,"")+'</option>'}).join("")+'</select></label>'+
+ '<label>수정할 내용<textarea id="fixText" maxlength="2000" placeholder="거실 창가 설명을 바꿔 주세요"></textarea></label>'+
+ '<label>연락처 (선택)<input id="fixContact" maxlength="80" placeholder="업체명 또는 연락처"></label>'+
+ '<div class="fixmsg" id="fixMsg"></div><div class="fixrow"><button type="button" class="fixclose">닫기</button><button type="button" class="fixsend">보내기</button></div></div>';
+var box=document.getElementById("ptsBox"); if(box){ box.appendChild(b); } else { b.classList.add("float"); document.body.appendChild(b); } document.body.appendChild(w);
+var $=function(id){return document.getElementById(id)}, msg=$("fixMsg");
+b.addEventListener("click",function(){ var cur=($("roomName")||{}).textContent||""; var sel=$("fixRoom"); for(var i=0;i<sel.options.length;i++){ if(cur && cur===sel.options[i].text && sel.options[i].value!==""){ sel.selectedIndex=i; break; } } msg.textContent=""; w.classList.add("on"); setTimeout(function(){$("fixText").focus()},50); });
+w.addEventListener("click",function(e){ if(e.target===w||e.target.classList.contains("fixclose")) w.classList.remove("on"); });
+w.querySelector(".fixsend").addEventListener("click",function(){
+  var t=$("fixText").value.trim(); if(t.length<2){ msg.style.color="#b42318"; msg.textContent="수정할 내용을 적어 주세요."; return; }
+  var btn=this; btn.disabled=true; msg.style.color=""; msg.textContent="보내는 중…";
+  fetch("/api/tour-fix-request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({vendor:m[1],site:m[2],room:$("fixRoom").value,text:t,contact:$("fixContact").value.trim()})})
+   .then(function(r){return r.json()}).then(function(j){ btn.disabled=false; if(j&&j.ok){ msg.style.color="var(--accent)"; msg.textContent="접수됐습니다. 하루 안에 반영해 드릴게요."; $("fixText").value=""; setTimeout(function(){w.classList.remove("on")},1600);} else { msg.style.color="#b42318"; msg.textContent=(j&&j.error)||"보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."; } })
+   .catch(function(){ btn.disabled=false; msg.style.color="#b42318"; msg.textContent="보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."; });
+});
+})();</script>
+<style>
+/* 12-02 사장님 「3D 현장 들어가면 링크를 복사해서 고객에게 전달할 수 있게 링크 복사 버튼」 */
+.sharebtn{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto;padding:7px 13px 7px 11px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.sharebtn:hover{filter:brightness(1.08)} .sharebtn svg{width:16px;height:16px}
+.sharetoast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translate(-50%,-12px);z-index:90;padding:10px 16px;border-radius:999px;background:rgba(15,25,28,.9);color:#fff;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.sharetoast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:520px){.sharebtn{padding:6px 10px 6px 8px;font-size:13px;gap:4px}}
+</style>
+<script>(function(){
+var top=document.querySelector("header.top"); if(!top) return;
+var url=location.origin+location.pathname.replace(/index\.html$/,"");
+var b=document.createElement("button"); b.type="button"; b.className="sharebtn"; b.setAttribute("aria-label","이 현장 링크 복사");
+b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="stxt">링크 복사</span>';
+top.appendChild(b);
+var t=document.createElement("div"); t.className="sharetoast"; t.setAttribute("role","status"); document.body.appendChild(t);
+function toast(s){ t.textContent=s; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("on")},1800); }
+function fallback(){ var a=document.createElement("textarea"); a.value=url; a.setAttribute("readonly",""); a.style.cssText="position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(a); a.select(); a.setSelectionRange(0,url.length);
+  var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} a.remove(); if(ok) toast("링크를 복사했어요"); else window.prompt("아래 링크를 길게 눌러 복사해 주세요", url); }
+b.addEventListener("click",function(){
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(url).then(function(){toast("링크를 복사했어요")},fallback); } else fallback();
+});
+})();</script>
+
+</body></html>
