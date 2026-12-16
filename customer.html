@@ -78,12 +78,6 @@
       .copt-price { margin-left:auto; font-weight:800; font-size:.92rem; white-space:nowrap; }
       .copt-radio { width:22px; height:22px; border-radius:50%; border:2px solid #c9cfc4; flex:none; position:relative; }
       .copt-item[aria-checked="true"] .copt-radio { border-color:#1d2326; } .copt-item[aria-checked="true"] .copt-radio::after { content:""; position:absolute; inset:4px; border-radius:50%; background:#1d2326; }
-      .copt-modal { position:fixed; inset:0; z-index:2147483000; background:rgba(10,14,16,.72); display:flex; align-items:center; justify-content:center; padding:16px; }
-      .copt-modal-card { background:#fff; border-radius:20px; padding:14px; width:min(420px,100%); display:grid; gap:10px; }
-      .copt-modal-card video { width:100%; max-height:62vh; object-fit:contain; border-radius:14px; background:#111; aspect-ratio:720/1000; }
-      .copt-modal-card p { margin:0; font-size:.9rem; line-height:1.5; color:#2b3330; }
-      .copt-modal-btns { display:flex; gap:8px; } .copt-modal-btns a, .copt-modal-btns button { flex:1; text-align:center; padding:12px; border-radius:14px; font-weight:800; font:inherit; font-weight:800; text-decoration:none; border:0; cursor:pointer; }
-      .copt-modal-btns a { background:#d9f86b; color:#1d2326; } .copt-modal-btns button { background:#1d2326; color:#fff; }
       body:not(.customer-lite) #compositionSection { display:none; }
       body:not(.customer-lite) .option-line { grid-template-columns: 1fr !important; }
       body:not(.customer-lite) #pyeongSection { grid-column: 1 / -1; width: auto; }
@@ -3831,11 +3825,11 @@
           </a>
           <a class="shoot-promo" href="/tour/sample/" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
             <img src="/assets/customer-banners/shoot-banner-3d.jpg" alt="" />
-            <span class="promo-copy"><small>360° 둘러보기 ↗</small><strong>이미 찍은 사진과 영상으로 <em>3D 공간을?!</em></strong><span>링크 하나로 시공 현장을 구석구석</span></span>
+            <span class="promo-copy"><small>360° 둘러보기 ↗</small><strong>이미 찍은 사진과 영상으로 <em>360도 사이트를?!</em></strong><span>링크 하나로 시공 현장을 구석구석</span></span>
           </a>
           <div class="promo-switch">
             <button type="button" aria-label="AI+ 설명형 영상 배너" aria-pressed="true"></button>
-            <button type="button" aria-label="3D 공간 사이트 배너" aria-pressed="false"></button>
+            <button type="button" aria-label="360도 사이트 배너" aria-pressed="false"></button>
             <button type="button" id="promoPause" aria-label="배너 자동 전환 멈추기">Ⅱ</button>
           </div>
         </section>
@@ -3877,7 +3871,7 @@
           <div class="top-line">
             <strong id="welcomeText"></strong>
           </div>
-          <a id="tour3dPortalBtn" class="hidden" href="#" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 14px;padding:14px 18px;border-radius:18px;background:#d8f86d;color:#111816;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(139,177,38,0.25);"><span>🏠 우리 업체 3D 둘러보기</span><span style="font-size:13px;font-weight:700;">열기 →</span></a>
+          <a id="tour3dPortalBtn" class="hidden" href="#" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 14px;padding:14px 18px;border-radius:18px;background:#d8f86d;color:#111816;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(139,177,38,0.25);"><span>🏠 우리 업체 360도 사이트</span><span style="font-size:13px;font-weight:700;">열기 →</span></a>
 
           <a class="ai-portal" data-ai-gallery href="/ai-video/" target="_blank" rel="noopener"><span><i aria-hidden="true"></i> AI+ 설명형 영상 보러가기</span><strong>열기 →</strong></a>
 
@@ -3922,13 +3916,16 @@
                   </select>
                 </div>
               </div>
-              <div class="copt-modal hidden" id="copt3dModal" role="dialog" aria-modal="true" aria-label="3D 공간 사이트 소개">
+              <dialog class="copt-modal" id="copt3dModal" aria-labelledby="guideTitle">
                 <div class="copt-modal-card">
-                  <video id="copt3dVideo" src="assets/compose-opt/3d_site_intro.mp4" muted loop playsinline preload="none"></video>
-                  <p>시공한 현장을 360°로 돌려 보고, 평면도에서 방을 눌러 이동하는 <b>업체 전용 포트폴리오 페이지</b>입니다. 고객에게 링크 하나로 보여 주세요.</p>
-                  <div class="copt-modal-btns"><a href="/tour/handyman/" target="_blank" rel="noopener">예시 사이트 보기</a><button type="button" id="copt3dClose">닫기</button></div>
+                  <strong id="guideTitle"></strong>
+                  <video id="copt3dVideo" controls playsinline preload="none"></video>
+                  <div class="copt-modal-btns">
+                    <a id="guideSample" target="_blank" rel="noopener"></a>
+                    <button type="button" id="copt3dClose" autofocus>닫기</button>
+                  </div>
                 </div>
-              </div>
+              </dialog>
               <div class="row"><span>📍</span><input id="schedulePlace" type="text" placeholder="촬영장소 (동 이름 또는 도로명까지 · 예: 민락동 ○○아파트, 민락로211)" required /></div>
               <div class="row" style="align-items:flex-start;"><span style="padding-top:2px;">📝</span><textarea id="scheduleMemo" rows="1" placeholder="현관/세대비번과 메모사항을 남겨주세요" style="width:100%;border:0;outline:none;background:transparent;font-family:inherit;font-size:0.95rem;line-height:1.5;resize:none;overflow:hidden;padding:0;margin:0;" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"></textarea></div>
               <!-- 인로그 기본 촬영 및 영상 세트 -->
@@ -3938,10 +3935,10 @@
                   <button type="button" class="copt-item" role="checkbox" aria-checked="true" aria-disabled="true" data-opt="photo"><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_photo.png" alt="" /><span class="copt-name">사진<small class="copt-pp" id="coptPhotoPrice">15만원~</small></span></button>
                   <div class="copt-set" aria-label="영상 세트"><span class="copt-set-tag">영상 세트</span>
                   <button type="button" class="copt-item" role="checkbox" aria-checked="false" data-opt="video"><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_video.png" alt="" /><span class="copt-name">영상<small>+10만원</small></span></button>
-                  <button type="button" class="copt-item" role="checkbox" aria-checked="false" aria-disabled="true" data-opt="3d"><em class="copt-sticker">50% 할인</em><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_3d.png" alt="" /><span class="copt-name">3D 공간<small class="copt-sale-price"><s>6만원</s> → 3만원</small></span></button>
+                  <button type="button" class="copt-item" role="checkbox" aria-checked="false" aria-disabled="true" data-opt="3d"><em class="copt-sticker">50% 할인</em><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_3d.png" alt="" /><span class="copt-name">360도 사이트<small class="copt-sale-price"><s>6만원</s> → 3만원</small></span></button>
                   </div>
                 </div>
-                <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
+                <button type="button" class="copt-info" data-act="3dinfo" aria-haspopup="dialog">360도 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
                 <div class="ai-package" role="group" aria-label="AI+ 설명형 영상">
                   <button type="button" class="ai-choice" data-opt="ai" role="checkbox" aria-checked="false">
                     <span class="ai-film-symbol" aria-hidden="true"><i></i></span><span class="ai-label"><b>AI+ 설명형 영상</b><small>롱폼 1편</small></span>
@@ -3952,7 +3949,7 @@
                     <strong>+5만 원</strong><i class="opt-tick" aria-hidden="true"></i>
                   </button>
                 </div>
-                <a class="copt-info ai-info" href="/ai-video/" data-ai-gallery target="_blank" rel="noopener">AI+ 설명형 영상이 무엇인가요? <b>샘플 보기 ▶</b></a>
+                <button type="button" class="copt-info ai-info" data-act="aiinfo" aria-haspopup="dialog">AI+ 설명형 영상이 무엇인가요? <b>영상 보기 ▶</b></button>
               </section>
               <!-- 12-01 사장님: 추가 옵션 — 아래에 접어 두고 펼치면 선택(인로그만 · 쇼픽 해당 없음) -->
               <details id="extraOptBox">
@@ -3992,7 +3989,7 @@
                 <div class="lite-pair">
                   <button type="button" class="ai-choice" data-opt="3d" role="checkbox" aria-checked="false">
                     <img src="assets/compose-opt/ic_3d.png" alt="" />
-                    <span class="ai-label"><b>3D 공간 사이트 추가</b><small>360° 공간 둘러보기</small></span>
+                    <span class="ai-label"><b>360도 사이트 추가</b><small>360° 공간 둘러보기</small></span>
                     <strong>+3만 원</strong><i class="opt-tick" aria-hidden="true"></i>
                   </button>
                   <button type="button" class="ai-choice" data-opt="ai" role="checkbox" aria-checked="false">
@@ -4005,8 +4002,8 @@
                     <strong>+5만 원</strong><i class="opt-tick" aria-hidden="true"></i>
                   </button>
                 <div class="lite-help">
-                  <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
-                  <a class="copt-info ai-info" href="/ai-video/" data-ai-gallery target="_blank" rel="noopener">AI+ 설명형 영상이 무엇인가요? <b>샘플 보기 ▶</b></a>
+                  <button type="button" class="copt-info" data-act="3dinfo" aria-haspopup="dialog">360도 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
+                  <button type="button" class="copt-info ai-info" data-act="aiinfo" aria-haspopup="dialog">AI+ 설명형 영상이 무엇인가요? <b>영상 보기 ▶</b></button>
                 </div>
               </section>
               <details class="compose-price-guide">
@@ -4015,7 +4012,7 @@
                   사진(기본): 45평 이하 15만원 · 46평 이상 20만원 · 100평 이상 25만원<br />
                   영상 추가: +10만원<br />
                   AI+ 설명형 영상 롱폼 1편 +10만 원 · 숏폼 5편 추가 +5만 원 (편당 1만 원)<br />
-                  3D 공간 사이트 추가: +3만원 (영상 선택 시)<br />
+                  360도 사이트 추가: +3만원 (영상 선택 시)<br />
                   추가 옵션(평수와 무관): 2개 층 이상 1개 층당 +10만원 · 다른 호실 1개당 +5만원 · 마당 컷 10컷 이하 +5만원 / 10컷 이상 +10만원<br />
                   <strong>저녁 6시 이후 촬영: 추가요금 5만원</strong>
                 </div>
@@ -6524,6 +6521,7 @@
       const COMPOSE_ADD = { video: 100000, "3d": 30000, ai: 100000, shorts: 50000 };
       const composeState = { video: false, "3d": false, ai: false, shorts: false };
       const productionTags = {
+        // 기존 신청 내역과 제작 자동화는 이 표식으로 대조한다. 화면에서만 새 이름을 쓴다.
         "3d": "【3D 공간 사이트 신청】",
         ai: "【AI+ 설명형 영상 신청 +10만원】",
         shorts: "【AI+ 숏폼 5편 추가 +5만원】"
@@ -6533,7 +6531,7 @@
         const d = (isLiteCustomerMode || v) && composeState["3d"];
         const ai = composeState.ai, shorts = ai && composeState.shorts;
         const options = [d && "3d", ai && "ai", shorts && "shorts"].filter(Boolean);
-        const parts = [!isLiteCustomerMode && "사진", v && "영상", d && "3D 공간 사이트", ai && "AI+ 설명형 영상", shorts && "숏폼 5편"];
+        const parts = [!isLiteCustomerMode && "사진", v && "영상", d && "360도 사이트", ai && "AI+ 설명형 영상", shorts && "숏폼 5편"];
         const aiAmount = (ai ? COMPOSE_ADD.ai : 0) + (shorts ? COMPOSE_ADD.shorts : 0);
         return {
           label: parts.filter(Boolean).join(" + "),
@@ -6544,6 +6542,9 @@
         };
       }
       // 새 접수의 표식은 선택값에서만 생성하고, 기존 신청의 표식은 일반 메모를 고칠 때에도 유지한다.
+      function formatProductionMemo(value) {
+        return String(value || "").replaceAll(productionTags["3d"], "【360도 사이트 신청】");
+      }
       function splitProductionMemo(value) {
         let memo = String(value || "");
         const tags = Object.values(productionTags).filter(tag => memo.includes(tag));
@@ -6589,7 +6590,7 @@
         const area = areaRaw === "45평이상" ? "46평이상" : areaRaw;
         const base = COMPOSE_PHOTO_BASE[area];
         if (!base) return null;
-        // 12-09 사장님 「3D는 촬영 금액에 포함시키지 말아줘 헷갈려서」 — 3D 3만원은 3D 공간 사이트 미입금으로 따로 청구, 촬영 결제예정금액엔 빼고 저장
+        // 12-09 사장님 「3D는 촬영 금액에 포함시키지 말아줘 헷갈려서」 — 3D 3만원은 360도 사이트 미입금으로 따로 청구, 촬영 결제예정금액엔 빼고 저장
         return base + sel.add - (sel.has3d ? COMPOSE_ADD["3d"] : 0) + extraOptAdd() + eveningSurchargeForTime(timeOrHour);
       }
       function setComposeOpt(key) {
@@ -6625,11 +6626,28 @@
         const box = document.getElementById("composeOptBox"); if (!box) return;
         const modal = document.getElementById("copt3dModal"), video = document.getElementById("copt3dVideo");
         if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);   // 부모 상자(transform) 안에 있으면 fixed 가 화면 기준이 아니게 된다
-        const openInfo = () => { modal.classList.remove("hidden"); try { video.currentTime = 0; video.play(); } catch (_) {} };
-        const closeInfo = () => { modal.classList.add("hidden"); try { video.pause(); } catch (_) {} };
+        const openInfo = (ai) => {
+          const samples = document.getElementById("guideSample");
+          const title = ai ? "AI+ 설명형 영상" : "360도 사이트";
+          document.getElementById("guideTitle").textContent = title + " 소개";
+          samples.href = ai ? "/ai-video/" + (isLiteCustomerMode ? "?mode=lite" : "") : "/tour/sample/";
+          samples.textContent = ai ? "전체 샘플 보기 ↗" : "360도 샘플 보기 ↗";
+          video.setAttribute("aria-label", title + " 안내 영상");
+          video.src = ai ? (isLiteCustomerMode ? "/ai-video/intro-shopick.mp4" : "/ai-video/intro.mp4") : "/assets/compose-opt/intro360.mp4";
+          modal.showModal();
+          video.play().catch(() => {}); // 자동 재생을 제한하는 기기에서는 재생 버튼 사용
+        };
+        const closeInfo = () => modal.close();
+        modal?.addEventListener("close", () => {
+          if (modal.open) return;
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        });
         const activeBox = isLiteCustomerMode ? document.getElementById("lite3dBox") : box;
         activeBox.addEventListener("click", (e) => {
-          if (e.target.closest("[data-act='3dinfo']")) { e.preventDefault(); e.stopPropagation(); openInfo(); return; }
+          const info = e.target.closest("[data-act='3dinfo'],[data-act='aiinfo']");
+          if (info) { e.preventDefault(); e.stopPropagation(); openInfo(info.dataset.act === "aiinfo"); return; }
           const it = e.target.closest("[data-opt]");
           if (it && !it.disabled) setComposeOpt(it.dataset.opt);
         });
@@ -6661,7 +6679,7 @@
         const hourNow = scheduleHourEl?.value;
         const amount = calcComposeOptAmount(schedulePyeongEl?.value, hourNow) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl?.value, hourNow);
         const eveningNote = eveningSurchargeForTime(hourNow) ? " <span style=\"color:#b45309;\">(저녁 6시 이후 추가요금 5만원 포함)</span>" : "";
-        const note3d = composeSel()?.has3d ? " <span style=\"color:#5f6c88;\">(3D 공간 사이트 3만원은 별도)</span>" : "";
+        const note3d = composeSel()?.has3d ? " <span style=\"color:#5f6c88;\">(360도 사이트 3만원은 별도)</span>" : "";
         expectedPaymentTextEl.innerHTML = `<strong>결제예정금액:</strong> ${amount ? formatWonText(amount) : "-"}${amount ? eveningNote : ""}${amount ? note3d : ""}`;
       }
       function setCustomerScheduleSubmittingState(isSubmitting) {
@@ -7457,7 +7475,7 @@
         if (!getCurrentSessionUser()) { btn.classList.add("hidden"); tour3dPortalTokenDone = ""; return; }
         if (!token) {
           btn.href = "/tour/sample/"; btn.target = "_blank"; btn.rel = "noopener";
-          const label = btn.querySelector("span"); if (label) label.textContent = "🏠 3D 둘러보기 샘플 보기";
+          const label = btn.querySelector("span"); if (label) label.textContent = "🏠 360도 사이트 샘플 보기";
           btn.classList.remove("hidden"); tour3dPortalTokenDone = ""; return;
         }
         if (tour3dPortalTokenDone === token) return;
@@ -7474,11 +7492,11 @@
           const label = btn.querySelector("span");
           if (v) {
             btn.href = v.url;
-            if (label) label.textContent = "🏠 우리 업체 3D 둘러보기";
+            if (label) label.textContent = "🏠 우리 업체 360도 사이트";
           } else {
             // 3D 가 아직 없는 업체 → 업체 이름을 지운 샘플 포트폴리오(2026-11-25)
             btn.href = "/tour/sample/";
-            if (label) label.textContent = "🏠 3D 둘러보기 샘플 보기";
+            if (label) label.textContent = "🏠 360도 사이트 샘플 보기";
           }
           btn.target = "_blank"; btn.rel = "noopener"; btn.classList.remove("hidden");
         } catch (_) {
@@ -8141,7 +8159,7 @@
                       </div>
                     </div>
                     <div class="row"><span>📍</span><input class="edit-place" type="text" value="${item.place || ""}" /></div>
-                    ${hasPackage ? `<div class="hint">${escapeHtml([item.pyeong, item.composition, production.tags].filter(Boolean).join(" · "))}</div>` : `
+                    ${hasPackage ? `<div class="hint">${escapeHtml([item.pyeong, item.composition, formatProductionMemo(production.tags)].filter(Boolean).join(" · "))}</div>` : `
                     <div class="row"><span>📐</span>
                       <select class="edit-pyeong">
                         <option value="미선택" ${!item.pyeong || item.pyeong === "미선택" ? "selected" : ""}>미선택</option>
@@ -8155,7 +8173,7 @@
                       <button class="compose-btn ${item.composition === "사진영상 둘다" ? "active" : ""}" type="button" data-action="pickEditCompose" data-value="사진영상 둘다">사진영상둘다</button>
                     </div>
                     <input class="edit-composition" type="hidden" value="${escapeHtml(item.composition || "사진만")}" />`}
-                    ${!hasPackage && production.tags ? `<div class="hint">${escapeHtml(production.tags)}</div>` : ""}
+                    ${!hasPackage && production.tags ? `<div class="hint">${escapeHtml(formatProductionMemo(production.tags))}</div>` : ""}
                     <div class="row"><span>📝</span><input class="edit-memo" type="text" value="${escapeHtml(production.text)}" /></div>
                     <div class="status-actions">
                       <button class="btn small" type="button" data-action="saveEdit" data-id="${item.customerScheduleId}">저장</button>
@@ -8182,7 +8200,7 @@
                   작가연락처: ${item.writerPhone || "-"}<br />
                   작가차량번호: ${item.writerCarNumber || "-"}<br />
                   촬영구성: ${item.composition || "-"}<br />
-                  메모: ${escapeHtml(item.memo || "-")}${item.adminTimeUpdated ? '<br /><span class="danger">관리자에 의해 시간수정됨</span>' : ""}${(() => { const dm = getAdminCompanyDefaultMemo(item.company, item.companyCode); return dm ? `<br /><span style="color:#3a4a6b;font-weight:600;">기본요청사항:</span> ${dm}` : ""; })()}
+                  메모: ${escapeHtml(formatProductionMemo(item.memo) || "-")}${item.adminTimeUpdated ? '<br /><span class="danger">관리자에 의해 시간수정됨</span>' : ""}${(() => { const dm = getAdminCompanyDefaultMemo(item.company, item.companyCode); return dm ? `<br /><span style="color:#3a4a6b;font-weight:600;">기본요청사항:</span> ${dm}` : ""; })()}
                 </div>
                 ${formatCustomerSiteShootBlock(item)}
                 <div class="status-actions">
@@ -8782,8 +8800,8 @@
             ["촬영구성", _composition],
             _xoLabel ? ["추가옵션", `${_xoLabel} (+${(extraOptAdd() / 10000)}만원)`] : null,
             _optSel.aiAmount ? ["AI+ 제작비", _optSel.aiAmount.toLocaleString("ko-KR") + "원" + (_optSel.shorts ? " (롱폼 1편 + 숏폼 5편)" : " (롱폼 1편)") + (isLiteCustomerMode ? "" : " · 아래 금액에 포함")] : null,
-            isLiteCustomerMode && _optSel.has3d ? ["3D 공간 사이트", "30,000원"] : null,
-            _amountText ? ["결제예정금액", _amountText + (_optSel.has3d ? " (3D 공간 사이트 3만원 별도)" : "")] : null,
+            isLiteCustomerMode && _optSel.has3d ? ["360도 사이트", "30,000원"] : null,
+            _amountText ? ["결제예정금액", _amountText + (_optSel.has3d ? " (360도 사이트 3만원 별도)" : "")] : null,
             // 야간(18시~) 촬영 추가요금 — 금액이 안 보이는 쇼픽 간편 접수에도 반드시 안내(10-11)
             eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null,
             _memoRaw ? ["메모", escapeHtml(_memoRaw)] : null,

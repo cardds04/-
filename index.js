@@ -8669,7 +8669,7 @@ ${folderBtn}
                     업체: ${escapeHtml(String(item?.company || "-"))} / 작가: ${escapeHtml(String(item?.name || "작가미정"))}<br />
                     장소: ${formatPlaceForDisplay(String(item?.place || "-"))}<br />
                     평수/구성: ${escapeHtml(String(item?.pyeong || "-"))} / ${escapeHtml(String(item?.composition || "-"))}<br />
-                    메모: ${escapeHtml(String(item?.memo || "-"))}
+                    메모: ${escapeHtml(summarizeMemo(item?.memo))}
                   </div>
                   <div style="font-size: 0.82rem; color: #6f7c99; text-align: right;">
                     취소시각: ${escapeHtml(canceledAt || "-")}<br />
@@ -10203,7 +10203,7 @@ ${folderBtn}
           `평수: ${scheduleItem.pyeong || "-"}`,
           `구성: ${scheduleItem.composition || "-"}`,
           `작가: ${scheduleItem.name || "-"}`,
-          `메모: ${scheduleItem.memo || "-"}`
+          `메모: ${summarizeMemo(scheduleItem.memo)}`
         ].join("\n");
       }
 
@@ -10787,7 +10787,8 @@ ${folderBtn}
       }
 
       function summarizeMemo(text) {
-        const normalized = String(text || "").trim();
+        // 저장·수정과 자동화에는 기존 신청 표식을 유지하고, 조회와 복사 시에만 새 명칭을 표시한다.
+        const normalized = String(text || "").trim().replaceAll("【3D 공간 사이트 신청】", "【360도 사이트 신청】");
         return normalized || "-";
       }
       function formatScheduleDateWithoutYear(dateText) {
@@ -13114,7 +13115,7 @@ ${folderBtn}
           `총 ${latestScheduleCopyRows.length}건`,
           ...latestScheduleCopyRows.map((item, idx) => {
             const companyPhone = getCompanyPhoneForDisplay(item.company, item);
-            return `${idx + 1}. ${item.date || "-"} ${item.time || "-"} | 작가: ${item.name || "-"} | 업체: ${item.company || "-"} | 업체연락처: ${companyPhone || "-"} | 장소: ${item.place || "-"} | 평수: ${item.pyeong || "-"} | 촬영구성: ${item.composition || "-"} | 메모: ${item.memo || "-"}`;
+            return `${idx + 1}. ${item.date || "-"} ${item.time || "-"} | 작가: ${item.name || "-"} | 업체: ${item.company || "-"} | 업체연락처: ${companyPhone || "-"} | 장소: ${item.place || "-"} | 평수: ${item.pyeong || "-"} | 촬영구성: ${item.composition || "-"} | 메모: ${summarizeMemo(item.memo)}`;
           })
         ];
         const text = lines.join("\n");
@@ -13182,7 +13183,7 @@ ${folderBtn}
           lines.push(`세대 비번: ${item.doorCode || "-"}`);
           lines.push(`평수: ${item.pyeong || "-"}`);
           lines.push(`촬영구성: ${item.composition || "-"}`);
-          lines.push(`메모: ${item.memo || "-"}`);
+          lines.push(`메모: ${summarizeMemo(item.memo)}`);
           let dm = "";
           try { dm = getCompanyDefaultMemo(item.company, item.companyCode, memoCtx); } catch (_) {}
           if (dm) lines.push(`기본요청사항: ${dm}`);
@@ -13346,7 +13347,7 @@ ${folderBtn}
           lines.push("", "[동일업체 미입금 업체]", ...duplicatedCompanyBlocks);
         }
         if (latestTour3dOnlyRows.length) {
-          lines.push("", "[3D만 미입금 (촬영비 입금완료)]",
+          lines.push("", "[360도 사이트만 미입금 (촬영비 입금완료)]",
             ...latestTour3dOnlyRows.map((r) => `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} 0+${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원`));
         }
         const text = lines.join("\n");
@@ -15594,7 +15595,7 @@ ${folderBtn}
           const unpaid3dAmount = isUnpaidTab ? visibleRows.reduce((sum, { item }) => sum + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE : 0;
           const fmtW = (n) => n.toLocaleString("ko-KR");
           paymentMonthTotalTextEl.textContent = isUnpaidTab
-            ? (unpaid3dAmount ? `전체 미수금: 촬영비 ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 3D ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
+            ? (unpaid3dAmount ? `전체 미수금: 촬영비 ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
             : `${totalLabel}: ${monthTotalAmount.toLocaleString("ko-KR")}원`;
         }
         if (paymentMonthMemoInputEl) {
@@ -15704,7 +15705,7 @@ ${folderBtn}
             // 더필링 기준과 다른 금액이면 표시(부가세 10%·반만입금 금액은 맞는 것으로 봄)
             const tour3dAdd = source === "active" && item.paymentStatus !== "입금완료" ? payTour3dAddFor(item) : 0;
             const tour3dTail = tour3dAdd
-              ? `<span title="3D 공간 사이트(고정 · 3D 리스트에서 입금 확인되면 빠짐)" style="white-space:nowrap;font-weight:700;color:#1d4ed8;">+${tour3dAdd}</span>`
+              ? `<span title="360도 사이트(고정 · 360도 사이트 목록에서 입금 확인되면 빠짐)" style="white-space:nowrap;font-weight:700;color:#1d4ed8;">+${tour3dAdd}</span>`
               : "";
             const feelAmountHtml = tour3dAdd ? (() => {
               const shoot = String(item.paymentAmount || "").trim() || (feelPrice ? String(feelPrice.amount) : "0");
@@ -15889,14 +15890,14 @@ ${folderBtn}
         }
         if (isUnpaidTab && latestTour3dOnlyRows.length) {
           paymentListBodyEl.insertAdjacentHTML("beforeend", `
-            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">3D만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 촬영비는 입금완료(쿠폰) · 3D 리스트에서 입금 확인하면 빠짐</span></td></tr>
+            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">360도 사이트만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 촬영비는 입금완료(쿠폰) · 360도 사이트 목록에서 입금 확인하면 빠짐</span></td></tr>
             ${latestTour3dOnlyRows.map((r) => `
             <tr style="background:#f7f9ff;">
               <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? escapeHtml(r.date.slice(5)) : escapeHtml(r.date || "-")}</td>
               <td>${escapeHtml(r.company)}</td>
               <td>-</td><td>-</td>
               <td style="white-space:nowrap;">0<span style="font-weight:700;color:#1d4ed8;">+${PAY_TOUR3D_PRICE}</span></td>
-              <td>3D 미입금</td>
+              <td>360도 사이트 미입금</td>
               <td style="white-space:nowrap;">${r.rowId ? `<button type="button" class="btn" data-action="payTour3dMark" data-id="${escapeHtml(r.rowId)}" data-name="${escapeHtml(`${r.date.slice(5)} ${r.company}`)}" style="font-size:0.78rem;font-weight:800;background:#fde047;border:1px solid #eab308;border-radius:999px;padding:3px 10px;cursor:pointer;margin-right:6px;">입금확인</button>` : ""}<span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
             </tr>`).join("")}`);
         }
@@ -18234,12 +18235,12 @@ ${folderBtn}
           const items = (await res.json()).map((r) => r.payload || {})
             .filter((m) => m.paid && !m.paid_at && !["deleted", "cancel", "canceled", "cancelled"].includes(String(m.status || "")))
             .sort((a, b) => String(a.company || "").localeCompare(String(b.company || ""), "ko") || String(a.date || "").localeCompare(String(b.date || "")));
-          if (!items.length) { alert("입금 대기 중인 3D 현장이 없습니다."); return; }
+          if (!items.length) { alert("입금 대기 중인 360도 사이트가 없습니다."); return; }
           const won = (n) => n.toLocaleString("ko-KR") + "원";
           const stLabel = { waiting: "사진 대기", ready: "작업 대기", working: "제작 중", done: "완성", delivered: "전달 완료" };
           const byCo = new Map();
           items.forEach((m) => { const k = String(m.company || "-").trim(); if (!byCo.has(k)) byCo.set(k, []); byCo.get(k).push(m); });
-          const lines = ["[3D 공간 사이트 미입금 요약]", ""];
+          const lines = ["[360도 사이트 미입금 요약]", ""];
           byCo.forEach((list, co) => {
             // 11-30 사장님 「주소는 빼고 각 금액과 총금액 · 업체별 총금액은 1개면 안 넣어도 돼」
             lines.push(`■ ${co}`);
@@ -18282,7 +18283,7 @@ ${folderBtn}
         const b = event.target.closest('button[data-action="payTour3dMark"]');
         if (!b || b.disabled) return;
         const name = String(b.dataset.name || "").trim();
-        if (!window.confirm(`${name} — 3D 비용 30,000원 입금 받으셨나요?`)) return;
+        if (!window.confirm(`${name} — 360도 사이트 비용 30,000원 입금 받으셨나요?`)) return;
         b.disabled = true; const old = b.textContent; b.textContent = "저장 중…";
         try {
           await tour3dSetPaid(b.dataset.id, true);
@@ -18298,7 +18299,7 @@ ${folderBtn}
         if (!b || b.disabled) return;
         const on = b.dataset.action === "tour3dPayMark";
         const name = String(b.dataset.name || "").trim();
-        if (!window.confirm(on ? `${name} — 3D 비용 입금 받으셨나요?` : `${name} — 입금 확인을 되돌릴까요?`)) return;
+        if (!window.confirm(on ? `${name} — 360도 사이트 비용 입금 받으셨나요?` : `${name} — 입금 확인을 되돌릴까요?`)) return;
         b.disabled = true; const old = b.textContent; b.textContent = "저장 중…";
         try {
           await tour3dSetPaid(b.dataset.id, on);
@@ -18379,7 +18380,7 @@ ${folderBtn}
           //   윗줄 = 유료/무료 · 업체 · 날짜 / 아랫줄 = 주소 한 줄(말줄임) · 상태 · 입금 단추(오른쪽 끝 고정)
           const ST = {
             waiting: ["사진 대기", "#64748b", "#f1f5f9"],
-            ready: ["3D 대기", "#b45309", "#fef3c7"],
+            ready: ["360도 사이트 제작 대기", "#b45309", "#fef3c7"],
             working: ["제작 중", "#1d4ed8", "#dbeafe"]
           };
           const shortPlace = (t) => String(t || "").replace(/^\s*주소\s*[:：]\s*/, "")
@@ -18410,7 +18411,7 @@ ${folderBtn}
         tour3dLastJson = sig; box.dataset.rendered = "1";
         box.style.alignContent = "start";
         if (!items.length) {
-          box.innerHTML = '<div style="border:1px dashed #cbd5e1;border-radius:12px;padding:18px 12px;text-align:center;color:#64748b;font-size:0.88em;background:#f8fafc;">전달할 3D 완료 업체가 없습니다.</div>';
+          box.innerHTML = '<div style="border:1px dashed #cbd5e1;border-radius:12px;padding:18px 12px;text-align:center;color:#64748b;font-size:0.88em;background:#f8fafc;">전달할 360도 사이트가 없습니다.</div>';
           return;
         }
         const paidN = items.filter((m) => m.paid && !m.paid_at).length;
@@ -18429,12 +18430,12 @@ ${folderBtn}
               .replace(/^(서울특별시|서울시|서울|경기도|경기|인천광역시|인천시|인천)\s*/, "").replace(/\s+/g, " ").trim();
             const nameHtml = `<strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(String(m.company || ""))}</strong>`;
             return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:9px 11px;background:#fff;display:grid;grid-template-columns:1fr auto;row-gap:5px;column-gap:8px;align-items:center;">
-              <div style="display:flex;gap:6px;align-items:center;min-width:0;">${tour3dPayBadge(m)}${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="3D 사이트 열기" style="min-width:0;overflow:hidden;color:inherit;text-decoration:none;display:flex;">${nameHtml}</a>` : nameHtml}</div>
+              <div style="display:flex;gap:6px;align-items:center;min-width:0;">${tour3dPayBadge(m)}${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="360도 사이트 열기" style="min-width:0;overflow:hidden;color:inherit;text-decoration:none;display:flex;">${nameHtml}</a>` : nameHtml}</div>
               <span style="font-size:0.78em;color:#64748b;text-align:right;">${escapeHtml(formatYmdToMdSlash(String(m.date || "")))}</span>
               <span style="grid-column:1/-1;font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;" title="${escapeHtml(place)}">${escapeHtml(place)}</span>
               <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-end;">
                 ${tour3dPayButton(m)}
-                ${url ? `<a class="btn-sm" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="3D 사이트로 이동" style="text-decoration:none;display:inline-flex;align-items:center;">이동</a>` : ""}
+                ${url ? `<a class="btn-sm" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="360도 사이트로 이동" style="text-decoration:none;display:inline-flex;align-items:center;">이동</a>` : ""}
                 ${url ? `<button type="button" class="btn-sm" data-action="tour3dCopy" data-url="${escapeHtml(url)}" title="${escapeHtml(url)}">링크 복사</button>` : ""}
                 ${action}
               </div>
@@ -18534,11 +18535,11 @@ ${folderBtn}
             if (exRows.length) {
               const st = (exRows[0].payload || {}).status || "";
               const label = { waiting: "사진완료 대기", ready: "작업 대기", done: "완성(전달 대기)", delivered: "전달 끝" }[st] || st;
-              msg.style.color = "#b45309"; msg.textContent = `이미 3D 목록에 있습니다 (${label}).`; btn.disabled = false; return;
+              msg.style.color = "#b45309"; msg.textContent = `이미 360도 사이트 목록에 있습니다 (${label}).`; btn.disabled = false; return;
             }
             // 11-29 사장님 「3D 작업 신청할 때 유료인지 무료인지 선택」
             const paid = (document.querySelector('input[name="tour3dManualPaid"]:checked') || {}).value !== "free";
-            if (!window.confirm(`${cSel.value} · ${formatYmdToMdSlash(String(r.date_key || ""))} 현장을 ${paid ? "유료" : "무료"} 3D 작업으로 신청할까요?`)) { btn.disabled = false; msg.textContent = ""; return; }
+            if (!window.confirm(`${cSel.value} · ${formatYmdToMdSlash(String(r.date_key || ""))} 현장을 ${paid ? "유료" : "무료"} 360도 사이트로 신청할까요?`)) { btn.disabled = false; msg.textContent = ""; return; }
             const payload = { schedule_id: r.id, company: cSel.value, date: r.date_key, place: r.place, status: "waiting", paid, manual: true, created_at: new Date().toISOString() };
             const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
               method: "POST",
@@ -20872,7 +20873,7 @@ ${folderBtn}
           const passed = diffScheduleDaysPassedFromToday(d, tk);
           if (Number.isFinite(passed) && passed > 15) return "";
         } catch (_) {}
-        const tourBadge = tour ? '<span class="three-d-badge" title="3D 공간 사이트 신청(촬영 뒤 15일간 표시)">3D</span>' : "";
+        const tourBadge = tour ? '<span class="three-d-badge" title="360도 사이트 신청(촬영 뒤 15일간 표시)">360°</span>' : "";
         return tourBadge + ai;
       }
       function freeShootBadgeHtmlForSchedule(item) {
@@ -23934,7 +23935,7 @@ ${folderBtn}
         }
         if (action === "showMemo" && !Number.isNaN(index) && item) {
           const fullMemo = String(item.memo || "").trim();
-          alert(fullMemo || "등록된 메모가 없습니다.");
+          alert(fullMemo ? summarizeMemo(fullMemo) : "등록된 메모가 없습니다.");
           return;
         }
         if (action === "showScheduleHistory" && !Number.isNaN(index) && item) {

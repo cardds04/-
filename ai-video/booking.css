@@ -75,3 +75,35 @@ a.ai-info,button.copt-info { display:block; font-weight:600; text-align:center; 
   .ai-package .ai-shorts::before, .ai-package .ai-film-symbol { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .shoot-promo { transition:none; } }
+
+/* 안내 영상은 누를 때만 불러온다. 짧은 화면에서도 하단 두 버튼은 항상 표시한다. */
+body:has(#copt3dModal[open]) { overflow:hidden; }
+dialog.copt-modal {
+  --guide-height:min(calc(100vh - 130px),720px);
+  padding:0; border:0; border-radius:20px; margin:auto;
+  width:min(420px,calc(100vw - 24px)); max-width:none; max-height:none;
+  background:#fff; color:#17221e; box-shadow:0 20px 80px #0004;
+}
+@supports (height:100dvh) {
+  dialog.copt-modal { --guide-height:min(calc(100dvh - 130px),720px); }
+}
+.copt-modal::backdrop { background:rgba(8,14,16,.76); }
+.copt-modal-card { padding:12px; display:grid; gap:10px; text-align:center; }
+.copt-modal-card strong { font-size:16px; line-height:22px; }
+.copt-modal-card video { display:block; margin:auto; width:100%; max-height:var(--guide-height); aspect-ratio:9/16; background:#0d100f; object-fit:contain; border-radius:12px; }
+.copt-modal-btns { display:grid; grid-template-columns:1.6fr 1fr; gap:8px; }
+.copt-modal-btns a,.copt-modal-btns button { display:grid; place-items:center; padding:0; height:44px; font:inherit; font-size:14px; font-weight:800; letter-spacing:-.04em; text-decoration:none; border-radius:13px; border:0; cursor:pointer; }
+.copt-modal-btns a { background:var(--opt-accent); color:#14211c; }
+.copt-modal-btns button { background:#1d2326; color:white; }
+@media(max-height:460px) {
+  dialog.copt-modal { width:min(580px,calc(100vw - 24px)); }
+  .copt-modal-card { grid-template-columns:1fr 1fr; align-items:center; }
+  .copt-modal-card video { grid-column:1; grid-row:1/3; max-height:calc(100vh - 52px); max-height:calc(100dvh - 52px); }
+  .copt-modal-card strong { align-self:end; }
+  .copt-modal-btns { grid-template-columns:1fr; align-self:start; }
+}
+@media(max-width:390px) {
+  #composeOptBox .copt-set .copt-item { padding-inline:1px !important; }
+  #composeOptBox [data-opt="3d"] .copt-name { font-size:clamp(11px,3.3vw,12.8px) !important; letter-spacing:-.06em; }
+  #composeOptBox .copt-sale-price { font-size:clamp(10px,3.1vw,12px) !important; letter-spacing:-.05em; white-space:nowrap; }
+}

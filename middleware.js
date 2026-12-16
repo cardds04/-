@@ -63,7 +63,7 @@ function gatePage(vendor) {
   const isTop = !vendor;
   const title = isTop ? "관리자 전용" : "업체 로그인";
   const desc = isTop
-    ? "3D 둘러보기 전체 목록은 관리자만 볼 수 있습니다."
+    ? "360도 사이트 전체 목록은 관리자만 볼 수 있습니다."
     : "업체 페이지는 촬영스케줄 사이트 아이디·비밀번호로 열립니다.<br>현장 링크를 받으셨다면 그 링크로 바로 보실 수 있습니다.";
   const fields = isTop
     ? `<input id="pw" type="password" placeholder="관리자 비밀번호" autocomplete="current-password" required>`
@@ -71,7 +71,7 @@ function gatePage(vendor) {
        <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" required>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${title} · 3D 둘러보기</title>
+<title>${title} · 360도 사이트</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f2ee;
