@@ -1,0 +1,100 @@
+const projects = [{"id": "hc","name": "하우스더큐브","times": [391,26,32,22,32,24]},{"id": "is","name": "이삭인테리어","times": [159,19,20,20,19,18]},{"id": "dk","name": "디자인케이","times": [161,20,19,18,21,27]},{"id": "ch","name": "카오스태디","times": [168,23,21,22,30,22]}];
+const titles = {
+  hc: ['벽 속에 숨은 문', '주방 동선', '현관 중문', '안방 조명', '욕실 매립 선반'],
+  is: ['현관 수납장', '주방 아일랜드', '보조 주방', '간살문', '욕실 수납'],
+  dk: ['거실 조명', '복도 벽 마감', '주방 동선', '다용도실', '매입 선반'],
+  ch: ['벽 몰딩', '상판 무늬', '드레스룸', '두 줄 조명', '발밑 조명']
+};
+const $ = id => document.getElementById(id);
+const lite = new URLSearchParams(location.search).get('mode') === 'lite';
+if (lite) {
+  document.body.classList.add('lite');
+  $('brand').textContent = '쇼픽';
+  document.querySelector('link[rel="icon"]').href = '/app-shopick-icon-192.png';
+  document.querySelectorAll('.reserve').forEach(a => a.href = '/customer.html?mode=lite');
+}
+document.title = $('brand').textContent + ' · AI+ 설명형 영상 샘플';
+$('mail').href += '?subject=' + encodeURIComponent('[' + $('brand').textContent + '] AI+ 설명형 영상 제작 자료') +
+  '&body=' + encodeURIComponent('업체명  \r\n촬영일  \r\n\r\n원하시는 정면 사진이나 로고 파일을 첨부해 주세요.');
+const duration = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2,'0');
+const arrow = '<svg aria-hidden="true"><use href="#arrow"/></svg>';
+const play = '<svg aria-hidden="true"><use href="#play"/></svg>';
+const rail = $('shorts'), viewer = $('viewer'), movie = $('movie');
+let project, current = 0;
+const switches = projects.map(p => {
+  const b = document.createElement('button');
+  b.innerHTML = '<img src="media/' + p.id + '-hero.jpg" alt=""><span><b>' + p.name +
+    '</b><small>롱폼 ' + duration(p.times[0]) + ' · 숏폼 5편</small></span>' + arrow;
+  b.addEventListener('click', () => {
+    showProject(p);
+    history.replaceState(null, '', '#' + p.id);
+  });
+  $('sites').appendChild(b);
+  return b;
+});
+function showProject(p) {
+  project = p;
+  switches.forEach((b,i) => b.setAttribute('aria-pressed',String(projects[i] === p)));
+  $('scene').src = 'media/' + p.id + '-hero.jpg';
+  $('siteName').textContent = p.name;
+  $('feature').setAttribute('aria-label',p.name + ' 롱폼 재생 ' + duration(p.times[0]));
+  $('longTime').textContent = duration(p.times[0]);
+  $('now').textContent = p.name + ' · 5편';
+  rail.replaceChildren();
+  titles[p.id].forEach((title,i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label',title + ' 숏폼 재생');
+    b.innerHTML = '<img loading="lazy" src="media/' + p.id + '-' + (i+1) + '.jpg" alt=""><span class="film-title">' +
+      title + '</span><span class="film-time">' + play + duration(p.times[i+1]) + '</span>';
+    b.addEventListener('click', () => watch(i+1));
+    rail.appendChild(b);
+  });
+  rail.scrollLeft = 0;
+  updateRail();
+}
+const [left,right] = document.querySelectorAll('.scrolls button');
+function updateRail() {
+  left.disabled = rail.scrollLeft < 2;
+  right.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+}
+rail.addEventListener('scroll',updateRail,{passive:true});
+window.addEventListener('resize',updateRail);
+[left,right].forEach((b,i) => b.addEventListener('click', () => {
+  rail.scrollBy({left:(i?1:-1)*(rail.firstChild.offsetWidth + 12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+}));
+function watch(n) {
+  current = n;
+  const base = 'media/' + project.id + '-' + n;
+  const name = project.name + ' · ' + (n ? titles[project.id][n - 1] : 'AI+ 설명형 롱폼');
+  $('filmName').textContent = name;
+  $('count').textContent = n ? '숏폼 ' + n + ' / 5' : '롱폼 · ' + duration(project.times[0]);
+  $('prev').disabled = n === 0;
+  $('next').disabled = n === 5;
+  $('error').hidden = true;
+  viewer.classList.toggle('portrait',n > 0);
+  movie.setAttribute('aria-label',name);
+  movie.poster = base + '.jpg';
+  $('direct').href = movie.src = base + '.mp4';
+  if (!viewer.open) viewer.showModal();
+  movie.play().catch(e => {
+    if (viewer.open && e.name === 'NotSupportedError') $('error').hidden = false;
+  });
+}
+movie.addEventListener('error', () => { if (viewer.open && movie.hasAttribute('src')) $('error').hidden = false; });
+$('feature').addEventListener('click', () => watch(0));
+$('dismiss').addEventListener('click', () => viewer.close());
+$('prev').addEventListener('click', () => { if (current>0) watch(current-1); });
+$('next').addEventListener('click', () => { if (current<5) watch(current+1); });
+viewer.addEventListener('click',e => { if (e.target===viewer) viewer.close(); });
+viewer.addEventListener('close', () => {
+  movie.pause();
+  movie.removeAttribute('src');
+  movie.load();
+});
+function restoreProject() {
+  showProject(projects.find(p => '#' + p.id === location.hash) || projects[0]);
+}
+window.addEventListener('hashchange', () => {
+  if (projects.some(p => '#' + p.id === location.hash)) restoreProject();
+});
+restoreProject();

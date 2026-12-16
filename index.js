@@ -15430,6 +15430,8 @@ ${folderBtn}
         // 회차권 업체·무료촬영은 자동 금액 없음
         const autoShootPriceForRow = (item) => {
           if (freeShootScheduleIds.has(String(item?.customerScheduleId || "").trim())) return null;
+          // AI+는 접수 때 저장한 금액을 사용한다. 기존 사진·영상 단가로 추정하거나 차액 경고를 띄우지 않는다.
+          if (aiVideoOption(item)) return null;
           const pid = paymentCanonForRow(item);
           if (getCouponProgressText(pid.company, pid.companyCode, pid)) return null;
           return shootPriceForPaymentRow(item);
@@ -15734,7 +15736,7 @@ ${folderBtn}
               : "";
             return `
             <tr${isEditing ? ' class="pay-editing"' : ""}>
-              <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || "")) ? `<span title="${escapeHtml(item.date)}">${item.date.slice(5)}</span>` : item.date || item.paymentDate || "-"}${compBadge}${(() => {
+              <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || "")) ? `<span title="${escapeHtml(item.date)}">${item.date.slice(5)}</span>` : item.date || item.paymentDate || "-"}${compBadge}${aiVideoBadgeHtml(item)}${(() => {
                 if (source !== "active" || isEditing || isFreeShootItem) return "";
                 const rd = couponRoundByItem.get(item);
                 // 쿠폰 아직 안 쓴 회차(미입금 등)는 점선 회색 + 「쿠폰 미적용」으로 구분
@@ -17877,7 +17879,7 @@ ${folderBtn}
                   ${rowDoneBtn}
                   <span class="schedule-dashboard-date-co">${escapeHtml(shortD)}</span>
                   <span class="${passedClass}">(${escapeHtml(passedLabel)})</span>
-                  <span class="schedule-dashboard-company" title="${escapeHtml(compHint)}">${escapeHtml(company)}</span>${threeDBadgeHtmlForSchedule(item)}${freeShootBadgeHtmlForSchedule(item)}
+                  <span class="schedule-dashboard-company" title="${escapeHtml(compHint)}">${escapeHtml(company)}</span>${shootOptionBadgesHtmlForSchedule(item)}${freeShootBadgeHtmlForSchedule(item)}
                   ${shootTodayBadge}
                   ${freeShootStrip}
                   ${strip}
@@ -19660,7 +19662,7 @@ ${folderBtn}
           const paid = item.paymentStatus === "입금완료";
           return `<span class="writer-place" data-schedule-card="true" data-index="${index}" data-schedule-id="${escapeHtml(sid)}" style="display:block;border:none;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:6px 2px;margin:0;">
             <details class="schedule-extra-detail" style="margin:0;">
-              <summary style="font-weight:600;font-size:0.9rem;padding:2px 0;cursor:pointer;">${escapeHtml(dateLabel)} ${escapeHtml(timeLabel)} · <strong>${escapeHtml(item.company || "-")}</strong>${threeDBadgeHtmlForSchedule(item)}${freeShootBadgeHtmlForSchedule(item)} · ${escapeHtml(area)} · ${escapeHtml(writer)}</summary>
+              <summary style="font-weight:600;font-size:0.9rem;padding:2px 0;cursor:pointer;">${escapeHtml(dateLabel)} ${escapeHtml(timeLabel)} · <strong>${escapeHtml(item.company || "-")}</strong>${shootOptionBadgesHtmlForSchedule(item)}${freeShootBadgeHtmlForSchedule(item)} · ${escapeHtml(area)} · ${escapeHtml(writer)}</summary>
               <div style="margin-top:5px;font-size:0.86rem;line-height:1.55;">
                 장소(전체): ${formatPlaceForDisplay(item.place)}<br />
                 연락처: ${escapeHtml(getCompanyPhoneForDisplay(item.company, item))}<br />
@@ -20848,17 +20850,30 @@ ${folderBtn}
         const co = companies.find((c) => normalizeCompanyName(c?.name).toLowerCase() === nm);
         return Boolean(co?.isFreeShoot);
       }
-      // 11-18 사장님 「3D를 선택한 업체는 15일간 스케줄에 3D 아이콘」 — 고객 예약 때 메모 맨 앞에 붙는 【3D 공간 사이트 신청】로 판단, 촬영일 뒤 15일까지 표시
-      function threeDBadgeHtmlForSchedule(item) {
+      function aiVideoOption(item) {
         const memo = String(item?.memo || "");
-        if (!memo.includes("3D 공간 사이트 신청")) return "";
+        if (!memo.includes("【AI+ 설명형 영상 신청 +10만원】")) return "";
+        return memo.includes("【AI+ 숏폼 5편 추가 +5만원】") ? "AI+5" : "AI+";
+      }
+      function aiVideoBadgeHtml(item) {
+        const label = aiVideoOption(item);
+        if (!label) return "";
+        const detail = label === "AI+5" ? "AI+ 설명형 영상 10만원 및 숏폼 5편 5만원 신청" : "AI+ 설명형 영상 10만원 신청";
+        return `<span class="ai-video-badge" title="${detail}" aria-label="${detail}" style="display:inline-block;white-space:nowrap;margin-left:4px;padding:1px 6px;border-radius:999px;background:#d9f86b;color:#111816;font-size:0.72rem;font-weight:900;line-height:1.5;vertical-align:middle;">${label}</span>`;
+      }
+      // 일정에는 촬영일 뒤 15일까지 표시하고 입금 목록의 AI+ 표시는 기간을 제한하지 않는다.
+      function shootOptionBadgesHtmlForSchedule(item) {
+        const tour = String(item?.memo || "").includes("3D 공간 사이트 신청");
+        const ai = aiVideoBadgeHtml(item);
+        if (!tour && !ai) return "";
         const d = String(item?.date || "").trim();
         try {
           const t = new Date(); const tk = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
           const passed = diffScheduleDaysPassedFromToday(d, tk);
           if (Number.isFinite(passed) && passed > 15) return "";
         } catch (_) {}
-        return '<span class="three-d-badge" title="3D 공간 사이트 신청(촬영 뒤 15일간 표시)">3D</span>';
+        const tourBadge = tour ? '<span class="three-d-badge" title="3D 공간 사이트 신청(촬영 뒤 15일간 표시)">3D</span>' : "";
+        return tourBadge + ai;
       }
       function freeShootBadgeHtmlForSchedule(item) {
         const sid = String(item?.customerScheduleId || "").trim();

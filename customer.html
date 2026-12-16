@@ -109,18 +109,7 @@
       #extraOptBox details.xo-more > summary { cursor:pointer; font-size:0.8rem; color:#3f6212; font-weight:700; }
       #extraOptBox details.xo-more p { margin:6px 0 0; font-size:0.8rem; color:#4b5563; line-height:1.5; background:#f6f8fb; border-radius:10px; padding:8px 10px; }
       #lite3dBox { display:grid; gap:6px; }
-      #lite3dBox .l3d-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; border:1.5px solid var(--line,#dfe5ee); border-radius:14px; background:#fff; font:inherit; text-align:left; cursor:pointer; transition:border-color .15s, background .15s; }
-      #lite3dBox .l3d-row img { width:40px; height:40px; object-fit:contain; flex:none; }
-      #lite3dBox .l3d-txt { flex:1; min-width:0; display:grid; gap:2px; }
-      #lite3dBox .l3d-txt b { font-size:0.98rem; color:#1d2326; }
-      #lite3dBox .l3d-txt small { font-size:0.78rem; color:#6b7480; line-height:1.35; }
-      #lite3dBox .l3d-price { flex:none; font-weight:800; color:#d92d20; font-size:0.95rem; }
-      #lite3dBox .l3d-check { flex:none; width:22px; height:22px; border-radius:7px; border:1.5px solid #b8c2cf; background:#fff; display:grid; place-items:center; }
-      #lite3dBox .l3d-row[aria-checked="true"] { border-color:#9bd12e; background:#f8ffe8; }
-      #lite3dBox .l3d-row[aria-checked="true"] .l3d-check { background:#1d2326; border-color:#1d2326; }
-      #lite3dBox .l3d-row[aria-checked="true"] .l3d-check::after { content:""; width:6px; height:11px; border:solid #d9f86b; border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-1px,-1px); }
-      #lite3dBox .l3d-info { justify-self:start; background:none; border:0; padding:2px 4px; font:inherit; font-size:0.8rem; color:#6b7480; cursor:pointer; }
-      #lite3dBox .l3d-info b { color:#3f6212; }
+
       .form { display: grid; gap: 8px; }
       .row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fcfdff; padding: 9px 10px; }
       .row input, .row select { width: 100%; border: 0; outline: none; background: transparent; font-size: 0.95rem; }
@@ -3261,130 +3250,6 @@
         box-shadow: 0 18px 42px rgba(17, 24, 22, 0.14);
       }
 
-      .customer-hero-slide {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        animation: customerHeroFade 12s infinite;
-      }
-
-      .customer-hero-slide:nth-child(1) { animation-delay: 0s; }
-      .customer-hero-slide:nth-child(2) { animation-delay: 4s; }
-      .customer-hero-slide:nth-child(3) { animation-delay: 8s; }
-
-      .customer-hero-slide img {
-        width: 100%;
-        height: 100%;
-        display: block;
-        object-fit: cover;
-      }
-
-      .customer-hero-slide::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background:
-          linear-gradient(90deg, rgba(17,24,22,0.62), rgba(17,24,22,0.12) 46%, rgba(17,24,22,0.08)),
-          linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.08));
-        pointer-events: none;
-      }
-
-      .customer-hero-caption {
-        position: absolute;
-        left: 16px;
-        bottom: 14px;
-        z-index: 2;
-        color: #fff;
-        font-size: 0.82rem;
-        font-weight: 800;
-        line-height: 1.35;
-        text-shadow: 0 2px 12px rgba(0,0,0,0.34);
-      }
-
-      .customer-hero-caption span {
-        display: block;
-        margin-top: 2px;
-        color: rgba(255,255,255,0.78);
-        font-size: 0.72rem;
-        font-weight: 700;
-      }
-
-      .customer-hero-dots {
-        position: absolute;
-        right: 14px;
-        bottom: 14px;
-        z-index: 3;
-        display: flex;
-        gap: 5px;
-      }
-
-      .customer-hero-dots span {
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: rgba(255,255,255,0.45);
-        animation: customerHeroDot 12s infinite;
-      }
-
-      .customer-hero-dots span:nth-child(1) { animation-delay: 0s; }
-      .customer-hero-dots span:nth-child(2) { animation-delay: 4s; }
-      .customer-hero-dots span:nth-child(3) { animation-delay: 8s; }
-
-      @keyframes customerHeroFade {
-        0%, 28% { opacity: 1; }
-        33%, 100% { opacity: 0; }
-      }
-
-      @keyframes customerHeroDot {
-        0%, 28% {
-          width: 16px;
-          background: #d8f86d;
-        }
-        33%, 100% {
-          width: 6px;
-          background: rgba(255,255,255,0.45);
-        }
-      }
-
-
-      /* 11-18 3D 공간 사이트 특별할인가 배너(첫 장) — 인로그 4장 16초, 쇼픽은 옛 3장 그대로 */
-      body:not(.customer-lite) .customer-hero-slide { animation: customerHeroFade4 16s infinite; }
-      body:not(.customer-lite) .customer-hero-slide:nth-child(1) { animation-delay: 0s; }
-      body:not(.customer-lite) .customer-hero-slide:nth-child(2) { animation-delay: 4s; }
-      body:not(.customer-lite) .customer-hero-slide:nth-child(3) { animation-delay: 8s; }
-      body:not(.customer-lite) .customer-hero-slide:nth-child(4) { animation-delay: 12s; }
-      body:not(.customer-lite) .customer-hero-dots span { animation: customerHeroDot4 16s infinite; }
-      body:not(.customer-lite) .customer-hero-dots span:nth-child(1) { animation-delay: 0s; }
-      body:not(.customer-lite) .customer-hero-dots span:nth-child(2) { animation-delay: 4s; }
-      body:not(.customer-lite) .customer-hero-dots span:nth-child(3) { animation-delay: 8s; }
-      body:not(.customer-lite) .customer-hero-dots span:nth-child(4) { animation-delay: 12s; }
-      body.customer-lite .customer-hero-slide.hero-3d, body.customer-lite .customer-hero-dots span:nth-child(4) { display: none; }
-      body.customer-lite .customer-hero-slide:nth-child(2) { animation-delay: 0s; }
-      body.customer-lite .customer-hero-slide:nth-child(3) { animation-delay: 4s; }
-      body.customer-lite .customer-hero-slide:nth-child(4) { animation-delay: 8s; }
-      @keyframes customerHeroFade4 { 0%, 21% { opacity: 1; } 25%, 100% { opacity: 0; } }
-      @keyframes customerHeroDot4 { 0%, 21% { width: 16px; background: #d8f86d; } 25%, 100% { width: 6px; background: rgba(255,255,255,0.45); } }
-      .hero-badge { display:inline-block; margin:0 6px 3px 0; padding:1px 7px; border-radius:999px; background:#e5322d; color:#fff; font-style:normal; font-size:0.66rem; font-weight:900; vertical-align:1px; }
-      body.customer-lite .customer-hero-carousel {
-        background: #3c1424;
-        box-shadow: 0 18px 42px rgba(60, 20, 36, 0.14);
-      }
-
-      body.customer-lite .customer-hero-dots span {
-        animation-name: customerHeroDotLite;
-      }
-
-      @keyframes customerHeroDotLite {
-        0%, 28% {
-          width: 16px;
-          background: #ffd7e4;
-        }
-        33%, 100% {
-          width: 6px;
-          background: rgba(255,255,255,0.45);
-        }
-      }
-
       @media (min-width: 760px) {
         .customer-hero-carousel {
           height: 132px;
@@ -3594,21 +3459,6 @@
       body.customer-lite .customer-hero-carousel {
         background: #0f172a !important;
         box-shadow: 0 18px 42px rgba(37, 99, 235, 0.14) !important;
-      }
-
-      body.customer-lite .customer-hero-dots span {
-        animation-name: customerHeroDotLiteBlue !important;
-      }
-
-      @keyframes customerHeroDotLiteBlue {
-        0%, 28% {
-          width: 16px;
-          background: #7dd3fc;
-        }
-        33%, 100% {
-          width: 6px;
-          background: rgba(255,255,255,0.48);
-        }
       }
 
       body.customer-lite nav.app-bottom-nav {
@@ -3956,6 +3806,8 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="/ai-video/booking.css" />
+    <script defer src="/ai-video/banner.js"></script>
   </head>
   <body>
     <main class="wrap">
@@ -3972,25 +3824,21 @@
           </div>
         </div>
         <h1>촬영 스케줄 등록</h1>
-        <div class="customer-hero-carousel" aria-label="촬영 예약 안내 배너">
-          <div class="customer-hero-slide hero-3d">
-            <img src="./assets/customer-banners/shoot-banner-3d.jpg" alt="3D 공간 사이트 미리보기" loading="eager" />
-            <div class="customer-hero-caption"><em class="hero-badge">특별할인가</em><br />3D 공간 사이트 제작 중<span>영상과 함께 신청하면 50% 할인</span></div>
+        <section class="customer-hero-carousel" id="shootPromos" aria-label="촬영 서비스 안내">
+          <a class="shoot-promo current" href="/ai-video/" data-ai-gallery target="_blank" rel="noopener">
+            <img src="/ai-video/media/hc-hero.jpg" alt="" fetchpriority="high" />
+            <span class="promo-copy"><small>영상 샘플 보기 ↗</small><strong>AI+ 설명형 영상</strong><span>AI 진행자가 짚어 주는 시공 포인트</span></span>
+          </a>
+          <a class="shoot-promo" href="/tour/sample/" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
+            <img src="/assets/customer-banners/shoot-banner-3d.jpg" alt="" />
+            <span class="promo-copy"><small>360° 둘러보기 ↗</small><strong>3D 공간 사이트</strong><span>링크 하나로 시공 현장을 구석구석</span></span>
+          </a>
+          <div class="promo-switch">
+            <button type="button" aria-label="AI+ 설명형 영상 배너" aria-pressed="true"></button>
+            <button type="button" aria-label="3D 공간 사이트 배너" aria-pressed="false"></button>
+            <button type="button" id="promoPause" aria-label="배너 자동 전환 멈추기">Ⅱ</button>
           </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-1.jpg" alt="감성적인 거실 촬영 공간" loading="eager" />
-            <div class="customer-hero-caption">공간의 첫인상을 선명하게<span>촬영 일정만 빠르게 접수하세요</span></div>
-          </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-2.jpg" alt="모던한 주택 촬영 공간" loading="lazy" />
-            <div class="customer-hero-caption">예약부터 촬영까지 간단하게<span>필요한 정보만 차분하게 입력</span></div>
-          </div>
-          <div class="customer-hero-slide">
-            <img src="./assets/customer-banners/shoot-banner-3.jpg" alt="밝은 인테리어 촬영 공간" loading="lazy" />
-            <div class="customer-hero-caption">잡지처럼 정돈된 촬영 준비<span>등록 후 현황에서 바로 확인</span></div>
-          </div>
-          <div class="customer-hero-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        </div>
+        </section>
         <p class="sub">전달받은 계정으로 로그인하고 필요한 일정만 빠르게 접수하세요.</p>
 
         <div id="installAppRow" class="hidden" style="margin:0 0 14px;">
@@ -4030,6 +3878,8 @@
             <strong id="welcomeText"></strong>
           </div>
           <a id="tour3dPortalBtn" class="hidden" href="#" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 14px;padding:14px 18px;border-radius:18px;background:#d8f86d;color:#111816;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(139,177,38,0.25);"><span>🏠 우리 업체 3D 둘러보기</span><span style="font-size:13px;font-weight:700;">열기 →</span></a>
+
+          <a class="ai-portal" data-ai-gallery href="/ai-video/" target="_blank" rel="noopener"><span><i aria-hidden="true"></i> AI+ 설명형 영상 보러가기</span><strong>열기 →</strong></a>
 
           <section id="registerSection">
             <div id="closedDatesNoticeBox" class="status-card" style="margin-bottom: 8px;"></div>
@@ -4081,9 +3931,9 @@
               </div>
               <div class="row"><span>📍</span><input id="schedulePlace" type="text" placeholder="촬영장소 (동 이름 또는 도로명까지 · 예: 민락동 ○○아파트, 민락로211)" required /></div>
               <div class="row" style="align-items:flex-start;"><span style="padding-top:2px;">📝</span><textarea id="scheduleMemo" rows="1" placeholder="현관/세대비번과 메모사항을 남겨주세요" style="width:100%;border:0;outline:none;background:transparent;font-family:inherit;font-size:0.95rem;line-height:1.5;resize:none;overflow:hidden;padding:0;margin:0;" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"></textarea></div>
-              <!-- 11-18 사장님: 인로그 촬영 구성 = 사진 기본 + 옵션 하나(코덱스 시안 2번). 쇼픽(lite)은 숨김 -->
+              <!-- 인로그 기본 촬영 및 영상 세트 -->
               <section class="copt" id="composeOptBox" aria-label="촬영 구성">
-                <div class="copt-head"><strong>촬영 방식을 선택해 주세요</strong><span>사진은 기본, 영상·3D는 필요하면 함께 체크해 주세요</span></div>
+                <div class="copt-head"><strong>촬영 방식을 선택해 주세요</strong><span>사진을 기본으로 원하는 옵션을 추가해 주세요.</span></div>
                 <div class="copt-list" role="group" aria-label="촬영 구성">
                   <button type="button" class="copt-item" role="checkbox" aria-checked="true" aria-disabled="true" data-opt="photo"><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_photo.png" alt="" /><span class="copt-name">사진<small class="copt-pp" id="coptPhotoPrice">15만원~</small></span></button>
                   <div class="copt-set" aria-label="영상 세트"><span class="copt-set-tag">영상 세트</span>
@@ -4091,7 +3941,18 @@
                   <button type="button" class="copt-item" role="checkbox" aria-checked="false" aria-disabled="true" data-opt="3d"><em class="copt-sticker">50% 할인</em><i class="copt-radio" aria-hidden="true"></i><img src="assets/compose-opt/ic_3d.png" alt="" /><span class="copt-name">3D 공간<small class="copt-sale-price"><s>6만원</s> → 3만원</small></span></button>
                   </div>
                 </div>
-                <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 클릭 ▶</b></button>
+                <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
+                <div class="ai-package" role="group" aria-label="AI+ 설명형 영상">
+                  <button type="button" class="ai-choice" data-opt="ai" role="checkbox" aria-checked="false">
+                    <span class="ai-film-symbol" aria-hidden="true"><i></i></span><span class="ai-label"><b>AI+ 설명형 영상</b><small>롱폼 1편</small></span>
+                    <strong>+10만 원</strong><i class="opt-tick" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="ai-choice ai-shorts" data-opt="shorts" role="checkbox" aria-checked="false" aria-disabled="true" disabled>
+                    <span class="ai-label"><b>숏폼 5편 추가</b><small>편당 1만 원</small></span>
+                    <strong>+5만 원</strong><i class="opt-tick" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <a class="copt-info ai-info" href="/ai-video/" data-ai-gallery target="_blank" rel="noopener">AI+ 설명형 영상이 무엇인가요? <b>샘플 보기 ▶</b></a>
               </section>
               <!-- 12-01 사장님: 추가 옵션 — 아래에 접어 두고 펼치면 선택(인로그만 · 쇼픽 해당 없음) -->
               <details id="extraOptBox">
@@ -4126,21 +3987,34 @@
                   </div>
                 </div>
               </details>
-              <!-- 11-19 사장님: 쇼픽 접수 화면에도 3D 공간 옵션(+3만원) -->
-              <section id="lite3dBox" aria-label="3D 공간 옵션">
-                <button type="button" class="l3d-row" role="checkbox" aria-checked="false">
-                  <img src="assets/compose-opt/ic_3d.png" alt="" />
-                  <span class="l3d-txt"><b>3D 공간 사이트 추가</b><small>시공 현장을 360°로 둘러보는 업체 전용 페이지</small></span>
-                  <span class="l3d-price">+3만원</span>
-                  <i class="l3d-check" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="l3d-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
+              <!-- 쇼픽은 기존 계약 구성을 유지하고 두 옵션을 나란히 표시 -->
+              <section id="lite3dBox" aria-label="추가 제작 옵션">
+                <div class="lite-pair">
+                  <button type="button" class="ai-choice" data-opt="3d" role="checkbox" aria-checked="false">
+                    <img src="assets/compose-opt/ic_3d.png" alt="" />
+                    <span class="ai-label"><b>3D 공간 사이트 추가</b><small>360° 공간 둘러보기</small></span>
+                    <strong>+3만 원</strong><i class="opt-tick" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="ai-choice" data-opt="ai" role="checkbox" aria-checked="false">
+                    <span class="ai-film-symbol" aria-hidden="true"><i></i></span><span class="ai-label"><b>AI+ 설명형 영상</b><small>롱폼 1편</small></span>
+                    <strong>+10만 원</strong><i class="opt-tick" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <button type="button" class="ai-choice ai-shorts" data-opt="shorts" role="checkbox" aria-checked="false" aria-disabled="true" disabled>
+                    <span class="ai-label"><b>숏폼 5편 추가</b><small>편당 1만 원</small></span>
+                    <strong>+5만 원</strong><i class="opt-tick" aria-hidden="true"></i>
+                  </button>
+                <div class="lite-help">
+                  <button type="button" class="copt-info" data-act="3dinfo">3D 공간 사이트가 무엇인가요? <b>영상 보기 ▶</b></button>
+                  <a class="copt-info ai-info" href="/ai-video/" data-ai-gallery target="_blank" rel="noopener">AI+ 설명형 영상이 무엇인가요? <b>샘플 보기 ▶</b></a>
+                </div>
               </section>
               <details class="compose-price-guide">
                 <summary>금액 산출 기준 보기</summary>
                 <div class="compose-price-body copt-guide-new">
                   사진(기본): 45평 이하 15만원 · 46평 이상 20만원 · 100평 이상 25만원<br />
                   영상 추가: +10만원<br />
+                  AI+ 설명형 영상 롱폼 1편 +10만 원 · 숏폼 5편 추가 +5만 원 (편당 1만 원)<br />
                   3D 공간 사이트 추가: +3만원 (영상 선택 시)<br />
                   추가 옵션(평수와 무관): 2개 층 이상 1개 층당 +10만원 · 다른 호실 1개당 +5만원 · 마당 컷 10컷 이하 +5만원 / 10컷 이상 +10만원<br />
                   <strong>저녁 6시 이후 촬영: 추가요금 5만원</strong>
@@ -6645,17 +6519,36 @@
         if (!baseAmount) return null;
         return baseAmount + eveningSurchargeForTime(timeOrHour);
       }
-      /* 11-18 인로그 촬영 구성 옵션: 사진 기본(평수별) + 옵션 하나. 영상이 들어간 옵션은 기존 값 「사진영상 둘다」로 저장해 영상 제작 흐름을 그대로 탄다 */
+      // 촬영 구성은 기존 값으로 저장한다. 제작 옵션은 메모에 남겨 두 사이트의 접수 내역을 구분한다.
       const COMPOSE_PHOTO_BASE = { "45평이하": 150000, "46평이상": 200000, "100평이상": 250000 };
-      const COMPOSE_ADD = { video: 100000, "3d": 30000 };
-      const composeState = { video: false, "3d": false };
-      let liteState3d = false;   // 11-19 쇼픽 접수: 3D 공간 +3만원
-      let composeOptKey = "photo";   // 사진은 항상 포함 — 고른 상태를 하나의 묶음으로 본다
+      const COMPOSE_ADD = { video: 100000, "3d": 30000, ai: 100000, shorts: 50000 };
+      const composeState = { video: false, "3d": false, ai: false, shorts: false };
+      const productionTags = {
+        "3d": "【3D 공간 사이트 신청】",
+        ai: "【AI+ 설명형 영상 신청 +10만원】",
+        shorts: "【AI+ 숏폼 5편 추가 +5만원】"
+      };
       function composeSel() {
-        if (isLiteCustomerMode) return liteState3d ? { label: null, add: COMPOSE_ADD["3d"], composition: null, memo: "【3D 공간 사이트 신청】", lite3d: true } : null;
-        const v = composeState.video, d = v && composeState["3d"];
-        return { label: d ? "사진 + 영상 + 3D 공간 사이트" : v ? "사진 + 영상" : "사진", add: (v ? COMPOSE_ADD.video : 0) + (d ? COMPOSE_ADD["3d"] : 0),
-                 composition: v ? "사진영상 둘다" : "사진만", memo: d ? "【3D 공간 사이트 신청】" : "", has3d: d };
+        const v = !isLiteCustomerMode && composeState.video;
+        const d = (isLiteCustomerMode || v) && composeState["3d"];
+        const ai = composeState.ai, shorts = ai && composeState.shorts;
+        const options = [d && "3d", ai && "ai", shorts && "shorts"].filter(Boolean);
+        const parts = [!isLiteCustomerMode && "사진", v && "영상", d && "3D 공간 사이트", ai && "AI+ 설명형 영상", shorts && "숏폼 5편"];
+        const aiAmount = (ai ? COMPOSE_ADD.ai : 0) + (shorts ? COMPOSE_ADD.shorts : 0);
+        return {
+          label: parts.filter(Boolean).join(" + "),
+          add: (v ? COMPOSE_ADD.video : 0) + (d ? COMPOSE_ADD["3d"] : 0) + aiAmount,
+          composition: v ? "사진영상 둘다" : "사진만",
+          memo: options.map(k => productionTags[k]).join(" "),
+          has3d: d, aiAmount, shorts
+        };
+      }
+      // 새 접수의 표식은 선택값에서만 생성하고, 기존 신청의 표식은 일반 메모를 고칠 때에도 유지한다.
+      function splitProductionMemo(value) {
+        let memo = String(value || "");
+        const tags = Object.values(productionTags).filter(tag => memo.includes(tag));
+        for (const tag of tags) memo = memo.replaceAll(tag, "");
+        return { tags: tags.join(" "), text: memo.trim(), hasAI: tags.includes(productionTags.ai) };
       }
       /* 12-01 사장님 추가 옵션: 층(2~4층 → 층당 10만) · 호실(2~4개 → 호실당 5만) · 마당(10컷 이하 5만 / 이상 10만). 쇼픽(lite) 해당 없음 */
       const extraOptState = { floor: 0, room: 0, yard: 0 };
@@ -6690,7 +6583,8 @@
         }, 0));
       })();
       function calcComposeOptAmount(pyeong, timeOrHour = "") {
-        const sel = composeSel(); if (!sel || sel.lite3d) return null;
+        if (isLiteCustomerMode) return null;
+        const sel = composeSel();
         const areaRaw = normalize(pyeong);
         const area = areaRaw === "45평이상" ? "46평이상" : areaRaw;
         const base = COMPOSE_PHOTO_BASE[area];
@@ -6699,14 +6593,26 @@
         return base + sel.add - (sel.has3d ? COMPOSE_ADD["3d"] : 0) + extraOptAdd() + eveningSurchargeForTime(timeOrHour);
       }
       function setComposeOpt(key) {
-        if (key === "video") { composeState.video = !composeState.video; if (!composeState.video) composeState["3d"] = false; }
-        else if (key === "3d") { if (!composeState.video) return; composeState["3d"] = !composeState["3d"]; }
-        else if (key === "") { composeState.video = false; composeState["3d"] = false; }
-        const box = document.getElementById("composeOptBox");
-        box?.querySelector('[data-opt="video"]')?.setAttribute("aria-checked", composeState.video ? "true" : "false");
-        const d = box?.querySelector('[data-opt="3d"]');
-        if (d) { d.setAttribute("aria-checked", composeState["3d"] ? "true" : "false"); d.setAttribute("aria-disabled", composeState.video ? "false" : "true"); }
-        if (scheduleCompositionEl) scheduleCompositionEl.value = composeSel()?.composition || "사진만";
+        if (key === "") {
+          for (const k of Object.keys(composeState)) composeState[k] = false;
+        } else {
+          if (!Object.prototype.hasOwnProperty.call(composeState, key) || (key === "video" && isLiteCustomerMode)) return;
+          if (key === "3d" && !isLiteCustomerMode && !composeState.video) return;
+          if (key === "shorts" && !composeState.ai) return;
+          composeState[key] = !composeState[key];
+          if (!composeState.video && !isLiteCustomerMode) composeState["3d"] = false;
+          if (!composeState.ai) composeState.shorts = false;
+        }
+        const box = document.getElementById(isLiteCustomerMode ? "lite3dBox" : "composeOptBox");
+        box.querySelectorAll("[data-opt]").forEach(btn => {
+          const opt = btn.dataset.opt;
+          if (opt === "photo") return;
+          const disabled = (opt === "3d" && !isLiteCustomerMode && !composeState.video) || (opt === "shorts" && !composeState.ai);
+          btn.setAttribute("aria-checked", String(composeState[opt]));
+          btn.setAttribute("aria-disabled", String(disabled));
+          btn.disabled = disabled;
+        });
+        if (!isLiteCustomerMode && scheduleCompositionEl) scheduleCompositionEl.value = composeSel().composition;
         updateExpectedPaymentText();
       }
       function updateComposePhotoPrice() {
@@ -6721,21 +6627,16 @@
         if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);   // 부모 상자(transform) 안에 있으면 fixed 가 화면 기준이 아니게 된다
         const openInfo = () => { modal.classList.remove("hidden"); try { video.currentTime = 0; video.play(); } catch (_) {} };
         const closeInfo = () => { modal.classList.add("hidden"); try { video.pause(); } catch (_) {} };
-        box.addEventListener("click", (e) => {
+        const activeBox = isLiteCustomerMode ? document.getElementById("lite3dBox") : box;
+        activeBox.addEventListener("click", (e) => {
           if (e.target.closest("[data-act='3dinfo']")) { e.preventDefault(); e.stopPropagation(); openInfo(); return; }
-          const it = e.target.closest(".copt-item"); if (it) setComposeOpt(it.dataset.opt);
+          const it = e.target.closest("[data-opt]");
+          if (it && !it.disabled) setComposeOpt(it.dataset.opt);
         });
-        const lbox = document.getElementById("lite3dBox");
-        lbox?.addEventListener("click", (e) => {
-          if (e.target.closest("[data-act='3dinfo']")) { e.preventDefault(); e.stopPropagation(); openInfo(); return; }
-          const it = e.target.closest(".l3d-row"); if (!it) return;
-          liteState3d = !liteState3d; it.setAttribute("aria-checked", liteState3d ? "true" : "false");
-        });
-        document.getElementById("customerScheduleForm")?.addEventListener("reset", () => setTimeout(() => { liteState3d = false; lbox?.querySelector(".l3d-row")?.setAttribute("aria-checked", "false"); }, 0));
         document.getElementById("copt3dClose")?.addEventListener("click", closeInfo);
         modal?.addEventListener("click", (e) => { if (e.target === modal) closeInfo(); });
         document.getElementById("customerScheduleForm")?.addEventListener("reset", () => setTimeout(() => setComposeOpt(""), 0));
-        if (!isLiteCustomerMode) setTimeout(() => setComposeOpt(""), 0);
+        setTimeout(() => setComposeOpt(""), 0);
       })();
       function applyCustomerSiteMode() {
         if (!isLiteCustomerMode) return;
@@ -8204,6 +8105,8 @@
                 .map((month) => `<option value="${month}" ${month === editMonth ? "selected" : ""}>${month}월</option>`)
                 .join("");
               const dayOptions = buildDayOptionsHtml(editYear, editMonth, editDay).html;
+              const production = splitProductionMemo(item.memo);
+              const hasPackage = production.hasAI;
               return `
                 <article class="status-card" data-id="${item.customerScheduleId}" data-row-key="${rowIdentityKey}">
                   <div class="status-head">수정 중</div>
@@ -8238,6 +8141,7 @@
                       </div>
                     </div>
                     <div class="row"><span>📍</span><input class="edit-place" type="text" value="${item.place || ""}" /></div>
+                    ${hasPackage ? `<div class="hint">${escapeHtml([item.pyeong, item.composition, production.tags].filter(Boolean).join(" · "))}</div>` : `
                     <div class="row"><span>📐</span>
                       <select class="edit-pyeong">
                         <option value="미선택" ${!item.pyeong || item.pyeong === "미선택" ? "selected" : ""}>미선택</option>
@@ -8246,12 +8150,13 @@
                         <option value="100평이상" ${item.pyeong === "100평이상" || item.pyeong === "95평이상" || item.pyeong === "145평이상" ? "selected" : ""}>100평이상</option>
                       </select>
                     </div>
-                    <div class="row"><span>📝</span><input class="edit-memo" type="text" value="${item.memo || ""}" /></div>
                     <div class="compose-buttons">
                       <button class="compose-btn ${item.composition === "사진만" ? "active" : ""}" type="button" data-action="pickEditCompose" data-value="사진만">사진만</button>
                       <button class="compose-btn ${item.composition === "사진영상 둘다" ? "active" : ""}" type="button" data-action="pickEditCompose" data-value="사진영상 둘다">사진영상둘다</button>
                     </div>
-                    <input class="edit-composition" type="hidden" value="${item.composition || "사진만"}" />
+                    <input class="edit-composition" type="hidden" value="${escapeHtml(item.composition || "사진만")}" />`}
+                    ${!hasPackage && production.tags ? `<div class="hint">${escapeHtml(production.tags)}</div>` : ""}
+                    <div class="row"><span>📝</span><input class="edit-memo" type="text" value="${escapeHtml(production.text)}" /></div>
                     <div class="status-actions">
                       <button class="btn small" type="button" data-action="saveEdit" data-id="${item.customerScheduleId}">저장</button>
                       <button class="btn outline small" type="button" data-action="cancelEdit">취소</button>
@@ -8277,7 +8182,7 @@
                   작가연락처: ${item.writerPhone || "-"}<br />
                   작가차량번호: ${item.writerCarNumber || "-"}<br />
                   촬영구성: ${item.composition || "-"}<br />
-                  메모: ${item.memo || "-"}${item.adminTimeUpdated ? '<br /><span class="danger">관리자에 의해 시간수정됨</span>' : ""}${(() => { const dm = getAdminCompanyDefaultMemo(item.company, item.companyCode); return dm ? `<br /><span style="color:#3a4a6b;font-weight:600;">기본요청사항:</span> ${dm}` : ""; })()}
+                  메모: ${escapeHtml(item.memo || "-")}${item.adminTimeUpdated ? '<br /><span class="danger">관리자에 의해 시간수정됨</span>' : ""}${(() => { const dm = getAdminCompanyDefaultMemo(item.company, item.companyCode); return dm ? `<br /><span style="color:#3a4a6b;font-weight:600;">기본요청사항:</span> ${dm}` : ""; })()}
                 </div>
                 ${formatCustomerSiteShootBlock(item)}
                 <div class="status-actions">
@@ -8860,9 +8765,9 @@
             : `${time} <span style="color:#b91c1c;font-weight:700;">(확정아님)</span>`;
           const _pyeong = isLiteCustomerMode ? "" : normalize(document.getElementById("schedulePyeong").value);
           const _optSel = composeSel();
-          const _composition = isLiteCustomerMode ? (getShopickLiteCompositionString(user) + (_optSel && _optSel.lite3d ? " + 3D 공간 사이트(+3만원)" : "")) : (_optSel ? _optSel.label : (scheduleCompositionEl.value || "미선택"));
-          const _memoRaw = normalize(document.getElementById("scheduleMemo").value);
-          const _memo0 = _optSel && _optSel.memo && !_memoRaw.includes(_optSel.memo) ? normalize(`${_optSel.memo} ${_memoRaw}`) : _memoRaw;
+          const _composition = [isLiteCustomerMode && getShopickLiteCompositionString(user), _optSel.label].filter(Boolean).join(" + ");
+          const _memoRaw = splitProductionMemo(normalize(document.getElementById("scheduleMemo").value)).text;
+          const _memo0 = [_optSel.memo, _memoRaw].filter(Boolean).join(" ");
           const _xoLabel = extraOptLabel();
           const _xoTag = _xoLabel ? `【추가옵션: ${_xoLabel} +${(extraOptAdd() / 10000)}만원】` : "";
           const _memo = _xoTag && !_memo0.includes(_xoTag) ? normalize(`${_xoTag} ${_memo0}`) : _memo0;
@@ -8876,10 +8781,12 @@
             _pyeong ? ["평수", _pyeong] : null,
             ["촬영구성", _composition],
             _xoLabel ? ["추가옵션", `${_xoLabel} (+${(extraOptAdd() / 10000)}만원)`] : null,
-            _amountText ? ["결제예정금액", _amountText + (_optSel && (_optSel.has3d || _optSel.lite3d) ? " (3D 공간 사이트 3만원 별도)" : "")] : null,
+            _optSel.aiAmount ? ["AI+ 제작비", _optSel.aiAmount.toLocaleString("ko-KR") + "원" + (_optSel.shorts ? " (롱폼 1편 + 숏폼 5편)" : " (롱폼 1편)") + (isLiteCustomerMode ? "" : " · 아래 금액에 포함")] : null,
+            isLiteCustomerMode && _optSel.has3d ? ["3D 공간 사이트", "30,000원"] : null,
+            _amountText ? ["결제예정금액", _amountText + (_optSel.has3d ? " (3D 공간 사이트 3만원 별도)" : "")] : null,
             // 야간(18시~) 촬영 추가요금 — 금액이 안 보이는 쇼픽 간편 접수에도 반드시 안내(10-11)
             eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null,
-            _memo ? ["메모", _memo] : null,
+            _memoRaw ? ["메모", escapeHtml(_memoRaw)] : null,
           ].filter(Boolean);
           const _summaryHtml = _rows.map(([lbl, val]) =>
             `<div style="display:flex;gap:8px;">
@@ -9147,9 +9054,13 @@
             }
           }
           item.place = normalize(cardEl.querySelector(".edit-place")?.value);
-          item.pyeong = normalize(cardEl.querySelector(".edit-pyeong")?.value);
-          item.memo = normalize(cardEl.querySelector(".edit-memo")?.value);
-          item.composition = normalize(cardEl.querySelector(".edit-composition")?.value) || "사진만";
+          // 기존 예약의 결제 금액은 서버가 유지한다. 일정·메모를 수정해도 선택한 패키지가 풀리지 않게 한다.
+          const production = splitProductionMemo(item.memo);
+          if (!production.hasAI) {
+            item.pyeong = normalize(cardEl.querySelector(".edit-pyeong")?.value);
+            item.composition = normalize(cardEl.querySelector(".edit-composition")?.value) || "사진만";
+          }
+          item.memo = [production.tags, splitProductionMemo(normalize(cardEl.querySelector(".edit-memo")?.value)).text].filter(Boolean).join(" ");
           item.adminTimeUpdated = false;
           item.localUpdatedAt = new Date().toISOString();
           schedules[index] = item;
