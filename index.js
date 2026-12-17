@@ -5780,14 +5780,17 @@
       // ‼️PostgREST 는 기본적으로 최대 1000행만 반환한다. schedules 가 1000행을 넘으면(2026-08-24 실측 1301행)
       //   단발 GET 은 일부만 받는다 → 푸시 가드가 "서버에 없는 행"으로 오판해 최신성 검사 없이 통째 업서트
       //   → 옛 탭이 최신 수정을 되미는 원복 사고(2026-08-24 18:20, 12행). 반드시 Range 페이지네이션으로 전량 수집.
-      //   안정적인 페이지 경계를 위해 order=id.asc 고정. 전량 수집 검증(Content-Range 총계 대조) 포함.
-      async function fetchAllScheduleRowsPaginated(selectColumns) {
+      //   페이지 경계는 고유한 id 순서로 고정하고 Content-Range 총계를 대조한다.
+      async function fetchAllScheduleRowsPaginated(selectColumns, companyName = "") {
+        const query = companyName
+          ? `company_name=eq.${encodeURIComponent(companyName)}&order=date_key.desc,id.asc`
+          : "order=id.asc";
         const pageSize = 1000;
         const collected = [];
         let expectedTotal = null;
         for (let offset = 0; ; offset += pageSize) {
           const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/schedules?select=${selectColumns}&order=id.asc`,
+            `${SUPABASE_URL}/rest/v1/schedules?select=${selectColumns}&${query}`,
             {
               method: "GET",
               headers: {
@@ -5808,7 +5811,7 @@
           if (totalMatch) expectedTotal = Number(totalMatch[1]);
           const page = await response.json();
           if (Array.isArray(page)) collected.push(...page);
-          if (!Array.isArray(page) || page.length < pageSize) break;
+          if (!Array.isArray(page) || page.length < pageSize || collected.length === expectedTotal) break;
         }
         // 총계를 아는데 수집 수가 모자라면(네트워크 절단 등) 부분 데이터로 진행하지 않는다 —
         // 부분 목록은 곧 "없는 행 오판 → 통째 업서트" 사고로 이어지므로 실패가 안전하다.
@@ -18823,10 +18826,7 @@ ${folderBtn}
         form.addEventListener("change", () => { msg.textContent = ""; sync(); });
         sync();
         try {
-          const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/schedules?select=company_name,source&date_key=gte.${since}&order=date_key.desc&limit=5000`, { headers: hdr, cache: "no-store" });
-          if (!res.ok) throw new Error("조회 실패");
-          const rows = await res.json();
+          const rows = await fetchAllScheduleRowsPaginated("company_name,source");
           const names = [...new Set(rows.filter((r) => !bad(r.source)).map((r) => String(r.company_name || "").trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, "ko"));
           cSel.__names = names;
@@ -18836,25 +18836,30 @@ ${folderBtn}
         } catch (_) { cSel.placeholder = "업체를 못 불러왔습니다"; }
         // 11-23 사장님 「업체 고를 때 검색하게」 — 입력칸+자동완성, 목록 이름과 정확히 같아지면 현장을 불러온다
         let lastName = "";
+        let siteRequest = 0;
         const onCompany = async () => {
           const typed = cSel.value.trim();
           const name = (cSel.__names || []).includes(typed) ? typed : "";
           if (name === lastName) return;
+          const request = ++siteRequest;
           lastName = name; msg.textContent = ""; btn.disabled = true; sSel.__rows = [];
           sSel.disabled = true; sSel.innerHTML = '<option value="">현장 불러오는 중…</option>';
           if (!name) { sSel.innerHTML = '<option value="">먼저 업체를 고르세요</option>'; return; }
           cSel.value = name;
           try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/schedules?select=id,date_key,place,source&company_name=eq.${encodeURIComponent(name)}&order=date_key.desc&limit=30`, { headers: hdr, cache: "no-store" });
-            if (!res.ok) throw new Error("조회 실패");
-            const list = (await res.json()).filter((r) => !bad(r.source)).slice(0, 10);
-            if (lastName !== name) return;
+            const rows = await fetchAllScheduleRowsPaginated("id,date_key,place,source", name);
+            if (request !== siteRequest) return;
+            const list = rows.filter((r) => !bad(r.source));
             sSel.__rows = list;
             sSel.innerHTML = list.length
-              ? '<option value="">현장 선택 (최근 10개)</option>' + list.map((r, i) => `<option value="${i}">${escapeHtml(formatYmdToMdSlash(String(r.date_key || "")))} · ${escapeHtml(String(r.place || "").slice(0, 40))}</option>`).join("")
+              ? `<option value="">현장 선택 (전체 ${list.length}개)</option>` + list.map((r, i) => `<option value="${i}">${escapeHtml(r.date_key || "-")} · ${escapeHtml(r.place || "")}</option>`).join("")
               : '<option value="">현장이 없습니다</option>';
             sSel.disabled = !list.length;
-          } catch (_) { if (lastName !== name) return; sSel.innerHTML = '<option value="">현장을 못 불러왔습니다</option>'; }
+          } catch (_) {
+            if (request !== siteRequest) return;
+            lastName = "";
+            sSel.innerHTML = '<option value="">현장을 못 불러왔습니다</option>';
+          }
         };
         cSel.addEventListener("input", onCompany);
         cSel.addEventListener("change", onCompany);
@@ -18868,7 +18873,7 @@ ${folderBtn}
           const packageText = ai ? aiPackageName({ paid, shorts: hasShorts }) : (paid ? "30,000원" : "무료");
           const company = lastName;
           const rid = (ai ? "aivideo_" : "tour3d_") + r.id;
-          const label = `${company} · ${formatYmdToMdSlash(r.date_key)}`;
+          const label = `${company} · ${r.date_key}`;
           form.disabled = btn.disabled = true;
           msg.style.color = "";
           msg.textContent = "확인 중…";
