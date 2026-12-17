@@ -15247,6 +15247,42 @@ ${folderBtn}
       /* 12-09 사장님: 미입금 금액 = 「촬영비+30000」(3D 공간 사이트 미입금이면) — 3D 는 고정 3만원, 3D 리스트에서 입금 확인(paid_at)되면 빼고 표기.
          촬영 없이 3D 만이면 「0+30000」. 입금체크로 바꾸는 금액은 촬영비만(3D 는 손대지 않음). */
       const PAY_TOUR3D_PRICE = 30000;
+      // 쇼픽의 쿠폰은 기본 촬영만 차감한다. AI+와 야간은 촬영 일정의 현금 추가금,
+      // 360도는 기존 별도 장부를 유지한다. 접수 표식은 신청 금액의 근거로만 사용한다.
+      const shopickPayRows = new WeakSet();
+      function shopickExtraFee(item) {
+        const memo = String(item?.memo || "");
+        const night = memo.includes("【쇼픽 야간 촬영 +5만원】") ? 50000 : 0;
+        const ai = aiVideoOption(item);
+        return night + (ai === "AI+5" ? 150000 : ai ? 100000 : 0);
+      }
+      function shopickCashDue(item) {
+        if (!shopickPayRows.has(item) || !shopickExtraFee(item)) return 0;
+        const raw = String(item.paymentAmount || "").trim();
+        if (raw) return parseAmountToNumber(raw) || 0;
+        return !item.partialPaid && item.paymentStatus === "미입금" ? shopickExtraFee(item) : 0;
+      }
+      function shopickAmountHtml(item, amount, tour) {
+        const cash = parseAmountToNumber(amount);
+        const won = n => n.toLocaleString("ko-KR") + "원";
+        if (cash === null && amount && amount !== "쿠폰사용") return escapeHtml(amount);
+        const parts = [];
+        const ai = aiVideoOption(item);
+        const night = String(item.memo || "").includes("【쇼픽 야간 촬영 +5만원】");
+        if (cash && cash === shopickExtraFee(item)) {
+          if (ai) parts.push("AI+ 10만");
+          if (ai === "AI+5") parts.push("숏폼 5만");
+          if (night) parts.push("야간 5만");
+        } else if (cash) {
+          parts.push("입력액 " + won(cash));
+        }
+        if (tour) parts.push("360° 3만");
+        if (!parts.length) return escapeHtml(amount || "추가금 0원");
+        return `<strong style="display:block;color:#1948ae;white-space:nowrap;">추가금 ${won((cash || 0) + tour)}</strong>` +
+          `<small style="display:block;color:#52627d;white-space:normal;word-break:keep-all;">${parts.join(" · ")}</small>`;
+      }
+      let payTour3dKnownIds = null;  // 무료·기납부·취소도 정산 기록이 존재하므로 접수 표식으로 복원하지 않는다.
+      let pendingShopickTourIds = new Set();
       let payTour3dUnpaidBySid = new Map();   // schedule_id → tour3d payload(유료·미입금)
       let payTour3dLoadedAt = 0, payTour3dLoading = false;
       let latestTour3dOnlyRows = [];   // 12-09 사장님 「밑에 따로 남겨줘」 — 촬영비는 입금완료(쿠폰)인데 3D 만 미입금
@@ -15257,14 +15293,21 @@ ${folderBtn}
           const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.tour3d_%25&select=id,payload`, {
             headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, cache: "no-store" });
           if (!res.ok) return;
-          const m = new Map();
-          for (const r of await res.json()) {
+          const m = new Map(), known = new Set();
+          const rows = await res.json();
+          if (!Array.isArray(rows)) return;
+          for (const r of rows) {
             const t = r?.payload || {};
             const sid = String(t.schedule_id || "").trim().toLowerCase();
+            if (sid) known.add(sid);
+            if (r.id) known.add(String(r.id).replace(/^tour3d_/, "").toLowerCase());
             if (!sid || !t.paid || t.paid_at || t.deleted_at || ["deleted", "cancel", "canceled", "cancelled"].includes(String(t.status || ""))) continue;
             m.set(sid, { ...t, _rowId: r.id });
           }
-          const changed = m.size !== payTour3dUnpaidBySid.size || [...m.keys()].some((k) => !payTour3dUnpaidBySid.has(k));
+          const changed = !payTour3dKnownIds || known.size !== payTour3dKnownIds.size ||
+            [...known].some(k => !payTour3dKnownIds.has(k)) ||
+            m.size !== payTour3dUnpaidBySid.size || [...m.keys()].some((k) => !payTour3dUnpaidBySid.has(k));
+          payTour3dKnownIds = known;
           payTour3dUnpaidBySid = m; payTour3dLoadedAt = Date.now();
           if (changed) { try { renderPaymentList(); } catch (e) {} }
         } catch (e) {
@@ -15272,7 +15315,7 @@ ${folderBtn}
       }
       function payTour3dAddFor(item) {
         const sid = String(item?.customerScheduleId || "").trim().toLowerCase();
-        return sid && payTour3dUnpaidBySid.has(sid) ? PAY_TOUR3D_PRICE : 0;
+        return sid && (payTour3dUnpaidBySid.has(sid) || pendingShopickTourIds.has(sid)) ? PAY_TOUR3D_PRICE : 0;
       }
       function renderPaymentList() {
         loadPayTour3dState();
@@ -15428,11 +15471,29 @@ ${folderBtn}
         const freeShootScheduleIds = new Set(
           freeShootRows.map((row) => String(row?.scheduleId || "").trim()).filter(Boolean)
         );
+        // 정기 스캔 전에는 새 쇼픽 접수의 360도 금액을 먼저 표시한다.
+        // 정산 장부 조회 실패, 과거 주문, 별도 장부가 존재하는 현장은 추정하지 않는다.
+        pendingShopickTourIds = new Set();
+        for (const { row, gk } of dataRowsWithCompanyGk) {
+          const site = siteTypeByGroupKey.get(gk);
+          const sid = String(row?.customerScheduleId || "").trim();
+          const tour = String(row?.memo || "").includes("【3D 공간 사이트 신청】");
+          const lite = site === "shopick" || (!site && !String(row?.pyeong || "").trim());
+          if (!lite || freeShootScheduleIds.has(sid) || !(tour || shopickExtraFee(row))) {
+            shopickPayRows.delete(row);
+            continue;
+          }
+          shopickPayRows.add(row);
+          const recent = Date.parse(row.requestedAt || "") >= Date.now() - 86400000;
+          if (tour && sid && recent && payTour3dKnownIds && !payTour3dKnownIds.has(sid.toLowerCase())) {
+            pendingShopickTourIds.add(sid.toLowerCase());
+          }
+        }
         // 회차권 업체·무료촬영은 자동 금액 없음
         const autoShootPriceForRow = (item) => {
           if (freeShootScheduleIds.has(String(item?.customerScheduleId || "").trim())) return null;
           // AI+는 접수 때 저장한 금액을 사용한다. 기존 사진·영상 단가로 추정하거나 차액 경고를 띄우지 않는다.
-          if (aiVideoOption(item)) return null;
+          if (aiVideoOption(item) || shopickPayRows.has(item)) return null;
           const pid = paymentCanonForRow(item);
           if (getCouponProgressText(pid.company, pid.companyCode, pid)) return null;
           return shootPriceForPaymentRow(item);
@@ -15554,8 +15615,8 @@ ${folderBtn}
         latestAutoAmountByRow = new WeakMap();
         for (const { item, source } of visibleRows) {
           if (source !== "active" || String(item?.paymentAmount || "").trim()) continue;
-          const price = autoShootPriceForRow(item);
-          if (price) latestAutoAmountByRow.set(item, String(price.amount));
+          const due = shopickCashDue(item) || autoShootPriceForRow(item)?.amount;
+          if (due) latestAutoAmountByRow.set(item, String(due));
         }
         const amountTextWithAuto = (item) => String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
         latestTour3dOnlyRows = [];
@@ -15565,7 +15626,11 @@ ${folderBtn}
           const otherSid = new Map();
           onHoldPayments.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) otherSid.set(k, ["촬영비 보류", it]); });
           refundPayments.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) otherSid.set(k, ["촬영비 환불", it]); });
-          payTour3dUnpaidBySid.forEach((t, sid) => {
+          const outstandingTours = new Map(payTour3dUnpaidBySid);
+          for (const sid of pendingShopickTourIds) {
+            if (!outstandingTours.has(sid)) outstandingTours.set(sid, { schedule_id: sid });
+          }
+          outstandingTours.forEach((t, sid) => {
             const other = otherSid.get(sid);
             const it = bySid.get(sid) || (other ? other[1] : null);
             if (!other && it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
@@ -15594,8 +15659,9 @@ ${folderBtn}
           // 12-09 사장님 「전체 미수금에 3D 미입금도」 — 촬영비 + 3D 를 나눠 보여 주고 합계
           const unpaid3dAmount = isUnpaidTab ? visibleRows.reduce((sum, { item }) => sum + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE : 0;
           const fmtW = (n) => n.toLocaleString("ko-KR");
+          const cashLabel = visibleRows.some(({ item }) => shopickCashDue(item)) ? "촬영비·추가금" : "촬영비";
           paymentMonthTotalTextEl.textContent = isUnpaidTab
-            ? (unpaid3dAmount ? `전체 미수금: 촬영비 ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
+            ? (unpaid3dAmount ? `전체 미수금: ${cashLabel} ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
             : `${totalLabel}: ${monthTotalAmount.toLocaleString("ko-KR")}원`;
         }
         if (paymentMonthMemoInputEl) {
@@ -15701,13 +15767,16 @@ ${folderBtn}
               source === "active" ? getCouponProgressText(payId.company, payId.companyCode, payId) : "";
             const isFreeShootItem = source === "active" && freeShootScheduleIds.has(String(item?.customerScheduleId || "").trim());
             const feelPrice = source === "active" ? autoShootPriceForRow(item) : null;
-            const amountMode = resolvePresetAmountMode(item.paymentAmount || (feelPrice ? String(feelPrice.amount) : ""), feelPrice);
+            const shopickExtra = source === "active" && !isFreeShootItem && shopickPayRows.has(item);
+            const rowAmount = amountTextWithAuto(item);
+            const amountMode = shopickExtra ? "custom" : resolvePresetAmountMode(rowAmount, feelPrice);
             // 더필링 기준과 다른 금액이면 표시(부가세 10%·반만입금 금액은 맞는 것으로 봄)
             const tour3dAdd = source === "active" && item.paymentStatus !== "입금완료" ? payTour3dAddFor(item) : 0;
             const tour3dTail = tour3dAdd
               ? `<span title="360도 사이트(고정 · 360도 사이트 목록에서 입금 확인되면 빠짐)" style="white-space:nowrap;font-weight:700;color:#1d4ed8;">+${tour3dAdd}</span>`
               : "";
-            const feelAmountHtml = tour3dAdd ? (() => {
+            const noExtras = source === "active" && !isFreeShootItem && !rowAmount && !tour3dAdd && siteTypeByGroupKey.get(companyGk) === "shopick";
+            const feelAmountHtml = shopickExtra ? shopickAmountHtml(item, rowAmount, tour3dAdd) : noExtras ? "추가금 0원" : tour3dAdd ? (() => {
               const shoot = String(item.paymentAmount || "").trim() || (feelPrice ? String(feelPrice.amount) : "0");
               return `<span style="white-space:nowrap;">${escapeHtml(shoot)}${tour3dTail}</span>`;
             })() : (() => {
@@ -15801,7 +15870,10 @@ ${folderBtn}
               }</td>
               <td>${
                 isEditing
-                  ? `<div class="quick-writer-row" style="margin-bottom: 4px;">
+                  ? shopickExtra ? `<div class="helper" style="font-size:0.76rem;color:#1948ae;">쿠폰 외 추가금${tour3dAdd ? " · 360도 3만원 별도" : ""}</div>
+                     <input class="inline-input pay-amount" type="text" value="${escapeHtml(rowAmount)}" placeholder="추가금 입력" />
+                     <button class="btn-sm" type="button" data-action="setAmountAddVat" data-index="${index}">부가세</button>`
+                  : `<div class="quick-writer-row" style="margin-bottom: 4px;">
                        <button class="btn-sm ${amountMode === "photo" ? "primary" : ""}" type="button" data-action="setAmountPresetPhoto" data-index="${index}"${feelPrice ? ` data-amount-value="${feelPrice.photo}" title="${feelPrice.label} 사진 ${feelPrice.photo}"` : ""}>사진</button>
                        <button class="btn-sm ${amountMode === "video" ? "primary" : ""}" type="button" data-action="setAmountPresetVideo" data-index="${index}"${feelPrice ? ` data-amount-value="${feelPrice.video}" title="${feelPrice.label} 사진영상 ${feelPrice.video}"` : ""}>사진영상</button>
                        <button class="btn-sm ${amountMode === "custom" ? "primary" : ""}" type="button" data-action="setAmountPresetCustom" data-index="${index}">임의금액</button>
@@ -15829,6 +15901,9 @@ ${folderBtn}
                           : item.paymentStatus === "입금완료"
                           ? "입금완료"
                           : "미입금";
+                      if (shopickExtra && item.couponUsed && baseStatus === "미입금") {
+                        return `<span style="color:#b42318;font-weight:800;">추가금 미입금</span><br><small>쿠폰 적용${couponProgressText ? " · " + escapeHtml(couponProgressText) : ""}</small>`;
+                      }
                       if (!couponProgressText || source !== "active") return baseStatus;
                       const statusHtml = baseStatus === "미입금"
                         ? `<span style="color:#b23b3b;font-weight:700;">미입금</span>`
@@ -15864,7 +15939,13 @@ ${folderBtn}
                        ${source === "active" ? `<button class="btn-sm" type="button" data-action="openScheduleFromPayment" data-index="${index}" title="해당 촬영일 스케줄 보기">📅</button>` : ""}
                        ${
                          item.paymentStatus === "입금완료"
-                           ? `<button class="btn-sm" type="button" data-action="cancelPaidPaymentRow" data-index="${index}">입금취소</button>`
+                           ? `<button class="btn-sm" type="button" data-action="cancelPaidPaymentRow" data-index="${index}">입금취소</button>` +
+                             (shopickExtra && !item.couponUsed && shopickCashDue(item) ?
+                               (couponApplyIndex === index
+                                ? `<button class="btn-sm primary" type="button" data-action="applyCouponOnce" data-index="${index}">1회적용</button><button class="btn-sm" type="button" data-action="cancelCouponApply" data-index="${index}">취소</button>`
+                                : `<button class="btn-sm" type="button" data-action="startCouponApply" data-index="${index}">회차권</button>`) : "")
+                           : shopickExtra && item.couponUsed
+                           ? `<button class="btn-sm" type="button" data-action="undoPaymentRow" data-index="${index}" title="되돌리기" aria-label="되돌리기">↩</button>`
                            : couponApplyIndex === index
                            ? `<button class="btn-sm primary" type="button" data-action="applyCouponOnce" data-index="${index}">1회적용</button>
                               <button class="btn-sm" type="button" data-action="cancelCouponApply" data-index="${index}">취소</button>
@@ -15896,7 +15977,7 @@ ${folderBtn}
               <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? escapeHtml(r.date.slice(5)) : escapeHtml(r.date || "-")}</td>
               <td>${escapeHtml(r.company)}</td>
               <td>-</td><td>-</td>
-              <td style="white-space:nowrap;">0<span style="font-weight:700;color:#1d4ed8;">+${PAY_TOUR3D_PRICE}</span></td>
+              <td style="white-space:nowrap;"><strong style="color:#1d4ed8;">${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원</strong></td>
               <td>360도 사이트 미입금</td>
               <td style="white-space:nowrap;">${r.rowId ? `<button type="button" class="btn" data-action="payTour3dMark" data-id="${escapeHtml(r.rowId)}" data-name="${escapeHtml(`${r.date.slice(5)} ${r.company}`)}" style="font-size:0.78rem;font-weight:800;background:#fde047;border:1px solid #eab308;border-radius:999px;padding:3px 10px;cursor:pointer;margin-right:6px;">입금확인</button>` : ""}<span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
             </tr>`).join("")}`);
@@ -16002,7 +16083,7 @@ ${folderBtn}
         item.paymentStatus = keepUnpaid ? "미입금" : amount && payer ? "입금완료" : "미입금";
         item.partialPaid = keepUnpaid;
         markScheduleRowDirty(item, "payment_mutation");
-        if (amount && amount !== "쿠폰사용") {
+        if (amount && amount !== "쿠폰사용" && !shopickPayRows.has(item)) {
           item.couponUsed = false;
         }
         editingPaymentIndex = null;
@@ -16060,7 +16141,7 @@ ${folderBtn}
           if (applyDate) item.paymentDate = dateStr;
           if (amount) {
             item.paymentAmount = amount;
-            if (amount !== "쿠폰사용") item.couponUsed = false;
+            if (amount !== "쿠폰사용" && !shopickPayRows.has(item)) item.couponUsed = false;
           }
           const finalPayer = String(item.paymentPayer || "").trim();
           const finalAmount = String(item.paymentAmount || "").trim();
@@ -16130,9 +16211,14 @@ ${folderBtn}
         item.partialPaid = false;
         item.paymentPayer = "";
         item.paymentDate = "";
-        item.paymentAmount = "";
+        const cancelExtraOnly = shopickPayRows.has(item) && shopickExtraFee(item) > 0 && parseAmountToNumber(item.paymentAmount) > 0;
+        if (cancelExtraOnly && item.paymentUndo.partialPaid) {
+          item.paymentAmount = String(shopickExtraFee(item));
+        } else if (!cancelExtraOnly) {
+          item.paymentAmount = "";
+          if (item.couponUsed) item.couponUsed = false;
+        }
         markScheduleRowDirty(item, "payment_mutation");
-        if (item.couponUsed) item.couponUsed = false;
         editingPaymentIndex = null;
         couponApplyIndex = null;
         renderList();
@@ -16142,7 +16228,12 @@ ${folderBtn}
       function applyCouponToPayment(index) {
         const item = data[index];
         if (!item) return;
-        if (item.paymentStatus === "입금완료") {
+        const extraCash = shopickCashDue(item);
+        if (item.couponUsed && shopickPayRows.has(item)) {
+          alert("이미 쿠폰이 적용된 스케줄입니다.");
+          return;
+        }
+        if (item.paymentStatus === "입금완료" && !extraCash) {
           alert("이미 입금 처리된 스케줄입니다.");
           return;
         }
@@ -16173,18 +16264,23 @@ ${folderBtn}
           afterCount: remaining - 1,
           memo: "입금관리 1회적용"
         });
-        item.paymentStatus = "입금완료";
-        item.paymentAmount = item.paymentAmount || "쿠폰사용";
-        item.paymentPayer = item.paymentPayer || "쿠폰";
-        item.partialPaid = false;
-        markScheduleRowDirty(item, "payment_mutation");
-        if (!item.paymentDate) {
-          const now = new Date();
-          const month = String(now.getMonth() + 1).padStart(2, "0");
-          const day = String(now.getDate()).padStart(2, "0");
-          item.paymentDate = `${month}-${day}`;
+        if (extraCash) {
+          // 기본 촬영 1회만 차감한다. 입금자와 입금일은 현금 입금 확인 시 별도로 기록한다.
+          item.paymentAmount = item.paymentAmount || String(extraCash);
+        } else {
+          item.paymentStatus = "입금완료";
+          item.paymentAmount = item.paymentAmount || "쿠폰사용";
+          item.paymentPayer = item.paymentPayer || "쿠폰";
+          item.partialPaid = false;
+          if (!item.paymentDate) {
+            const now = new Date();
+            const month = String(now.getMonth() + 1).padStart(2, "0");
+            const day = String(now.getDate()).padStart(2, "0");
+            item.paymentDate = `${month}-${day}`;
+          }
         }
         item.couponUsed = true;
+        markScheduleRowDirty(item, "payment_mutation");
         couponApplyIndex = null;
         editingPaymentIndex = null;
         renderList();
@@ -18303,6 +18399,7 @@ ${folderBtn}
         b.disabled = true; const old = b.textContent; b.textContent = "저장 중…";
         try {
           await tour3dSetPaid(b.dataset.id, on);
+          await loadPayTour3dState(true);
           tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
           await renderTour3dDoneBox();
         } catch (e) {
@@ -18340,6 +18437,7 @@ ${folderBtn}
             if (isDel) { p.prev_status = p.status; p.status = "deleted"; p.deleted_at = new Date().toISOString(); }
             else { p.paid = toPaid; if (!toPaid) delete p.paid_at; }
           });
+          await loadPayTour3dState(true);
           tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
           await renderTour3dDoneBox();
         } catch (e) {

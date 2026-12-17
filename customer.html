@@ -2267,11 +2267,35 @@
         background: #ffd7e4;
         color: #3c1424;
       }
-      /* 쇼픽(lite)은 회차권 기반이라 금액 산출이 불필요 → 금액 산출 기준·결제예정금액 숨김 */
-      body.customer-lite .compose-price-guide,
+      /* 쇼픽 기본 촬영은 쿠폰으로 처리하고 선택한 추가 항목만 안내한다. */
+      body.customer-lite .compose-price-guide { display: none !important; }
       body.customer-lite #expectedPaymentText {
-        display: none !important;
+        display: grid;
+        gap: 5px;
+        padding: 14px 16px;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
       }
+      body.customer-lite #expectedPaymentText .lite-fee-line {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        color: #435773;
+        font-size: .82rem;
+        font-weight: 650;
+        word-break: keep-all;
+      }
+      body.customer-lite #expectedPaymentText .lite-fee-line > b { white-space: nowrap; }
+      body.customer-lite #expectedPaymentText .lite-fee-sum {
+        border-top: 1px solid #c8d8f4;
+        padding-top: 7px;
+        margin-top: 3px;
+        font-size: .98rem;
+        font-weight: 850;
+        color: #143f98;
+      }
+      body.customer-lite #expectedPaymentText .lite-fee-sum > b { font-size: 1.16rem; }
 
       body.customer-lite #installAppRow .btn {
         background: #ffd7e4 !important;
@@ -4024,7 +4048,7 @@
                   <strong>저녁 6시 이후 촬영: 추가요금 5만원</strong>
                 </div>
               </details>
-              <p id="expectedPaymentText" class="hint"><strong>결제예정금액:</strong> -</p>
+              <p id="expectedPaymentText" class="hint" aria-live="polite" aria-atomic="true"><strong>결제예정금액:</strong> -</p>
               <button class="btn" type="submit">스케줄 등록</button>
               <p class="hint">스케줄 등록 후에는 <strong>내등록현황</strong> 탭에서 확인할 수 있습니다.</p>
             </form>
@@ -6524,7 +6548,8 @@
         // 기존 신청 내역과 제작 자동화는 이 표식으로 대조한다. 화면에서만 새 이름을 쓴다.
         "3d": "【3D 공간 사이트 신청】",
         ai: "【AI+ 설명형 영상 신청 +10만원】",
-        shorts: "【AI+ 숏폼 5편 추가 +5만원】"
+        shorts: "【AI+ 숏폼 5편 추가 +5만원】",
+        night: "【쇼픽 야간 촬영 +5만원】"
       };
       function composeSel() {
         const v = !isLiteCustomerMode && composeState.video;
@@ -6583,8 +6608,41 @@
           box.querySelectorAll(".xo-btn").forEach((x) => x.setAttribute("aria-pressed", "false")); box.open = false;
         }, 0));
       })();
+      // 촬영 쿠폰과 현금 추가금을 분리한다. 360도는 독립 입금 장부에 한 번만 잡힌다.
+      function shopickQuote(sel, hour) {
+        const night = eveningSurchargeForTime(hour);
+        const lines = [
+          ["기본 촬영", "쿠폰 1회"],
+          ...(sel.aiAmount ? [["AI+ 설명형 영상 1편", formatWonText(COMPOSE_ADD.ai)]] : []),
+          ...(sel.shorts ? [["숏폼 5편", formatWonText(COMPOSE_ADD.shorts)]] : []),
+          ...(sel.has3d ? [["360도 사이트", formatWonText(COMPOSE_ADD["3d"])]] : []),
+          ...(night ? [["야간 촬영 (18시부터)", formatWonText(night)]] : [])
+        ];
+        const amount = sel.aiAmount + night;
+        const total = amount + (sel.has3d ? COMPOSE_ADD["3d"] : 0);
+        return { amount, night, total, lines };
+      }
+      function shopickFeeHtml(quote) {
+        const row = ([name, value]) => `<span class="lite-fee-line"><span>${name}</span><b>${value}</b></span>`;
+        return quote.lines.map(row).join("") +
+          `<span class="lite-fee-line lite-fee-sum"><span>추가금 합계</span><b>${formatWonText(quote.total)}</b></span>`;
+      }
+      function shopickScheduleCash(item) {
+        const memo = String(item.memo || "");
+        const saved = parsePaymentAmountValue(item.paymentAmount);
+        const ai = memo.includes(productionTags.ai) ? COMPOSE_ADD.ai + (memo.includes(productionTags.shorts) ? COMPOSE_ADD.shorts : 0) : 0;
+        const inferred = ai + (memo.includes(productionTags.night) ? 50000 : 0);
+        return !normalize(item.paymentAmount) && normalize(item.paymentStatus) === "미입금" ? inferred : saved;
+      }
+      function shopickRegistrationAmount(item) {
+        const cash = shopickScheduleCash(item);
+        const tour = String(item.memo || "").includes(productionTags["3d"]);
+        const tourFee = tour ? COMPOSE_ADD["3d"] : 0;
+        return `기본 촬영 쿠폰 1회 · 추가금 합계 <strong>${formatWonText(cash + tourFee)}</strong>` +
+          (tour ? `<br />360도 사이트 ${formatWonText(tourFee)} 포함 · 입금 확인은 별도` : "");
+      }
       function calcComposeOptAmount(pyeong, timeOrHour = "") {
-        if (isLiteCustomerMode) return null;
+        if (isLiteCustomerMode) return shopickQuote(composeSel(), timeOrHour).amount;
         const sel = composeSel();
         const areaRaw = normalize(pyeong);
         const area = areaRaw === "45평이상" ? "46평이상" : areaRaw;
@@ -6666,14 +6724,14 @@
         }
         if (pyeongSectionEl) pyeongSectionEl.classList.add("hidden");
         if (compositionSectionEl) compositionSectionEl.classList.add("hidden");
-        if (expectedPaymentTextEl) expectedPaymentTextEl.classList.add("hidden");
+        updateExpectedPaymentText();
         if (schedulePyeongEl) schedulePyeongEl.value = "";
         if (scheduleCompositionEl) scheduleCompositionEl.value = "사진만";
       }
       function updateExpectedPaymentText() {
         if (!expectedPaymentTextEl) return;
         if (isLiteCustomerMode) {
-          expectedPaymentTextEl.textContent = "";
+          expectedPaymentTextEl.innerHTML = shopickFeeHtml(shopickQuote(composeSel(), scheduleHourEl?.value));
           return;
         }
         const hourNow = scheduleHourEl?.value;
@@ -8191,6 +8249,7 @@
                 </div>
                 <div class="status-meta">
                   ${(() => {
+                    if (isLiteCustomerMode) return shopickRegistrationAmount(item);
                     const amountValue = parsePaymentAmountValue(item?.paymentAmount);
                     return `금액: ${amountValue > 0 ? formatWonText(amountValue) : "-"}`;
                   })()}<br />
@@ -8279,13 +8338,16 @@
         );
         const pendingCount = pendingRows.length;
         const holdCount = holdPaymentRows.length || holdRows.length;
-        const unpaidTotalAmount = pendingRows.reduce((sum, item) => sum + parsePaymentAmountValue(item?.paymentAmount), 0);
+        const unpaidTotalAmount = pendingRows.reduce(
+          (sum, item) => sum + (isLiteCustomerMode ? shopickScheduleCash(item) : parsePaymentAmountValue(item?.paymentAmount)), 0
+        );
         const holdAccruedAmountFromPayments = holdPaymentRows.reduce(
           (sum, item) => sum + parsePaymentAmountValue(item?.paymentAmount),
           0
         );
         const holdAccruedAmountFromSchedules = holdRows.reduce((sum, item) => sum + parsePaymentAmountValue(item?.paymentAmount), 0);
         const holdAccruedAmount = holdAccruedAmountFromPayments || holdAccruedAmountFromSchedules;
+        const separateTour = isLiteCustomerMode && schedules.some(item => String(item.memo || "").includes(productionTags["3d"]));
         const vatAmount = Math.round(unpaidTotalAmount * 0.1);
         const totalWithVat = unpaidTotalAmount + vatAmount;
         paymentSummaryBoxEl.innerHTML = `
@@ -8296,7 +8358,8 @@
             <div class="status-card">보류: <strong>${holdCount}건</strong></div>
           </div>
           <div class="status-card" style="margin-top:8px; line-height:1.65;">
-            <div><strong>내가 입금해야 할 금액: <span class="payment-summary-amount">${formatWonText(unpaidTotalAmount)}</span></strong></div>
+            <div><strong>${isLiteCustomerMode ? "입금 확인 전 추가금" : "내가 입금해야 할 금액"}: <span class="payment-summary-amount">${formatWonText(unpaidTotalAmount)}</span></strong></div>
+            ${separateTour ? '<div class="hint">360도 사이트는 현장당 30,000원으로 별도 정산합니다. 위 금액에는 포함되지 않습니다.</div>' : ""}
             <div><strong>적립된금액(보류): <span class="payment-summary-hold">${formatWonText(holdAccruedAmount)}</span></strong></div>
             <div class="hint"><strong>계좌번호:</strong> 농협 3021511169151 김진영</div>
             <div style="font-size:0.9rem; margin-top:2px;">세금계산서 발행시: ${formatWonText(totalWithVat)} (10% 추가)</div>
@@ -8725,9 +8788,6 @@
               ? "시간상관없음"
               : `${selectedHour === "any-time" ? "09" : selectedHour}:00`;
           const taxInvoiceRequested = false;
-          const expectedAmount = isLiteCustomerMode
-            ? null
-            : (calcComposeOptAmount(schedulePyeongEl?.value, selectedHour) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl.value, selectedHour));
           const place = normalize(document.getElementById("schedulePlace").value);
           if (!place) {
             alert("주소를 입력해주세요.");
@@ -8783,14 +8843,15 @@
             : `${time} <span style="color:#b91c1c;font-weight:700;">(확정아님)</span>`;
           const _pyeong = isLiteCustomerMode ? "" : normalize(document.getElementById("schedulePyeong").value);
           const _optSel = composeSel();
+          const _lite = isLiteCustomerMode ? shopickQuote(_optSel, selectedHour) : null;
           const _composition = [isLiteCustomerMode && getShopickLiteCompositionString(user), _optSel.label].filter(Boolean).join(" + ");
           const _memoRaw = splitProductionMemo(normalize(document.getElementById("scheduleMemo").value)).text;
-          const _memo0 = [_optSel.memo, _memoRaw].filter(Boolean).join(" ");
+          const _memo0 = [_optSel.memo, _lite?.night ? productionTags.night : "", _memoRaw].filter(Boolean).join(" ");
           const _xoLabel = extraOptLabel();
           const _xoTag = _xoLabel ? `【추가옵션: ${_xoLabel} +${(extraOptAdd() / 10000)}만원】` : "";
           const _memo = _xoTag && !_memo0.includes(_xoTag) ? normalize(`${_xoTag} ${_memo0}`) : _memo0;
-          const _amount = isLiteCustomerMode ? null : (calcComposeOptAmount(schedulePyeongEl?.value, selectedHour) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl.value, selectedHour));
-          const _amountText = _amount ? `${Number(_amount).toLocaleString()}원` : null;
+          const _amount = _lite ? _lite.amount : (calcComposeOptAmount(schedulePyeongEl?.value, selectedHour) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl.value, selectedHour));
+          const _amountText = _amount ? formatWonText(_amount) : null;
           const _rows = [
             ["업체", scheduleCompanyName],
             ["날짜", `${date} (${_dayName})`],
@@ -8799,11 +8860,14 @@
             _pyeong ? ["평수", _pyeong] : null,
             ["촬영구성", _composition],
             _xoLabel ? ["추가옵션", `${_xoLabel} (+${(extraOptAdd() / 10000)}만원)`] : null,
-            _optSel.aiAmount ? ["AI+ 제작비", _optSel.aiAmount.toLocaleString("ko-KR") + "원" + (_optSel.shorts ? " (롱폼 1편 + 숏폼 5편)" : " (롱폼 1편)") + (isLiteCustomerMode ? "" : " · 아래 금액에 포함")] : null,
-            isLiteCustomerMode && _optSel.has3d ? ["360도 사이트", "30,000원"] : null,
-            _amountText ? ["결제예정금액", _amountText + (_optSel.has3d ? " (360도 사이트 3만원 별도)" : "")] : null,
-            // 야간(18시~) 촬영 추가요금 — 금액이 안 보이는 쇼픽 간편 접수에도 반드시 안내(10-11)
-            eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null,
+            ...(_lite ? [
+              ..._lite.lines,
+              ["추가금 합계", `<strong style="color:#143f98;font-size:1.05rem;">${formatWonText(_lite.total)}</strong>`]
+            ] : [
+              _optSel.aiAmount ? ["AI+ 제작비", formatWonText(_optSel.aiAmount) + (_optSel.shorts ? " (롱폼 1편 + 숏폼 5편)" : " (롱폼 1편)") + " · 아래 금액에 포함"] : null,
+              _amountText ? ["결제예정금액", _amountText + (_optSel.has3d ? " (360도 사이트 3만원 별도)" : "")] : null,
+              eveningSurchargeForTime(selectedHour) ? ["추가요금", `<span style="color:#b91c1c;">야간 추가5만원 (저녁 6시 이후 촬영)</span>`] : null
+            ]),
             _memoRaw ? ["메모", escapeHtml(_memoRaw)] : null,
           ].filter(Boolean);
           const _summaryHtml = _rows.map(([lbl, val]) =>
@@ -8835,7 +8899,7 @@
             composition: isLiteCustomerMode ? getShopickLiteCompositionString(user) : scheduleCompositionEl.value || "사진만",
             paymentStatus: "미입금",
             paymentPayer: "",
-            paymentAmount: expectedAmount ? String(expectedAmount) : "",
+            paymentAmount: _amount ? String(_amount) : "",
             paymentDate: "",
             taxInvoiceRequested,
             couponUsed: false,
