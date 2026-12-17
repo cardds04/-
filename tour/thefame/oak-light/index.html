@@ -2,7 +2,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="referrer" content="same-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>오크와 빛으로 잇는 집 공간 둘러보기 · 공간의결</title><style>
+<title>공간의결</title>
+<meta name="description" content="오크와 빛으로 잇는 집 · 360도 공간 둘러보기">
+<meta property="og:type" content="website">
+<meta property="og:title" content="공간의결">
+<meta property="og:description" content="오크와 빛으로 잇는 집 · 360도 공간 둘러보기">
+<meta property="og:url" content="https://sc-pink.vercel.app/tour/thefame/oak-light/?v=2">
+<meta property="og:image" content="https://sc-pink.vercel.app/tour/thefame/oak-light/p/037.webp">
+<meta name="twitter:title" content="공간의결"><style>
 
 :root {
   --bg: #eef0f2; --card: #ffffff; --ink: #17242a; --muted: #5d6b72; --line: #dfe4e7; --soft: #f3f6f6;
@@ -435,7 +442,7 @@ body{margin:0} [hidden]{display:none!important} #mini.mini{width:100%;height:aut
       pos = Math.round((((Number(firstAngle) % 360) + 360) % 360) * set.n / 360);
     firstAngle = null; vel = 0; tilt = 0; tiltStop(); release(); leavePhoto(); stage.classList.remove("seen");
     delete cv.dataset.room; delete cv.dataset.frame; cv.width = set.fw; cv.height = set.fh; ctx.fillStyle = "#dfe3e5"; ctx.fillRect(0, 0, cv.width, cv.height);
-    $("roomName").textContent = r.name; document.title = DATA.co + " · " + DATA.apt + " · " + r.name;
+    $("roomName").textContent = r.name; document.title = DATA.co;
     $("dial").style.display = r.kind === "loop" ? "" : "none"; $("bar").hidden = r.kind === "loop";
     $("hint").textContent = (r.kind === "loop" ? "끌어서 360° 둘러보기" : "끌어서 좌우로 보기") + (coarse ? "" : " · ← → 키");
     each(document.querySelectorAll("#mini .mm-room, #jumpList button, #chips .chip"), function (g) { g.setAttribute("aria-current", g.dataset.key === key ? "true" : "false"); });
@@ -795,7 +802,7 @@ z.addEventListener("mouseup",function(e){ end(e.clientX,e.clientY); });
 </style>
 <script>(function(){
 var top=document.querySelector("header.top"); if(!top) return;
-var url="https://sc-pink.vercel.app/tour/thefame/oak-light/";
+var url="https://sc-pink.vercel.app/tour/thefame/oak-light/?v=2";
 var b=document.createElement("button"); b.type="button"; b.className="sharebtn"; b.setAttribute("aria-label","이 현장 링크 복사");
 b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 005 0l2.5-2.5a3.5 3.5 0 00-5-5l-1 1M11.5 8.5a3.5 3.5 0 00-5 0L4 11a3.5 3.5 0 005 5l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="stxt">링크 복사</span>';
 top.appendChild(b);
