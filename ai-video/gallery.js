@@ -33,7 +33,7 @@ function selectProject(p) {
 }
 const switches = projects.map(p => {
   const b = document.createElement('button');
-  b.innerHTML = '<img src="media/' + p.id + '-host.jpg" alt=""><span><b>' + p.name +
+  b.innerHTML = '<img src="media/' + p.id + '-host.jpg?v=frame2" alt=""><span><b>' + p.name +
     '</b><small>롱폼 ' + duration(p.times[0]) + ' · 숏폼 5편</small></span>' + arrow +
     '<time>' + duration(p.times[0]) + '</time><i>' + play + '</i>';
   b.addEventListener('click', () => {

@@ -46,9 +46,9 @@ h2{font-size:25px;line-height:1.3;letter-spacing:-.05em}
 .picker h2 span{font-size:14px;margin-left:6px;color:var(--sub)}
 #sites{display:grid}
 .mobile-title,#sites i,#sites time,#shortProject{display:none}
-#sites button{display:flex;align-items:center;gap:16px;padding:14px 0;position:relative;min-width:0;border-bottom:1px solid var(--rule)}
+#sites button{display:flex;align-items:center;gap:16px;padding:14px 6px 14px 0;position:relative;min-width:0;border-bottom:1px solid var(--rule)}
 #sites button:last-child{border:0}
-#sites img{width:88px;aspect-ratio:1.44;border-radius:10px}
+#sites img{width:98px;aspect-ratio:16/9;border-radius:8px}
 #sites span{display:grid;gap:4px}
 #sites b{font-size:17px;letter-spacing:-.04em}
 #sites small{color:var(--sub);font-size:13px;white-space:nowrap}
@@ -88,7 +88,7 @@ body:has(dialog[open]){overflow:hidden}
 #viewer[open]{display:grid;place-items:center}
 #viewer::backdrop{background:#0c100d8a}
 .viewer-frame{width:min(96vw,1200px,(100dvh - 142px)*16/9);position:relative}
-.portrait .viewer-frame{width:min(96vw,(100dvh - 142px)*9/16)}
+.portrait .viewer-frame{width:min(96vw,max(250px,(100dvh - 142px)*9/16))}
 #movie{display:block;background:black;width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 142px);border-radius:10px}
 .portrait #movie{aspect-ratio:9/16}
 .viewer-head,.viewer-nav{gap:6px;min-height:54px}
@@ -101,7 +101,7 @@ body:has(dialog[open]){overflow:hidden}
 #error a{color:var(--accent);text-decoration:underline}
 @media(max-width:970px) {
  .screen{gap:20px;grid-template-columns:minmax(0,1fr) 255px}
- #sites button{gap:12px;padding:12px 0}
+ #sites button{gap:12px;padding:12px 6px 12px 0}
  #sites img{width:72px}
  #sites b{font-size:16px}
  #sites small{font-size:12px}
@@ -118,15 +118,14 @@ body:has(dialog[open]){overflow:hidden}
  .mobile-title h2{margin:0;font-size:clamp(18px,5.2vw,23px)}
  .mobile-title h2 span{display:inline-block;font-size:.76em;letter-spacing:-.025em;background:var(--accent);border-radius:8px;color:var(--ink);padding:2px 7px;margin-left:3px;vertical-align:2px}
  .mobile-title>span{font-size:clamp(11px,3.15vw,14px);color:var(--sub)}
- #sites{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2.7vw,16px)}
- #sites button{isolation:isolate;overflow:hidden;aspect-ratio:3/2;display:flex;align-items:center;align-self:start;width:100%;padding:clamp(9px,2.8vw,17px);gap:7px;border:0;border-radius:14px;background:#263332;color:white}
- #sites img,#sites button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:0}
- #sites button:after{content:"";background:linear-gradient(transparent 45%,#0b0e102b 60%,#090e19cb)}
- #sites span{align-self:end}
- #sites b{font-size:clamp(14px,4.2vw,21px);line-height:1.15;letter-spacing:-.025em}
- #sites i{display:grid;place-items:center;align-self:end;order:-1;width:clamp(20px,5.5vw,27px);aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--ink)}
+ #sites{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(15px,4vw,22px) clamp(10px,2.7vw,16px)}
+ #sites button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"frame frame frame" "play sample time";align-items:center;align-self:start;width:100%;padding:0;gap:8px 6px;border:0;color:var(--ink)}
+ #sites img{grid-area:frame;position:static;width:100%;height:auto;aspect-ratio:16/9;border-radius:clamp(7px,2.5vw,14px)}
+ #sites span{grid-area:sample}
+ #sites b{font-size:clamp(13px,3.8vw,19px);line-height:1.2;white-space:nowrap}
+ #sites i{display:grid;grid-area:play;place-items:center;width:clamp(18px,5.5vw,24px);aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--ink)}
  #sites i svg{display:block;margin:0;padding:0;width:60%;height:60%;transform:none;color:inherit}
- #sites time{display:block;align-self:end;margin-left:auto;font-size:clamp(11px,3.1vw,15px);line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}
+ #sites time{grid-area:time;display:block;font-size:clamp(12px,3.15vw,15px);color:var(--sub);font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums}
  #shortProject{display:block;min-height:36px;padding:0 7px;border:1px solid var(--rule);border-radius:10px;color:var(--ink);background:transparent;font:inherit;font-size:13px;font-weight:600;letter-spacing:-.035em}
  #shortlist{margin:28px 0 36px}
  #shorts{margin-inline:calc(-1 * var(--space));padding-inline:var(--space);scroll-padding:var(--space);scroll-snap-type:x proximity}
