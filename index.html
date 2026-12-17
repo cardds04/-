@@ -103,36 +103,46 @@
       </div>
 
       <section id="scheduleSection" class="board">
-        <article class="card fill-card">
-          <!-- 11-20 사장님: 3D 작업 완료 칸이 작아 보기 힘들어 작가 관리와 자리 바꿈(왼쪽 카드 전체를 3D 칸으로) -->
-          <!-- 11-23 사장님: 2단으로 나눠 위에 「3D 작업 수동등록 신청」(업체 → 최근 10개 현장 고르기) -->
-          <div id="tour3dManualPanel" style="border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px;">
-            <h2>360도 사이트 수동 신청</h2>
-            <p class="helper" style="margin-bottom: 8px;">업체와 현장을 골라 신청하면 360도 사이트 제작 목록에 올라갑니다(사진완료 뒤 클로드가 작업).</p>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              <input id="tour3dManualCompany" list="tour3dManualCompanyList" placeholder="업체 불러오는 중…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid var(--line);border-radius:8px;" /><datalist id="tour3dManualCompanyList"></datalist>
-              <select id="tour3dManualSite" style="width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;" disabled><option value="">먼저 업체를 고르세요</option></select>
-              <!-- 11-29 사장님: 신청할 때 유료/무료 고르기 -->
-              <div id="tour3dManualPay" style="display:flex;gap:6px;">
-                <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:700;"><input type="radio" name="tour3dManualPaid" value="paid" checked /> 유료</label>
-                <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:700;"><input type="radio" name="tour3dManualPaid" value="free" /> 무료</label>
+        <article class="card fill-card production-panel">
+          <div id="tour3dManualPanel">
+            <h2>추가 제작 수동 신청</h2>
+            <p class="helper">업체와 현장을 선택하세요. 사진 완료 후 자동으로 제작을 시작합니다.</p>
+            <fieldset id="manualProduction">
+              <legend>신청할 상품과 대상 현장</legend>
+              <div class="production-choice" role="radiogroup" aria-label="제작 종류">
+                <label><input id="manualKindTour" type="radio" name="manualKind" value="tour" checked />360도 사이트</label>
+                <label><input id="manualKindAi" type="radio" name="manualKind" value="ai" />AI+ 설명형 영상</label>
               </div>
-              <button id="tour3dManualSubmit" type="button" class="btn-main" disabled>360도 사이트 신청</button>
-              <div id="tour3dManualMsg" class="helper" style="margin:0;font-size:0.82em;"></div>
-            </div>
-            <div id="tour3dReqBox" style="margin-top:10px;"></div>
+              <input id="tour3dManualCompany" list="tour3dManualCompanyList" aria-label="업체 검색" placeholder="업체 불러오는 중…" autocomplete="off" />
+              <datalist id="tour3dManualCompanyList"></datalist>
+              <select id="tour3dManualSite" aria-label="촬영 현장" disabled><option value="">먼저 업체를 고르세요</option></select>
+              <div id="manualAiOptions" hidden>
+                <span>롱폼 1편 <b>10만 원</b></span>
+                <label><input type="checkbox" id="manualAiShorts" disabled /> 숏폼 5편 추가 <b>+5만 원</b></label>
+              </div>
+              <div id="tour3dManualPay" class="production-choice" role="radiogroup" aria-label="유료 여부">
+                <label><input type="radio" name="tour3dManualPaid" value="paid" checked />유료</label>
+                <label><input type="radio" name="tour3dManualPaid" value="free" />무료</label>
+              </div>
+              <button id="tour3dManualSubmit" type="button" class="btn-main" disabled>360도 사이트 신청 · 30,000원</button>
+            </fieldset>
+            <div id="tour3dManualMsg" class="helper" role="status"></div>
           </div>
+          <div id="aiVideoReqBox" class="production-section" aria-label="신청된 AI+ 영상"></div>
+          <div id="tour3dReqBox" class="production-section" aria-label="신청된 360도 사이트"></div>
         </article>
 
-        <!-- 11-29 사장님: 가운데 줄에 「3D 작업 완료 업체」(왼쪽에서 옮김) · 작가관리·폴더·계약서·카톡은 아래 가로줄로 -->
-        <article class="card fill-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <h2 style="margin:0;">360도 사이트 제작 완료 업체</h2>
-            <!-- 11-30 사장님: 입금 대기 1곳당 3만원 · 미입금 전체 요약 복사 -->
-            <button id="tour3dPayCopyBtn" type="button" class="btn-sm" style="white-space:nowrap;">💳 입금 요약 복사</button>
+        <article class="card fill-card production-panel">
+          <h2>제작 완료 업체</h2>
+          <p class="helper">업체에 전달한 후 ‘전달 완료’를 눌러 주세요. 유료 건은 입금과 전달을 모두 확인하면 목록에서 사라집니다.</p>
+          <div id="aiVideoDoneBox" class="production-section" aria-label="제작 완료된 AI+ 영상"></div>
+          <div class="production-section">
+            <div class="production-heading">
+              <h3>360도 사이트</h3>
+              <button id="tour3dPayCopyBtn" type="button" class="btn-sm">360도 입금 요약 복사</button>
+            </div>
+            <div id="tour3dDoneBox" class="company-list"></div>
           </div>
-          <p class="helper" style="margin-bottom: 8px;">완성된 360도 사이트입니다. 업체에 전달하면 「전달 완료」, 유료는 입금 받으면 「입금 확인」 — 둘 다 끝나면 사라집니다.</p>
-          <div id="tour3dDoneBox" class="company-list"></div>
         </article>
 
         <!-- 메인(스케줄 관리) 화면에서 업체 등록 공간 숨김. 등록·관리는 상단 '업체정보관리' 탭에서. (ID는 JS 참조용으로 DOM 유지) -->

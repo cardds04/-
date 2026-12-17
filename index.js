@@ -13294,7 +13294,7 @@ ${folderBtn}
           alert("미입금 업체 탭에서만 복사할 수 있습니다.");
           return;
         }
-        if (latestUnpaidSummaryRows.length === 0 && !latestTour3dOnlyRows.length) {
+        if (latestUnpaidSummaryRows.length === 0 && !latestTour3dOnlyRows.length && !latestAiUnpaidRows.length) {
           alert("복사할 미입금 내역이 없습니다.");
           return;
         }
@@ -13313,16 +13313,14 @@ ${folderBtn}
           const placeSnippet = formatReceivedAddressSnippetForUnpaidSummary(receivedAddressRaw);
           const amountRaw = String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
           const amountValue = parseAmountToNumber(amountRaw);
-          const add3d = payTour3dAddFor(item);
-          const amountText = add3d
-            ? `${(Math.max(0, Number(amountValue) || 0)).toLocaleString("ko-KR")}+${add3d.toLocaleString("ko-KR")}원`
-            : amountValue === null ? amountRaw || "-" : `${amountValue.toLocaleString("ko-KR")}원`;
+          const amountText = (amountValue === null ? amountRaw || "-" : `${amountValue.toLocaleString("ko-KR")}원`) +
+            (paymentSuffix(item) ? " " + paymentSuffix(item) : "");
           if (!companyGroups.has(companyName)) {
             companyGroups.set(companyName, { rows: [], sum: 0 });
           }
           const bucket = companyGroups.get(companyName);
           bucket.rows.push(`${dateLabel} ${companyName} ${placeSnippet} ${amountText}`);
-          bucket.sum += Math.max(0, Number(amountValue) || 0) + add3d;
+          bucket.sum += Math.max(0, Number(amountValue) || 0);
         });
 
         const singleCompanyLines = [];
@@ -13339,7 +13337,7 @@ ${folderBtn}
           );
         });
 
-        const lines = ["[미입금업체 전체요약]", `총 ${latestUnpaidSummaryRows.length}건`];
+        const lines = ["[미입금업체 전체요약]", `촬영 ${latestUnpaidSummaryRows.length}건 · 360도 ${latestTour3dOnlyRows.length}건 · AI+ ${latestAiUnpaidRows.length}건`];
         if (singleCompanyLines.length) {
           lines.push("", "[한건 미입금 업체]", ...singleCompanyLines);
         }
@@ -13347,9 +13345,16 @@ ${folderBtn}
           lines.push("", "[동일업체 미입금 업체]", ...duplicatedCompanyBlocks);
         }
         if (latestTour3dOnlyRows.length) {
-          lines.push("", "[360도 사이트만 미입금 (촬영비 입금완료)]",
-            ...latestTour3dOnlyRows.map((r) => `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} 0+${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원`));
+          lines.push("", "[360도 사이트 미입금]",
+            ...latestTour3dOnlyRows.map((r) => `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} ${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원`));
         }
+        if (latestAiUnpaidRows.length) {
+          lines.push("", "[AI+ 설명형 영상 미입금]", ...latestAiUnpaidRows.map(r =>
+            `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} 롱폼 1편${r.amount === 150000 ? " + 숏폼 5편" : ""} ${r.amount.toLocaleString("ko-KR")}원`));
+        }
+        const total = [...companyGroups.values()].reduce((n,g)=>n+g.sum,0) + latestTour3dOnlyRows.length*PAY_TOUR3D_PRICE + latestAiUnpaidRows.reduce((n,r)=>n+r.amount,0);
+        if (aiLoadFailed || tourLoadFailed) { alert("추가금 조회 후 복사해 주세요."); return; }
+        lines.push("", "총 미수금 " + total.toLocaleString("ko-KR") + "원");
         const text = lines.join("\n");
         try {
           if (navigator.clipboard && window.isSecureContext) {
@@ -15244,17 +15249,11 @@ ${folderBtn}
         void saveShortformInvRow(row).then((ok) => { if (!ok) alert("서버 저장에 실패했어요. 새로고침 후 다시 시도해주세요."); });
         return true;
       }
-      /* 12-09 사장님: 미입금 금액 = 「촬영비+30000」(3D 공간 사이트 미입금이면) — 3D 는 고정 3만원, 3D 리스트에서 입금 확인(paid_at)되면 빼고 표기.
-         촬영 없이 3D 만이면 「0+30000」. 입금체크로 바꾸는 금액은 촬영비만(3D 는 손대지 않음). */
       const PAY_TOUR3D_PRICE = 30000;
-      // 쇼픽의 쿠폰은 기본 촬영만 차감한다. AI+와 야간은 촬영 일정의 현금 추가금,
-      // 360도는 기존 별도 장부를 유지한다. 접수 표식은 신청 금액의 근거로만 사용한다.
+      // 촬영비는 일정에, 360도·AI+는 각 제작 신청에 따로 보관한다.
       const shopickPayRows = new WeakSet();
       function shopickExtraFee(item) {
-        const memo = String(item?.memo || "");
-        const night = memo.includes("【쇼픽 야간 촬영 +5만원】") ? 50000 : 0;
-        const ai = aiVideoOption(item);
-        return night + (ai === "AI+5" ? 150000 : ai ? 100000 : 0);
+        return String(item?.memo || "").includes("【쇼픽 야간 촬영 +5만원】") ? 50000 : 0;
       }
       function shopickCashDue(item) {
         if (!shopickPayRows.has(item) || !shopickExtraFee(item)) return 0;
@@ -15262,40 +15261,83 @@ ${folderBtn}
         if (raw) return parseAmountToNumber(raw) || 0;
         return !item.partialPaid && item.paymentStatus === "미입금" ? shopickExtraFee(item) : 0;
       }
-      function shopickAmountHtml(item, amount, tour) {
-        const cash = parseAmountToNumber(amount);
-        const won = n => n.toLocaleString("ko-KR") + "원";
-        if (cash === null && amount && amount !== "쿠폰사용") return escapeHtml(amount);
-        const parts = [];
-        const ai = aiVideoOption(item);
-        const night = String(item.memo || "").includes("【쇼픽 야간 촬영 +5만원】");
-        if (cash && cash === shopickExtraFee(item)) {
-          if (ai) parts.push("AI+ 10만");
-          if (ai === "AI+5") parts.push("숏폼 5만");
-          if (night) parts.push("야간 5만");
-        } else if (cash) {
-          parts.push("입력액 " + won(cash));
+      let payAiBySid = new Map(), latestAiUnpaidRows = [], aiLoadFailed = false;
+      const paySid = item => String(item?.customerScheduleId || "").trim().toLowerCase();
+      const aiInactive = p => !p || p.deleted_at || ["deleted","canceled","cancelled","cancel"].includes(p.status);
+      const aiFee = p => p.shorts ? 150000 : 100000;
+      function aiPendingRows(rows) {
+        const found = new Set(rows.map(row => String(row.id).toLowerCase()));
+        const additions = [];
+        for (const item of data) {
+          const sid = String(item.customerScheduleId || "").trim();
+          const id = "aivideo_" + sid;
+          if (!sid || found.has(id.toLowerCase()) || !aiVideoOption(item) || item.deletedAt || item.canceledAt) continue;
+          found.add(id.toLowerCase());
+          additions.push({ id, _pending: true, payload: { schedule_id: sid, company: item.company,
+            date: item.date, place: item.place, created_at: item.requestedAt, manual: false, paid: true,
+            paid_at: null, status: "waiting", shorts: aiVideoOption(item) === "AI+5" } });
         }
-        if (tour) parts.push("360° 3만");
-        if (!parts.length) return escapeHtml(amount || "추가금 0원");
-        return `<strong style="display:block;color:#1948ae;white-space:nowrap;">추가금 ${won((cash || 0) + tour)}</strong>` +
-          `<small style="display:block;color:#52627d;white-space:normal;word-break:keep-all;">${parts.join(" · ")}</small>`;
+        return rows.concat(additions);
+      }
+      async function readAiOrders() {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.aivideo_%25&select=id,payload`, {
+          headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, cache: "no-store" });
+        if (!res.ok) throw new Error("AI+ 신청 조회 실패");
+        const rows = await res.json();
+        if (!Array.isArray(rows)) throw new Error("AI+ 목록 확인 필요");
+        return aiPendingRows(rows.filter(r => r.payload?.schedule_id && r.id === "aivideo_" + r.payload.schedule_id));
+      }
+      async function markAiPayment(id, on, expected) {
+        const row = expected || aiPanelRows.get(id);
+        const p = row?.payload;
+        if (!p?.paid || row.id !== id || id !== "aivideo_" + p.schedule_id || aiInactive(p) ||
+            Boolean(p.paid_at) === !!on || row._pending) throw new Error("입금 상태 확인 필요");
+        const now = new Date().toISOString();
+        await saveProductionPayload(id, p, { ...p, paid_at: on ? now : null, updated_at: now });
+      }
+      function aiAmountFor(item) {
+        const p = payAiBySid.get(paySid(item))?.payload;
+        return !aiInactive(p) && p.paid && !p.paid_at ? aiFee(p) : 0;
+      }
+      function paymentSuffix(item) {
+        const fee = aiAmountFor(item);
+        return [payTour3dAddFor(item) && "+3", fee && "+10", fee === 150000 && "+5"].filter(Boolean).join(" ");
+      }
+      async function reloadAiFees() {
+        try {
+          const orders = await readAiOrders();
+          const next = new Map(orders.map(r => [String(r.payload.schedule_id).toLowerCase(),r]));
+          const refresh = aiLoadFailed || JSON.stringify([...next]) !== JSON.stringify([...payAiBySid]);
+          payAiBySid = next;
+          aiLoadFailed = false;
+          return refresh;
+        } catch (_) {
+          aiLoadFailed = true;
+          return true;
+        }
       }
       let payTour3dKnownIds = null;  // 무료·기납부·취소도 정산 기록이 존재하므로 접수 표식으로 복원하지 않는다.
       let pendingShopickTourIds = new Set();
       let payTour3dUnpaidBySid = new Map();   // schedule_id → tour3d payload(유료·미입금)
-      let payTour3dLoadedAt = 0, payTour3dLoading = false;
-      let latestTour3dOnlyRows = [];   // 12-09 사장님 「밑에 따로 남겨줘」 — 촬영비는 입금완료(쿠폰)인데 3D 만 미입금
+      let payTour3dLoadedAt = 0;
+      let latestTour3dOnlyRows = [], tourLoadFailed = false;
+      let feeRefresh = null;
       async function loadPayTour3dState(force = false) {
-        if (payTour3dLoading || (!force && Date.now() - payTour3dLoadedAt < 60000)) return;
-        payTour3dLoading = true;
-        try {
+        if (feeRefresh) {
+          if (force) { await feeRefresh; return loadPayTour3dState(true); }
+          return feeRefresh;
+        }
+        if (!force && Date.now() - payTour3dLoadedAt < 60000) return;
+        feeRefresh = (async () => {
+          const aiRead = reloadAiFees();
+          let changed = tourLoadFailed;
+          try {
           const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.tour3d_%25&select=id,payload`, {
             headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, cache: "no-store" });
-          if (!res.ok) return;
+          if (!res.ok) throw new Error();
           const m = new Map(), known = new Set();
           const rows = await res.json();
-          if (!Array.isArray(rows)) return;
+          if (!Array.isArray(rows)) throw new Error();
           for (const r of rows) {
             const t = r?.payload || {};
             const sid = String(t.schedule_id || "").trim().toLowerCase();
@@ -15304,14 +15346,18 @@ ${folderBtn}
             if (!sid || !t.paid || t.paid_at || t.deleted_at || ["deleted", "cancel", "canceled", "cancelled"].includes(String(t.status || ""))) continue;
             m.set(sid, { ...t, _rowId: r.id });
           }
-          const changed = !payTour3dKnownIds || known.size !== payTour3dKnownIds.size ||
+          changed = changed || !payTour3dKnownIds || known.size !== payTour3dKnownIds.size ||
             [...known].some(k => !payTour3dKnownIds.has(k)) ||
             m.size !== payTour3dUnpaidBySid.size || [...m.keys()].some((k) => !payTour3dUnpaidBySid.has(k));
           payTour3dKnownIds = known;
-          payTour3dUnpaidBySid = m; payTour3dLoadedAt = Date.now();
-          if (changed) { try { renderPaymentList(); } catch (e) {} }
-        } catch (e) {
-        } finally { payTour3dLoading = false; }
+          payTour3dUnpaidBySid = m;
+          tourLoadFailed = false;
+          } catch (_) { tourLoadFailed = true; changed = true; }
+          const aiChanged = await aiRead;
+          payTour3dLoadedAt = Date.now();
+          if (changed || aiChanged) renderPaymentList();
+        })();
+        try { return await feeRefresh; } finally { feeRefresh = null; }
       }
       function payTour3dAddFor(item) {
         const sid = String(item?.customerScheduleId || "").trim().toLowerCase();
@@ -15471,7 +15517,7 @@ ${folderBtn}
         const freeShootScheduleIds = new Set(
           freeShootRows.map((row) => String(row?.scheduleId || "").trim()).filter(Boolean)
         );
-        // 정기 스캔 전에는 새 쇼픽 접수의 360도 금액을 먼저 표시한다.
+        // 정기 스캔 전에는 새 접수의 360도 금액을 먼저 표시한다.
         // 정산 장부 조회 실패, 과거 주문, 별도 장부가 존재하는 현장은 추정하지 않는다.
         pendingShopickTourIds = new Set();
         for (const { row, gk } of dataRowsWithCompanyGk) {
@@ -15479,21 +15525,21 @@ ${folderBtn}
           const sid = String(row?.customerScheduleId || "").trim();
           const tour = String(row?.memo || "").includes("【3D 공간 사이트 신청】");
           const lite = site === "shopick" || (!site && !String(row?.pyeong || "").trim());
-          if (!lite || freeShootScheduleIds.has(sid) || !(tour || shopickExtraFee(row))) {
+          const recent = Date.parse(row.requestedAt || "") >= Date.now() - 86400000;
+          if (tour && sid && recent && !freeShootScheduleIds.has(sid) && payTour3dKnownIds && !payTour3dKnownIds.has(sid.toLowerCase())) {
+            pendingShopickTourIds.add(sid.toLowerCase());
+          }
+          if (!lite || freeShootScheduleIds.has(sid) || !(tour || shopickExtraFee(row) || aiVideoOption(row) || payAiBySid.has(paySid(row)))) {
             shopickPayRows.delete(row);
             continue;
           }
           shopickPayRows.add(row);
-          const recent = Date.parse(row.requestedAt || "") >= Date.now() - 86400000;
-          if (tour && sid && recent && payTour3dKnownIds && !payTour3dKnownIds.has(sid.toLowerCase())) {
-            pendingShopickTourIds.add(sid.toLowerCase());
-          }
         }
         // 회차권 업체·무료촬영은 자동 금액 없음
         const autoShootPriceForRow = (item) => {
           if (freeShootScheduleIds.has(String(item?.customerScheduleId || "").trim())) return null;
-          // AI+는 접수 때 저장한 금액을 사용한다. 기존 사진·영상 단가로 추정하거나 차액 경고를 띄우지 않는다.
-          if (aiVideoOption(item) || shopickPayRows.has(item)) return null;
+          // 쿠폰 현장에는 일반 촬영 단가를 자동으로 넣지 않는다.
+          if (shopickPayRows.has(item)) return null;
           const pid = paymentCanonForRow(item);
           if (getCouponProgressText(pid.company, pid.companyCode, pid)) return null;
           return shootPriceForPaymentRow(item);
@@ -15620,7 +15666,7 @@ ${folderBtn}
           if (due) latestAutoAmountByRow.set(item, String(due));
         }
         const amountTextWithAuto = (item) => String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
-        latestTour3dOnlyRows = [];
+        latestTour3dOnlyRows = []; latestAiUnpaidRows = [];
         if (isUnpaidTab) {
           const bySid = new Map();
           data.forEach((it) => { const k = String(it?.customerScheduleId || "").trim().toLowerCase(); if (k) bySid.set(k, it); });
@@ -15631,22 +15677,28 @@ ${folderBtn}
           for (const sid of pendingShopickTourIds) {
             if (!outstandingTours.has(sid)) outstandingTours.set(sid, { schedule_id: sid });
           }
-          outstandingTours.forEach((t, sid) => {
+          const appendOrder = (t, sid, order) => {
             const other = otherSid.get(sid);
             const it = bySid.get(sid) || (other ? other[1] : null);
-            if (!other && it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
             // 업체 검색 중에는 관련된 별도 정산 건만 합산한다.
             if (keyword && !normalizeCompanyName(it?.company || t.company || "").toLowerCase().includes(keyword) &&
                 !(it && normalizeCompanyName(paymentCompanyDisplayName(it)).toLowerCase().includes(keyword))) return;
             if (payerKeyword && !String(it?.paymentPayer || "").trim().toLowerCase().includes(payerKeyword)) return;
-            latestTour3dOnlyRows.push({
+            (order ? latestAiUnpaidRows : latestTour3dOnlyRows).push({
+              ...(order ? { amount: aiFee(t), pending: !!order._pending, order } : {}),
               date: String(it?.date || t.date || "").trim(),
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
               place: String(it?.place || t.place || "").trim(),
-              rowId: t._rowId || "",
-              shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : "촬영비 입금완료") : (t.schedule_id ? "스케줄 삭제됨 · 확인 필요" : "촬영 없음"),
+              rowId: order?.id || t._rowId || "",
+              shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : it.paymentStatus === "입금완료" ? "촬영비 입금완료" : "촬영비 별도") : (t.schedule_id ? "스케줄 삭제됨 · 확인 필요" : "촬영 없음"),
             });
+          };
+          outstandingTours.forEach((t,sid) => appendOrder(t,sid,null));
+          payAiBySid.forEach((row,sid) => {
+            const p = row.payload;
+            if (!aiInactive(p) && p.paid && !p.paid_at) appendOrder(p,sid,row);
           });
+          latestAiUnpaidRows.sort((a,b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company,"ko"));
           latestTour3dOnlyRows.sort((a, b) => a.date.localeCompare(b.date) || a.company.localeCompare(b.company, "ko"));
         }
         copyUnpaidSummaryBtnEl?.classList.toggle("hidden", !isUnpaidTab);
@@ -15657,18 +15709,16 @@ ${folderBtn}
           const monthTotalAmount = isPaidTab
             ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(item?.paymentAmount) || 0)), 0)
             : 0;
-          const unpaidTotalAmount = isUnpaidTab
-            ? visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)) + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE
-            : 0;
-          const totalLabel = isPaidAllView ? "전체 총금액" : "월별 총금액";
-          // 12-09 사장님 「전체 미수금에 3D 미입금도」 — 촬영비 + 3D 를 나눠 보여 주고 합계
-          const unpaid3dAmount = isUnpaidTab ? visibleRows.reduce((sum, { item }) => sum + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE : 0;
-          const fmtW = (n) => n.toLocaleString("ko-KR");
-          const cashLabel = visibleRows.some(({ item }) => shopickCashDue(item)) ? "촬영비·추가금" : "촬영비";
+          const shoot = visibleRows.reduce((sum, { item }) => sum + Math.max(0, Number(parseAmountToNumber(amountTextWithAuto(item)) || 0)), 0);
+          const tour = latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE;
+          const ai = latestAiUnpaidRows.reduce((total,r) => total + r.amount,0);
+          const fmtW = n => n.toLocaleString("ko-KR") + "원";
           const unpaidLabel = keyword || payerKeyword ? "검색 결과 미수금" : "전체 미수금";
+          const totalLabel = isPaidAllView ? "전체 총금액" : "월별 총금액";
           paymentMonthTotalTextEl.textContent = isUnpaidTab
-            ? (unpaid3dAmount ? `${unpaidLabel} · ${cashLabel} ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `${unpaidLabel} ${fmtW(unpaidTotalAmount)}원`)
-            : `${totalLabel}: ${monthTotalAmount.toLocaleString("ko-KR")}원`;
+            ? (tourLoadFailed || aiLoadFailed ? "추가금 확인 중 · 촬영비 " + fmtW(shoot) :
+               `${unpaidLabel} · 촬영비 ${fmtW(shoot)}` + (tour || ai ? ` · 총 ${fmtW(shoot + tour + ai)}` : ""))
+            : `${totalLabel}: ${fmtW(monthTotalAmount)}`;
         }
         if (paymentMonthMemoInputEl) {
           paymentMonthMemoInputEl.value = "";
@@ -15777,16 +15827,12 @@ ${folderBtn}
             const rowAmount = amountTextWithAuto(item);
             const amountMode = shopickExtra ? "custom" : resolvePresetAmountMode(rowAmount, feelPrice);
             // 더필링 기준과 다른 금액이면 표시(부가세 10%·반만입금 금액은 맞는 것으로 봄)
-            const tour3dAdd = source === "active" && item.paymentStatus !== "입금완료" ? payTour3dAddFor(item) : 0;
-            const tour3dTail = tour3dAdd
-              ? `<span title="360도 사이트(고정 · 360도 사이트 목록에서 입금 확인되면 빠짐)" style="white-space:nowrap;font-weight:700;color:#1d4ed8;">+${tour3dAdd}</span>`
-              : "";
-            const noExtras = source === "active" && !isFreeShootItem && !rowAmount && !tour3dAdd && siteTypeByGroupKey.get(companyGk) === "shopick";
-            const feelAmountHtml = shopickExtra ? shopickAmountHtml(item, rowAmount, tour3dAdd) : noExtras ? "추가금 0원" : tour3dAdd ? (() => {
-              const shoot = String(item.paymentAmount || "").trim() || (feelPrice ? String(feelPrice.amount) : "0");
-              return `<span style="white-space:nowrap;">${escapeHtml(shoot)}${tour3dTail}</span>`;
-            })() : (() => {
-              if (!feelPrice) return escapeHtml(item.paymentAmount || "-");
+            const tags = source === "active" ? paymentSuffix(item) : "";
+            const tail = tags ? ` <span style="white-space:nowrap;font-weight:800;color:#1d4ed8" title="별도 미입금 · 360도 +3 · AI+ +10 · 숏폼 +5 (만원)">${tags}</span>` : "";
+            const feelAmountHtml = (() => {
+              if (tags && parseAmountToNumber(rowAmount) !== null && !isEditing)
+                return `<strong>${parseAmountToNumber(rowAmount).toLocaleString("ko-KR")}원</strong>`;
+              if (!feelPrice) return escapeHtml(rowAmount || (shopickExtra ? "쿠폰" : "-"));
               const tip = `${feelPrice.label} 기준: 사진 ${feelPrice.photo / 10000}만 · 영상 ${feelPrice.videoOnly / 10000}만${feelPrice.big ? " (45평이상)" : ""}`;
               const cur = String(item.paymentAmount || "").trim();
               if (!cur) {
@@ -15876,8 +15922,8 @@ ${folderBtn}
               }</td>
               <td>${
                 isEditing
-                  ? shopickExtra ? `<div class="helper" style="font-size:0.76rem;color:#1948ae;">쿠폰 외 추가금${tour3dAdd ? " · 360도 3만원 별도" : ""}</div>
-                     <input class="inline-input pay-amount" type="text" value="${escapeHtml(rowAmount)}" placeholder="추가금 입력" />
+                  ? shopickExtra ? `<div class="helper" style="font-size:0.76rem;color:#1948ae;">쿠폰 외 촬영비${tail}</div>
+                     <input class="inline-input pay-amount" type="text" value="${escapeHtml(rowAmount)}" placeholder="촬영비 입력" />
                      <button class="btn-sm" type="button" data-action="setAmountAddVat" data-index="${index}">부가세</button>`
                   : `<div class="quick-writer-row" style="margin-bottom: 4px;">
                        <button class="btn-sm ${amountMode === "photo" ? "primary" : ""}" type="button" data-action="setAmountPresetPhoto" data-index="${index}"${feelPrice ? ` data-amount-value="${feelPrice.photo}" title="${feelPrice.label} 사진 ${feelPrice.photo}"` : ""}>사진</button>
@@ -15889,7 +15935,7 @@ ${folderBtn}
                      <input class="inline-input pay-amount" type="text" value="${escapeHtml(item.paymentAmount || (feelPrice ? String(feelPrice.amount) : ""))}" ${
                        amountMode === "custom" ? "" : "readonly"
                      } placeholder="입금금액 입력" />${feelPrice ? `<div class="helper" style="font-size:0.72rem;">${feelPrice.label} 기준 ${feelPrice.amount}${feelPrice.big ? " (45평이상)" : ""}</div>` : ""}`
-                  : feelAmountHtml
+                  : feelAmountHtml + tail
               }</td>
               <td>${
                 isEditing
@@ -15968,7 +16014,7 @@ ${folderBtn}
           })
           .join("");
 
-        if (visibleRows.length === 0 && !latestTour3dOnlyRows.length) {
+        if (visibleRows.length === 0 && !latestTour3dOnlyRows.length && !latestAiUnpaidRows.length) {
           paymentListBodyEl.innerHTML = `
             <tr>
               <td colspan="7">표시할 내역이 없습니다.</td>
@@ -15977,16 +16023,31 @@ ${folderBtn}
         }
         if (isUnpaidTab && latestTour3dOnlyRows.length) {
           paymentListBodyEl.insertAdjacentHTML("beforeend", `
-            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">360도 사이트만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 입금 확인 후 미입금 목록에서 사라집니다</span></td></tr>
+            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">360도 사이트 미입금 ${latestTour3dOnlyRows.length}건 · ${(latestTour3dOnlyRows.length*PAY_TOUR3D_PRICE).toLocaleString("ko-KR")}원 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 입금 확인 후 미입금 목록에서 사라집니다</span></td></tr>
             ${latestTour3dOnlyRows.map((r) => `
             <tr style="background:#f7f9ff;">
               <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? escapeHtml(r.date.slice(5)) : escapeHtml(r.date || "-")}</td>
-              <td>${escapeHtml(r.company)}</td>
+              <td>${escapeHtml(r.company)}<small style="display:block">${escapeHtml(formatReceivedAddressSnippetForUnpaidSummary(r.place))}</small></td>
               <td>-</td><td>-</td>
               <td style="white-space:nowrap;"><strong style="color:#1d4ed8;">${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원</strong></td>
               <td>360도 사이트 미입금</td>
               <td style="white-space:nowrap;">${r.rowId ? `<button type="button" class="btn" data-action="payTour3dMark" data-id="${escapeHtml(r.rowId)}" data-name="${escapeHtml(`${r.date.slice(5)} ${r.company}`)}" style="font-size:0.78rem;font-weight:800;background:#fde047;border:1px solid #eab308;border-radius:999px;padding:3px 10px;cursor:pointer;margin-right:6px;">입금확인</button>` : ""}<span style="font-size:0.78rem;color:#5f6c88;">${escapeHtml(r.shootNote)}</span></td>
             </tr>`).join("")}`);
+        }
+        if (isUnpaidTab && latestAiUnpaidRows.length) {
+          paymentListBodyEl.insertAdjacentHTML("beforeend", `
+            <tr><td colspan="7" style="background:#e9f7f1;color:#125e49;font-weight:800;padding-top:14px;">AI+ 설명형 영상 미입금 ${latestAiUnpaidRows.length}건 · ${latestAiUnpaidRows.reduce((s,r)=>s+r.amount,0).toLocaleString("ko-KR")}원</td></tr>
+            ${latestAiUnpaidRows.map(r => `<tr style="background:#f5fcf9">
+              <td>${escapeHtml(r.date.slice(5))}</td>
+              <td>${escapeHtml(r.company)}<small style="display:block">${escapeHtml(formatReceivedAddressSnippetForUnpaidSummary(r.place))}</small></td>
+              <td colspan="2">${r.amount === 150000 ? "롱폼 1편 + 숏폼 5편" : "롱폼 1편"}</td>
+              <td><strong style="white-space:nowrap;color:#125e49">${r.amount.toLocaleString("ko-KR")}원</strong>${r.amount === 150000 ? "<small style='display:block'>10만원 + 5만원</small>" : ""}</td>
+              <td>AI+ 미입금</td>
+              <td>${r.pending ? "접수 확인 중" : `<button type="button" class="btn-sm" style="background:#fde047;border:1px solid #eab308;border-radius:999px" data-ai-deposit="${escapeHtml(r.rowId)}">입금확인</button>`} <small>${escapeHtml(r.shootNote)}</small></td>
+            </tr>`).join("")}`);
+        }
+        if (isUnpaidTab && (aiLoadFailed || tourLoadFailed)) {
+          paymentListBodyEl.insertAdjacentHTML("beforeend", '<tr><td colspan="7" style="color:#b42318">추가금 조회 실패 · 새로고침 후 입금 내역을 확인하세요.</td></tr>');
         }
         if (paymentSortRowEl) {
           paymentSortRowEl.querySelectorAll("[data-payment-sort-key]").forEach((btn) => {
@@ -18366,19 +18427,13 @@ ${folderBtn}
         if (event.target.closest("#tour3dPayCopyBtn")) copyTour3dUnpaidSummary();
       });
       async function tour3dSetPaid(rowId, on) {
-        const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rowId)}&select=id,payload`, { headers: KAKAO_HDR });
-        if (!r.ok) throw new Error(String(r.status));
-        const rows = await r.json();
-        if (!rows.length) throw new Error("항목을 찾지 못했습니다");
-        const payload = { ...(rows[0].payload || {}) };
-        if (on) payload.paid_at = new Date().toISOString(); else delete payload.paid_at;
-        payload.updated_at = new Date().toISOString();
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
-          method: "POST",
-          headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify([{ id: rowId, payload }])
+        await tour3dPatch(rowId, p => {
+          if (!p.paid || p.status === "deleted" || p.status === "canceled" || p.deleted_at || !!p.paid_at === on) {
+            throw new Error("최신 신청·입금 상태를 확인해 주세요.");
+          }
+          if (on) p.paid_at = new Date().toISOString();
+          else delete p.paid_at;
         });
-        if (!res.ok) throw new Error(String(res.status));
       }
       /* 12-09 사장님 「여기서도 입금확인 버튼」 — 입금 관리 「3D만 미입금」 칸에서 바로 3D 입금 확인(3D 리스트와 같은 paid_at) */
       document.addEventListener("click", async (event) => {
@@ -18405,7 +18460,7 @@ ${folderBtn}
         b.disabled = true; const old = b.textContent; b.textContent = "저장 중…";
         try {
           await tour3dSetPaid(b.dataset.id, on);
-          await loadPayTour3dState(true);
+          await refreshProductionPayments();
           tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
           await renderTour3dDoneBox();
         } catch (e) {
@@ -18415,6 +18470,7 @@ ${folderBtn}
       // 12-03 사장님 「신청된 현장 리스트에서 삭제나 수정 — 수정은 유료인지 무료인지」
       //   삭제 = status "deleted"(행은 남김 → tour3d_jobs scan 이 접수 메모로 다시 넣지 않음)
       async function tour3dPatch(rowId, fn) {
+        if (!String(rowId).startsWith("tour3d_")) throw new Error("신청 기록을 확인할 수 없습니다.");
         const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rowId)}&select=id,payload`, { headers: KAKAO_HDR, cache: "no-store" });
         if (!r.ok) throw new Error(String(r.status));
         const rows = await r.json();
@@ -18422,12 +18478,10 @@ ${folderBtn}
         const payload = { ...(rows[0].payload || {}) };
         fn(payload);
         payload.updated_at = new Date().toISOString();
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
-          method: "POST",
-          headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify([{ id: rowId, payload }])
-        });
-        if (!res.ok) throw new Error(String(res.status));
+        await saveProductionPayload(rowId, rows[0].payload, payload);
+      }
+      function editableTourRequest(p) {
+        return !p.paid_at && !p.run_id && !p.deleted_at && !p.delivered_at && ["waiting", "ready"].includes(p.status);
       }
       document.addEventListener("click", async (event) => {
         const b = event.target.closest('button[data-action="tour3dReqEdit"],button[data-action="tour3dReqDel"]');
@@ -18440,10 +18494,11 @@ ${folderBtn}
         b.disabled = true; const old = b.textContent; b.textContent = "…";
         try {
           await tour3dPatch(b.dataset.id, (p) => {
+            if (!editableTourRequest(p)) throw new Error("입금 확인 또는 제작을 시작한 신청은 바꿀 수 없습니다.");
             if (isDel) { p.prev_status = p.status; p.status = "deleted"; p.deleted_at = new Date().toISOString(); }
-            else { p.paid = toPaid; if (!toPaid) delete p.paid_at; }
+            else { p.paid = toPaid; }
           });
-          await loadPayTour3dState(true);
+          await refreshProductionPayments();
           tour3dLastJson = ""; const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
           await renderTour3dDoneBox();
         } catch (e) {
@@ -18465,7 +18520,171 @@ ${folderBtn}
         }).catch(() => { tour3dAdminCookieToken = ""; });
       }
 
+      const aiPanelStatus = {
+        waiting: "사진 대기", ready: "제작 대기", working: "제작 중", review: "검수 대기",
+        done: "제작 완료", delivered: "전달 완료", blocked: "확인 필요", canceled: "취소", deleted: "삭제"
+      };
+      let aiPanelRows = new Map();
+      let aiPanelVersion = 0;
+      const aiPanelBusy = new Set();
+
+      function aiPackageName(p) {
+        return (p.shorts ? "롱폼 1편 + 숏폼 5편" : "롱폼 1편") + " · " +
+          (!p.paid ? "무료" : p.shorts ? "150,000원" : "100,000원");
+      }
+      function editableAiRequest(row) {
+        const p = row.payload;
+        return !row._pending && !p.paid_at && !p.run_id && !p.deleted_at &&
+          !p.delivered_at && (p.status === "waiting" || p.status === "ready");
+      }
+      function aiPanelCard(row) {
+        const { id, payload: p } = row;
+        const complete = p.status === "done" || p.status === "delivered";
+        const state = row._pending ? "접수 확인 중" : aiPanelStatus[p.status] || "상태 확인";
+        const detail = !row._pending && !complete && p.stage && p.stage !== state ? p.stage : "";
+        const action = (op, title, style = "") =>
+          `<button type="button" class="btn-sm ${style}" data-ai-id="${escapeHtml(id)}" data-ai-op="${op}">${escapeHtml(title)}</button>`;
+        const buttons = [];
+        if (editableAiRequest(row)) {
+          buttons.push(action("shorts", p.shorts ? "숏폼 제외" : "숏폼 추가"),
+            action("plan", p.paid ? "무료로 변경" : "유료로 변경"),
+            action("cancel", "신청 취소", "ai-cancel"));
+        }
+        if (!row._pending && p.paid) {
+          buttons.push(action("pay", p.paid_at ? "입금 ✓ " + formatYmdToMdSlash(String(p.paid_at).slice(0, 10)) : "입금 확인",
+            p.paid_at ? "ai-paid" : "ai-unpaid"));
+        }
+        if (complete && !row._pending) {
+          if (p.result_path) buttons.push(action("copy", "경로 복사"));
+          if (p.status === "done") buttons.push(action("deliver", "전달 완료", "primary"));
+        }
+        const count = complete && p.long_count != null
+          ? ` · 롱폼 ${Number(p.long_count)}편` + (p.shorts ? `, 숏폼 ${Number(p.short_count || 0)}편` : "") : "";
+        return `<article class="ai-job"${aiPanelBusy.has(id) ? ' data-busy="true"' : ""}>
+          <div>${tour3dPayBadge(p)}<strong class="ai-line">${escapeHtml(p.company || "업체 미확인")}</strong>
+            <small>${escapeHtml(formatYmdToMdSlash(p.date))}</small></div>
+          <small class="ai-line">${escapeHtml(p.place)}</small>
+          <div><span class="ai-package">${escapeHtml(aiPackageName(p))}</span></div>
+          <div><span class="ai-chip ${escapeHtml(p.status)}">${escapeHtml(state)}</span>
+            <small class="ai-line">${escapeHtml(detail || count)}</small></div>
+          ${buttons.length ? `<div class="ai-actions">${buttons.join("")}</div>` : ""}
+        </article>`;
+      }
+      async function renderAiVideoPanels() {
+        const req = document.getElementById("aiVideoReqBox");
+        const done = document.getElementById("aiVideoDoneBox");
+        if (!req || !done) return;
+        const version = ++aiPanelVersion;
+        const show = (box, label, rows, message) => {
+          box.innerHTML = `<div class="production-heading"><h3>${label} ${rows.length}건</h3></div>` +
+            (rows.length ? rows.map(aiPanelCard).join("") : `<p class="helper">${message}</p>`);
+        };
+        try {
+          const found = await readAiOrders();
+          if (version !== aiPanelVersion) return;
+          const rows = new Map();
+          for (const row of found) {
+            const p = row.payload;
+            if (!p?.schedule_id || row.id !== "aivideo_" + p.schedule_id) continue;
+            if (!row._pending || !rows.has(row.id)) rows.set(row.id, row);
+          }
+          const requested = [], completed = [];
+          for (const row of rows.values()) {
+            const p = row.payload;
+            if (["deleted", "canceled"].includes(p.status) || p.deleted_at) continue;
+            if (p.status === "delivered" && (!p.paid || p.paid_at)) continue;
+            (p.status === "done" || p.status === "delivered" ? completed : requested).push(row);
+          }
+          const byDate = (a, b) => String(a.payload.created_at || a.payload.date).localeCompare(String(b.payload.created_at || b.payload.date));
+          aiPanelRows = rows;
+          if (typeof paymentListBodyEl !== "undefined" && paymentListBodyEl && editingPaymentIndex == null && Date.now() - payTour3dLoadedAt > 30000) {
+            loadPayTour3dState(true).catch(()=>{});
+          }
+          show(req, "AI+ 신청된 현장", requested.sort(byDate), "신청된 현장이 없습니다.");
+          show(done, "AI+ 영상 완료", completed.sort(byDate).reverse(), "완료된 영상이 없습니다.");
+        } catch (_) {
+          if (version !== aiPanelVersion) return;
+          aiPanelRows = new Map();
+          req.textContent = done.textContent = "AI+ 목록 조회 실패. 잠시 후 다시 불러옵니다.";
+        }
+      }
+
+      // 제작·입금 정보가 다른 곳에서 바뀌면 현재 화면의 요청을 적용하지 않는다.
+      async function patchAiRequest(row, op) {
+        const { id, payload: p } = row;
+        if (!p?.schedule_id || id !== "aivideo_" + p.schedule_id || row._pending) throw new Error("확인 중");
+        const now = new Date().toISOString();
+        const payload = { ...p, updated_at: now };
+        if (op === "deliver" && p.status === "done" && !p.delivered_at) {
+          Object.assign(payload, { status: "delivered", delivered_at: now, stage: "전달 완료" });
+        } else if (editableAiRequest(row) && op === "cancel") {
+          Object.assign(payload, { status: "deleted", prev_status: p.status, deleted_at: now, stage: "신청 취소" });
+        } else if (editableAiRequest(row) && op === "shorts") {
+          Object.assign(payload, { shorts: !p.shorts, shorts_override: true });
+        } else if (editableAiRequest(row) && op === "plan") {
+          payload.paid = !p.paid;
+        } else {
+          throw new Error("수정 불가");
+        }
+        await saveProductionPayload(id, p, payload);
+      }
+      async function saveProductionPayload(id, p, payload) {
+        const query = new URLSearchParams({ id: "eq." + id, select: "id" });
+        for (const key of ["schedule_id", "updated_at", "status", "paid_at", "shorts", "paid", "run_id", "manual", "shorts_override", "delivered_at", "deleted_at"]) {
+          query.set("payload->>" + key, p[key] == null ? "is.null" : "eq." + p[key]);
+        }
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?${query}`, {
+          method: "PATCH", headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ payload })
+        });
+        if (!res.ok || (await res.json())[0]?.id !== id) throw new Error("최신 제작·입금 상태를 확인해 주세요.");
+      }
+
+      async function refreshProductionPayments() {
+        await loadPayTour3dState(true);
+        renderPaymentList();
+      }
+      document.addEventListener("click", async event => {
+        const btn = event.target.closest?.("button[data-ai-op]");
+        if (!btn || btn.disabled) return;
+        const { aiId: id, aiOp: op } = btn.dataset;
+        const row = aiPanelRows.get(id);
+        if (!row || row._pending || aiPanelBusy.has(id)) return;
+        const p = row.payload;
+        if (op === "copy") {
+          if (!p.result_path) return;
+          try {
+            await navigator.clipboard.writeText(p.result_path);
+            btn.textContent = "복사 완료";
+          } catch (_) { alert("결과 경로를 복사하지 못했습니다."); }
+          return;
+        }
+        const question = {
+          pay: p.paid_at ? "입금 확인을 되돌릴까요?" : `${aiPackageName(p)} 입금을 확인하셨나요?`,
+          plan: `${aiPackageName({ ...p, paid: !p.paid })}로 변경할까요?`,
+          shorts: `${aiPackageName({ ...p, shorts: !p.shorts })}로 변경할까요?`,
+          cancel: "AI+ 영상 신청을 취소할까요?",
+          deliver: "제작한 AI+ 영상을 업체에 모두 전달하셨나요?"
+        }[op];
+        if (!question || !window.confirm(`${p.company} · ${formatYmdToMdSlash(p.date)} · AI+\n${question}`)) return;
+        aiPanelBusy.add(id);
+        btn.disabled = true;
+        btn.textContent = "저장 중…";
+        try {
+          if (op === "pay") await markAiPayment(id, !p.paid_at);
+          else await patchAiRequest(row, op);
+        } catch (_) {
+          alert("저장하지 못했습니다. 최신 제작·입금 상태를 확인해 주세요.");
+        } finally {
+          aiPanelBusy.delete(id);
+          await Promise.all([renderAiVideoPanels(), refreshProductionPayments().catch(() => {
+            alert("입금 목록을 새로고침해 주세요.");
+          })]);
+        }
+      });
+
       async function renderTour3dDoneBox() {
+        renderAiVideoPanels().catch(() => {});
         ensureTour3dAdminCookie();
         const box = document.getElementById("tour3dDoneBox");
         if (!box) return;
@@ -18489,15 +18708,15 @@ ${folderBtn}
           };
           const shortPlace = (t) => String(t || "").replace(/^\s*주소\s*[:：]\s*/, "")
             .replace(/^(서울특별시|서울시|서울|경기도|경기|인천광역시|인천시|인천)\s*/, "").replace(/\s+/g, " ").trim();
-          reqBox.innerHTML = `<div style="font-weight:800;font-size:0.92em;margin:0 0 6px;">신청된 현장 ${reqs.length}건</div>` +
+          reqBox.innerHTML = `<div style="font-weight:800;font-size:0.92em;margin:0 0 6px;">360도 신청된 현장 ${reqs.length}건</div>` +
             (reqs.length ? reqs.map((m) => {
               const st = ST[m.status] || [m.status, "#475569", "#f1f5f9"];
               return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:9px 11px;background:#fff;margin-bottom:6px;display:grid;grid-template-columns:1fr auto;row-gap:5px;column-gap:8px;align-items:center;">
                 <div style="display:flex;gap:6px;align-items:center;min-width:0;">${tour3dPayBadge(m)}<strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(String(m.company || ""))}</strong></div>
                 <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
                   <span style="font-size:0.78em;color:#64748b;">${escapeHtml(formatYmdToMdSlash(String(m.date || "")))}</span>
-                  <button type="button" data-action="tour3dReqEdit" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" data-paid="${m.paid ? "1" : ""}" title="유료/무료 바꾸기" style="font-size:0.72em;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">수정</button>
-                  <button type="button" data-action="tour3dReqDel" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" title="목록에서 삭제" style="font-size:0.72em;font-weight:700;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">삭제</button>
+                  ${editableTourRequest(m) ? `<button type="button" data-action="tour3dReqEdit" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" data-paid="${m.paid ? "1" : ""}" title="유료/무료 바꾸기" style="font-size:0.72em;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">수정</button>
+                  <button type="button" data-action="tour3dReqDel" data-id="${escapeHtml(String(m.__id || ""))}" data-name="${escapeHtml(String(m.company || ""))}" title="목록에서 삭제" style="font-size:0.72em;font-weight:700;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:1px 7px;cursor:pointer;white-space:nowrap;">삭제</button>` : ""}
                 </div>
                 <span style="font-size:0.8em;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${escapeHtml(shortPlace(m.place))}</span>
                 <div style="display:flex;gap:5px;align-items:center;justify-content:flex-end;">
@@ -18565,12 +18784,8 @@ ${folderBtn}
             btn.disabled = true; btn.textContent = "처리 중…";
             try {
               const { __id, ...payload } = item;
-              const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
-                method: "POST",
-                headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-                body: JSON.stringify([{ id: __id, payload: { ...payload, status: "delivered", delivered_at: new Date().toISOString() } }])
-              });
-              if (!res.ok) throw new Error(String(res.status));
+              const now = new Date().toISOString();
+              await saveProductionPayload(__id, payload, { ...payload, status: "delivered", delivered_at: now, updated_at: now });
               box.dataset.rendered = "";
               await renderTour3dDoneBox();
             } catch (e) {
@@ -18581,10 +18796,7 @@ ${folderBtn}
       }
       try { setInterval(() => { renderTour3dDoneBox().catch(() => {}); }, 30000); } catch (_) {}
 
-      /**
-       * 3D 작업 수동등록 신청 — 11-23 사장님 「업체명 고르고 현장 고를 수 있게, 현장은 최근 10개만」.
-       * 신청하면 app_state tour3d_<스케줄id> 를 waiting(manual) 으로 넣는다 → tour3d_jobs scan 이 사진완료 뒤 ready 로 올리고 클로드가 작업.
-       */
+      // 같은 현장에 360도와 AI+를 각각 한 건씩 신청할 수 있다. 사진 완료 여부는 제작 대기열에서 확인한다.
       async function initTour3dManual() {
         const cSel = document.getElementById("tour3dManualCompany");
         const sSel = document.getElementById("tour3dManualSite");
@@ -18592,12 +18804,29 @@ ${folderBtn}
         const msg = document.getElementById("tour3dManualMsg");
         if (!cSel || cSel.dataset.bound) return;
         cSel.dataset.bound = "1";
-        const bad = (s) => ["hold", "refund", "deleted"].includes(String(s || "").toLowerCase());
+        const bad = (s) => ["hold", "refund", "deleted", "cancel", "canceled", "cancelled"].includes(String(s || "").trim().toLowerCase());
         const hdr = { ...KAKAO_HDR, Accept: "application/json" };
+        const form = document.getElementById("manualProduction");
+        const kind = document.getElementById("manualKindAi");
+        const options = document.getElementById("manualAiOptions");
+        const shorts = document.getElementById("manualAiShorts");
+        const isPaid = () => document.querySelector('input[name="tour3dManualPaid"]:checked')?.value !== "free";
+        const sync = () => {
+          const ai = kind.checked;
+          options.hidden = !ai;
+          shorts.disabled = !ai;
+          if (!ai) shorts.checked = false;
+          const fee = !isPaid() ? "무료" : !ai ? "30,000원" : shorts.checked ? "150,000원" : "100,000원";
+          btn.textContent = (ai ? "AI+ 영상 신청" : "360도 사이트 신청") + " · " + fee;
+          btn.disabled = form.disabled || sSel.disabled || !sSel.__rows?.[Number(sSel.value)] || sSel.value === "";
+        };
+        form.addEventListener("change", () => { msg.textContent = ""; sync(); });
+        sync();
         try {
           const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
           const res = await fetch(`${SUPABASE_URL}/rest/v1/schedules?select=company_name,source&date_key=gte.${since}&order=date_key.desc&limit=5000`, { headers: hdr, cache: "no-store" });
-          const rows = res.ok ? await res.json() : [];
+          if (!res.ok) throw new Error("조회 실패");
+          const rows = await res.json();
           const names = [...new Set(rows.filter((r) => !bad(r.source)).map((r) => String(r.company_name || "").trim()).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, "ko"));
           cSel.__names = names;
@@ -18611,54 +18840,121 @@ ${folderBtn}
           const typed = cSel.value.trim();
           const name = (cSel.__names || []).includes(typed) ? typed : "";
           if (name === lastName) return;
-          lastName = name; msg.textContent = ""; btn.disabled = true;
+          lastName = name; msg.textContent = ""; btn.disabled = true; sSel.__rows = [];
           sSel.disabled = true; sSel.innerHTML = '<option value="">현장 불러오는 중…</option>';
           if (!name) { sSel.innerHTML = '<option value="">먼저 업체를 고르세요</option>'; return; }
           cSel.value = name;
           try {
             const res = await fetch(`${SUPABASE_URL}/rest/v1/schedules?select=id,date_key,place,source&company_name=eq.${encodeURIComponent(name)}&order=date_key.desc&limit=30`, { headers: hdr, cache: "no-store" });
-            const list = (res.ok ? await res.json() : []).filter((r) => !bad(r.source)).slice(0, 10);
+            if (!res.ok) throw new Error("조회 실패");
+            const list = (await res.json()).filter((r) => !bad(r.source)).slice(0, 10);
+            if (lastName !== name) return;
             sSel.__rows = list;
             sSel.innerHTML = list.length
               ? '<option value="">현장 선택 (최근 10개)</option>' + list.map((r, i) => `<option value="${i}">${escapeHtml(formatYmdToMdSlash(String(r.date_key || "")))} · ${escapeHtml(String(r.place || "").slice(0, 40))}</option>`).join("")
               : '<option value="">현장이 없습니다</option>';
             sSel.disabled = !list.length;
-          } catch (_) { sSel.innerHTML = '<option value="">현장을 못 불러왔습니다</option>'; }
+          } catch (_) { if (lastName !== name) return; sSel.innerHTML = '<option value="">현장을 못 불러왔습니다</option>'; }
         };
         cSel.addEventListener("input", onCompany);
         cSel.addEventListener("change", onCompany);
-        sSel.addEventListener("change", () => { btn.disabled = sSel.value === ""; msg.textContent = ""; });
         btn.addEventListener("click", async () => {
-          const r = (sSel.__rows || [])[parseInt(sSel.value, 10)];
-          if (!r) return;
-          btn.disabled = true; msg.style.color = ""; msg.textContent = "확인 중…";
+          const r = sSel.__rows?.[Number(sSel.value)];
+          if (form.disabled || btn.disabled || !r?.id || sSel.value === "" || cSel.value !== lastName) return;
+          const ai = kind.checked;
+          const paid = isPaid();
+          const hasShorts = ai && shorts.checked;
+          const product = ai ? "AI+ 설명형 영상" : "360도 사이트";
+          const packageText = ai ? aiPackageName({ paid, shorts: hasShorts }) : (paid ? "30,000원" : "무료");
+          const company = lastName;
+          const rid = (ai ? "aivideo_" : "tour3d_") + r.id;
+          const label = `${company} · ${formatYmdToMdSlash(r.date_key)}`;
+          form.disabled = btn.disabled = true;
+          msg.style.color = "";
+          msg.textContent = "확인 중…";
           try {
-            const rid = `tour3d_${r.id}`;
-            const ex = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rid)}&select=payload`, { headers: hdr });
-            const exRows = ex.ok ? await ex.json() : [];
-            if (exRows.length) {
-              const st = (exRows[0].payload || {}).status || "";
-              const label = { waiting: "사진완료 대기", ready: "작업 대기", done: "완성(전달 대기)", delivered: "전달 끝" }[st] || st;
-              msg.style.color = "#b45309"; msg.textContent = `이미 360도 사이트 목록에 있습니다 (${label}).`; btn.disabled = false; return;
+            const [check, ex] = await Promise.all([
+              fetch(`${SUPABASE_URL}/rest/v1/schedules?select=id,company_name,date_key,place,source,memo&id=eq.${encodeURIComponent(r.id)}`, { headers: hdr, cache: "no-store" }),
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(rid)}&select=payload`, { headers: hdr, cache: "no-store" })
+            ]);
+            if (!check.ok || !ex.ok) throw new Error("조회 실패");
+            const current = (await check.json())[0];
+            const existing = (await ex.json())[0];
+            if (!current || bad(current.source) || current.id !== r.id || current.date_key !== r.date_key ||
+                current.place !== r.place || current.company_name?.trim() !== company) {
+              msg.style.color = "#b45309";
+              msg.textContent = "일정이 변경되었습니다. 업체와 현장을 다시 선택해 주세요.";
+              sSel.value = "";
+              lastName = "";
+              cSel.value = "";
+              sSel.disabled = true;
+              sSel.innerHTML = '<option value="">먼저 업체를 고르세요</option>';
+              return;
             }
-            // 11-29 사장님 「3D 작업 신청할 때 유료인지 무료인지 선택」
-            const paid = (document.querySelector('input[name="tour3dManualPaid"]:checked') || {}).value !== "free";
-            if (!window.confirm(`${cSel.value} · ${formatYmdToMdSlash(String(r.date_key || ""))} 현장을 ${paid ? "유료" : "무료"} 360도 사이트로 신청할까요?`)) { btn.disabled = false; msg.textContent = ""; return; }
-            const payload = { schedule_id: r.id, company: cSel.value, date: r.date_key, place: r.place, status: "waiting", paid, manual: true, created_at: new Date().toISOString() };
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, {
+            const memo = String(current.memo || "");
+            const requested = ai ? memo.includes("【AI+ 설명형 영상 신청 +10만원】") : /【(?:3D 공간|360도) 사이트 신청】/.test(memo);
+            if (existing || requested) {
+              const state = aiPanelStatus[existing?.payload?.status] || (existing ? "등록됨" : "고객 접수");
+              msg.style.color = "#b45309";
+              msg.textContent = `이미 ${product} 신청 이력이 있습니다 (${state}).`;
+              renderTour3dDoneBox().catch(() => {});
+              return;
+            }
+            if (!window.confirm(`${label}\n${product} · ${packageText}\n이 내용으로 신청할까요?`)) {
+              msg.textContent = "";
+              return;
+            }
+            const now = new Date().toISOString();
+            const payload = {
+              schedule_id: r.id, company, date: r.date_key, place: r.place, status: "waiting",
+              paid, manual: true, created_at: now, updated_at: now,
+              ...(ai ? { shorts: hasShorts, stage: "사진 대기" } : {})
+            };
+            // 목록 확인 직후 다른 관리자 또는 자동 접수가 먼저 등록해도 선행 작업을 유지한다.
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?select=id`, {
               method: "POST",
-              headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+              headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=representation" },
               body: JSON.stringify([{ id: rid, payload }])
             });
-            if (!res.ok) throw new Error(String(res.status));
-            msg.style.color = "#16a34a"; msg.textContent = `신청 완료(${paid ? "유료" : "무료"}) — ${cSel.value} ${formatYmdToMdSlash(String(r.date_key || ""))}`;
-            const box = document.getElementById("tour3dDoneBox"); if (box) box.dataset.rendered = "";
+            if (!res.ok) throw new Error("저장 실패");
+            if ((await res.json())[0]?.id === rid) {
+              msg.style.color = "#15803d";
+              msg.textContent = `${label} · ${product} 신청 완료 (${packageText})`;
+              sSel.value = "";
+            } else {
+              msg.style.color = "#b45309";
+              msg.textContent = `${product} 신청이 이미 등록되었습니다. 목록을 확인해 주세요.`;
+            }
+            tour3dLastJson = "";
+            const box = document.getElementById("tour3dDoneBox");
+            if (box) box.dataset.rendered = "";
             renderTour3dDoneBox().catch(() => {});
-          } catch (e) {
-            msg.style.color = "#dc2626"; msg.textContent = "신청 실패: " + (e && e.message ? e.message : e); btn.disabled = false;
+            await refreshProductionPayments().catch(() => { msg.textContent += " 입금 목록을 새로고침해 주세요."; });
+          } catch (_) {
+            msg.style.color = "#b42318";
+            msg.textContent = "신청 결과를 확인하지 못했습니다. 새로고침 후 목록을 확인해 주세요.";
+          } finally {
+            form.disabled = false;
+            sync();
           }
         });
       }
+      document.addEventListener("click", async event => {
+        const button = event.target.closest?.("button[data-ai-deposit]");
+        if (!button || button.disabled) return;
+        const id = button.dataset.aiDeposit;
+        const row = latestAiUnpaidRows.find(r => r.rowId === id);
+        if (!row || row.pending || aiPanelBusy.has(id)) return;
+        if (!window.confirm(`${row.company} · ${row.date}\n${aiPackageName(row.order.payload)} 입금을 확인하셨나요?`)) return;
+        aiPanelBusy.add(id);
+        button.disabled = true;
+        try { await markAiPayment(id, true, row.order); }
+        catch (_) { alert("저장하지 못했습니다. 최신 제작·입금 상태를 확인해 주세요."); }
+        finally {
+          aiPanelBusy.delete(id);
+          await Promise.all([renderAiVideoPanels(), refreshProductionPayments()]);
+        }
+      });
 
       /**
        * 15일간 스케줄(getDashboardFifteenDayWindow 윈도우) 중 업체정보관리에 「폴더연결 주소」
@@ -20961,9 +21257,10 @@ ${folderBtn}
         return memo.includes("【AI+ 숏폼 5편 추가 +5만원】") ? "AI+5" : "AI+";
       }
       function aiVideoBadgeHtml(item) {
-        const label = aiVideoOption(item);
+        const record = payAiBySid.get(paySid(item));
+        const label = record ? (aiInactive(record.payload) ? "" : record.payload.shorts ? "AI+5" : "AI+") : aiVideoOption(item);
         if (!label) return "";
-        const detail = label === "AI+5" ? "AI+ 설명형 영상 10만원 및 숏폼 5편 5만원 신청" : "AI+ 설명형 영상 10만원 신청";
+        const detail = record?.payload?.paid === false ? "AI+ 무료 제작" : label === "AI+5" ? "AI+ 설명형 영상 10만원 및 숏폼 5편 5만원 신청" : "AI+ 설명형 영상 10만원 신청";
         return `<span class="ai-video-badge" title="${detail}" aria-label="${detail}" style="display:inline-block;white-space:nowrap;margin-left:4px;padding:1px 6px;border-radius:999px;background:#d9f86b;color:#111816;font-size:0.72rem;font-weight:900;line-height:1.5;vertical-align:middle;">${label}</span>`;
       }
       // 일정에는 촬영일 뒤 15일까지 표시하고 입금 목록의 AI+ 표시는 기간을 제한하지 않는다.

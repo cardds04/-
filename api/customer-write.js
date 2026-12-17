@@ -55,6 +55,20 @@ module.exports = async (req, res) => {
       req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)
         ? req.body
         : await readJsonBody(req);
+    // 열어 둔 구버전 접수창은 AI+ 제작비까지 촬영 금액에 담아 보낸다.
+    // 새 접수창과 같은 모양으로만 정규화하고 기존 결제 보존과 권한 확인은 공통 로직에 맡긴다.
+    if (body?.action === "upsert_schedules" && Array.isArray(body.rows)) {
+      for (const row of body.rows) {
+        const memo = String(row?.memo || "");
+        if (!memo.includes("【AI+ 설명형 영상 신청 +10만원】") || memo.includes("【AI+ 별도정산】")) continue;
+        if (row.coupon_used || row.payment_payer || row.payment_date || row.payment_status !== "미입금") continue;
+        const fee = memo.includes("【AI+ 숏폼 5편 추가 +5만원】") ? 150000 : 100000;
+        const amount = Number(row.payment_amount);
+        if (!Number.isSafeInteger(amount) || amount < fee) continue;
+        row.payment_amount = amount === fee ? "" : String(amount - fee);
+        row.memo = memo + " 【AI+ 별도정산】";
+      }
+    }
     const out = await handleCustomerWriteRequest(body);
     res.status(out.status).json(out.json);
   } catch (e) {

@@ -6549,6 +6549,7 @@
         "3d": "【3D 공간 사이트 신청】",
         ai: "【AI+ 설명형 영상 신청 +10만원】",
         shorts: "【AI+ 숏폼 5편 추가 +5만원】",
+        separate: "【AI+ 별도정산】",
         night: "【쇼픽 야간 촬영 +5만원】"
       };
       function composeSel() {
@@ -6631,15 +6632,18 @@
         const memo = String(item.memo || "");
         const saved = parsePaymentAmountValue(item.paymentAmount);
         const ai = memo.includes(productionTags.ai) ? COMPOSE_ADD.ai + (memo.includes(productionTags.shorts) ? COMPOSE_ADD.shorts : 0) : 0;
-        const inferred = ai + (memo.includes(productionTags.night) ? 50000 : 0);
+        const inferred = (memo.includes(productionTags.separate) ? 0 : ai) + (memo.includes(productionTags.night) ? 50000 : 0);
         return !normalize(item.paymentAmount) && normalize(item.paymentStatus) === "미입금" ? inferred : saved;
       }
       function shopickRegistrationAmount(item) {
-        const cash = shopickScheduleCash(item);
+        const memo = String(item.memo || "");
+        const ai = memo.includes(productionTags.separate) ? COMPOSE_ADD.ai + (memo.includes(productionTags.shorts) ? COMPOSE_ADD.shorts : 0) : 0;
+        const cash = shopickScheduleCash(item) + ai;
         const tour = String(item.memo || "").includes(productionTags["3d"]);
         const tourFee = tour ? COMPOSE_ADD["3d"] : 0;
-        return `기본 촬영 쿠폰 1회 · 추가금 합계 <strong>${formatWonText(cash + tourFee)}</strong>` +
-          (tour ? `<br />360도 사이트 ${formatWonText(tourFee)} 포함 · 입금 확인은 별도` : "");
+        return `기본 촬영 쿠폰 1회 · 접수 당시 추가금 합계 <strong>${formatWonText(cash + tourFee)}</strong>` +
+          (tour ? `<br />360도 사이트 ${formatWonText(tourFee)} 포함 · 입금 확인은 별도` : "") +
+          (ai ? `<br />AI+ ${formatWonText(ai)} 포함 · 입금 확인은 별도` : "");
       }
       function calcComposeOptAmount(pyeong, timeOrHour = "") {
         if (isLiteCustomerMode) return shopickQuote(composeSel(), timeOrHour).amount;
@@ -8251,7 +8255,10 @@
                   ${(() => {
                     if (isLiteCustomerMode) return shopickRegistrationAmount(item);
                     const amountValue = parsePaymentAmountValue(item?.paymentAmount);
-                    return `금액: ${amountValue > 0 ? formatWonText(amountValue) : "-"}`;
+                    const memo = String(item.memo || "");
+                    const ai = memo.includes(productionTags.separate) ? COMPOSE_ADD.ai + (memo.includes(productionTags.shorts) ? COMPOSE_ADD.shorts : 0) : 0;
+                    return `촬영비: ${amountValue > 0 ? formatWonText(amountValue) : "-"}` +
+                      (ai ? ` · 접수 당시 AI+ ${formatWonText(ai)} 별도` : "");
                   })()}<br />
                   장소: ${item.place || "-"}<br />
                   평수: ${item.pyeong || "-"}<br />
@@ -8347,7 +8354,8 @@
         );
         const holdAccruedAmountFromSchedules = holdRows.reduce((sum, item) => sum + parsePaymentAmountValue(item?.paymentAmount), 0);
         const holdAccruedAmount = holdAccruedAmountFromPayments || holdAccruedAmountFromSchedules;
-        const separateTour = isLiteCustomerMode && schedules.some(item => String(item.memo || "").includes(productionTags["3d"]));
+        const separateAi = schedules.some(item => String(item.memo || "").includes(productionTags.separate));
+        const separateTour = schedules.some(item => String(item.memo || "").includes(productionTags["3d"]));
         const vatAmount = Math.round(unpaidTotalAmount * 0.1);
         const totalWithVat = unpaidTotalAmount + vatAmount;
         paymentSummaryBoxEl.innerHTML = `
@@ -8359,6 +8367,7 @@
           </div>
           <div class="status-card" style="margin-top:8px; line-height:1.65;">
             <div><strong>${isLiteCustomerMode ? "입금 확인 전 추가금" : "내가 입금해야 할 금액"}: <span class="payment-summary-amount">${formatWonText(unpaidTotalAmount)}</span></strong></div>
+            ${separateAi ? '<div class="hint">AI+ 롱폼 10만원과 선택한 숏폼 5편 5만원은 별도 정산합니다. 위 금액에는 포함되지 않습니다.</div>' : ""}
             ${separateTour ? '<div class="hint">360도 사이트는 현장당 30,000원으로 별도 정산합니다. 위 금액에는 포함되지 않습니다.</div>' : ""}
             <div><strong>적립된금액(보류): <span class="payment-summary-hold">${formatWonText(holdAccruedAmount)}</span></strong></div>
             <div class="hint"><strong>계좌번호:</strong> 농협 3021511169151 김진영</div>
@@ -8846,11 +8855,12 @@
           const _lite = isLiteCustomerMode ? shopickQuote(_optSel, selectedHour) : null;
           const _composition = [isLiteCustomerMode && getShopickLiteCompositionString(user), _optSel.label].filter(Boolean).join(" + ");
           const _memoRaw = splitProductionMemo(normalize(document.getElementById("scheduleMemo").value)).text;
-          const _memo0 = [_optSel.memo, _lite?.night ? productionTags.night : "", _memoRaw].filter(Boolean).join(" ");
+          const _memo0 = [_optSel.memo, _optSel.aiAmount ? productionTags.separate : "", _lite?.night ? productionTags.night : "", _memoRaw].filter(Boolean).join(" ");
           const _xoLabel = extraOptLabel();
           const _xoTag = _xoLabel ? `【추가옵션: ${_xoLabel} +${(extraOptAdd() / 10000)}만원】` : "";
           const _memo = _xoTag && !_memo0.includes(_xoTag) ? normalize(`${_xoTag} ${_memo0}`) : _memo0;
           const _amount = _lite ? _lite.amount : (calcComposeOptAmount(schedulePyeongEl?.value, selectedHour) ?? calculateExpectedPaymentAmount(schedulePyeongEl?.value, scheduleCompositionEl.value, selectedHour));
+          const _shootAmount = Math.max(0, Number(_amount || 0) - _optSel.aiAmount);
           const _amountText = _amount ? formatWonText(_amount) : null;
           const _rows = [
             ["업체", scheduleCompanyName],
@@ -8899,7 +8909,7 @@
             composition: isLiteCustomerMode ? getShopickLiteCompositionString(user) : scheduleCompositionEl.value || "사진만",
             paymentStatus: "미입금",
             paymentPayer: "",
-            paymentAmount: _amount ? String(_amount) : "",
+            paymentAmount: _shootAmount ? String(_shootAmount) : "",
             paymentDate: "",
             taxInvoiceRequested,
             couponUsed: false,
