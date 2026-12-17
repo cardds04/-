@@ -15521,14 +15521,15 @@ ${folderBtn}
         const isMonthTab = isPaidTab;
         const shouldFilterByMonth = isMonthTab && !isPaidAllView;
         if (paymentMonthNavigatorEl) {
-          paymentMonthNavigatorEl.classList.toggle("hidden", !isPaidTab);
+          paymentMonthNavigatorEl.classList.toggle("hidden", !isPaidTab && !isUnpaidTab);
         }
         if (paymentMonthAllToggleBtnEl) {
           paymentMonthAllToggleBtnEl.classList.toggle("hidden", !isPaidTab);
           paymentMonthAllToggleBtnEl.textContent = isPaidAllView ? "📅 월별" : "🗂 전체";
         }
-        paymentMonthPrevBtnEl?.classList.toggle("hidden", isPaidAllView);
-        paymentMonthNextBtnEl?.classList.toggle("hidden", isPaidAllView);
+        paymentMonthPrevBtnEl?.classList.toggle("hidden", !isPaidTab || isPaidAllView);
+        paymentMonthNextBtnEl?.classList.toggle("hidden", !isPaidTab || isPaidAllView);
+        paymentMonthLabelEl?.classList.toggle("hidden", !isPaidTab);
         if (paymentMonthMemoBoxEl) {
           paymentMonthMemoBoxEl.classList.add("hidden");
         }
@@ -15634,6 +15635,10 @@ ${folderBtn}
             const other = otherSid.get(sid);
             const it = bySid.get(sid) || (other ? other[1] : null);
             if (!other && it && it.paymentStatus !== "입금완료" && !freeShootScheduleIds.has(String(it?.customerScheduleId || "").trim())) return;   // 위 목록에 「촬영비+30000」으로 이미 나옴
+            // 업체 검색 중에는 관련된 별도 정산 건만 합산한다.
+            if (keyword && !normalizeCompanyName(it?.company || t.company || "").toLowerCase().includes(keyword) &&
+                !(it && normalizeCompanyName(paymentCompanyDisplayName(it)).toLowerCase().includes(keyword))) return;
+            if (payerKeyword && !String(it?.paymentPayer || "").trim().toLowerCase().includes(payerKeyword)) return;
             latestTour3dOnlyRows.push({
               date: String(it?.date || t.date || "").trim(),
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
@@ -15660,8 +15665,9 @@ ${folderBtn}
           const unpaid3dAmount = isUnpaidTab ? visibleRows.reduce((sum, { item }) => sum + payTour3dAddFor(item), 0) + latestTour3dOnlyRows.length * PAY_TOUR3D_PRICE : 0;
           const fmtW = (n) => n.toLocaleString("ko-KR");
           const cashLabel = visibleRows.some(({ item }) => shopickCashDue(item)) ? "촬영비·추가금" : "촬영비";
+          const unpaidLabel = keyword || payerKeyword ? "검색 결과 미수금" : "전체 미수금";
           paymentMonthTotalTextEl.textContent = isUnpaidTab
-            ? (unpaid3dAmount ? `전체 미수금: ${cashLabel} ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `전체 미수금: ${fmtW(unpaidTotalAmount)}원`)
+            ? (unpaid3dAmount ? `${unpaidLabel} · ${cashLabel} ${fmtW(unpaidTotalAmount - unpaid3dAmount)}원 + 360도 사이트 ${fmtW(unpaid3dAmount)}원 = 총 ${fmtW(unpaidTotalAmount)}원` : `${unpaidLabel} ${fmtW(unpaidTotalAmount)}원`)
             : `${totalLabel}: ${monthTotalAmount.toLocaleString("ko-KR")}원`;
         }
         if (paymentMonthMemoInputEl) {
@@ -15902,7 +15908,7 @@ ${folderBtn}
                           ? "입금완료"
                           : "미입금";
                       if (shopickExtra && item.couponUsed && baseStatus === "미입금") {
-                        return `<span style="color:#b42318;font-weight:800;">추가금 미입금</span><br><small>쿠폰 적용${couponProgressText ? " · " + escapeHtml(couponProgressText) : ""}</small>`;
+                        return `<span style="color:#b42318;font-weight:800;">추가금 미입금</span><br><small>쿠폰 적용${couponProgressText ? " · 잔여 " + escapeHtml(couponProgressText.replace(/^쿠폰 /, "")) : ""}</small>`;
                       }
                       if (!couponProgressText || source !== "active") return baseStatus;
                       const statusHtml = baseStatus === "미입금"
@@ -15962,7 +15968,7 @@ ${folderBtn}
           })
           .join("");
 
-        if (visibleRows.length === 0) {
+        if (visibleRows.length === 0 && !latestTour3dOnlyRows.length) {
           paymentListBodyEl.innerHTML = `
             <tr>
               <td colspan="7">표시할 내역이 없습니다.</td>
@@ -15971,7 +15977,7 @@ ${folderBtn}
         }
         if (isUnpaidTab && latestTour3dOnlyRows.length) {
           paymentListBodyEl.insertAdjacentHTML("beforeend", `
-            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">360도 사이트만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 촬영비는 입금완료(쿠폰) · 360도 사이트 목록에서 입금 확인하면 빠짐</span></td></tr>
+            <tr><td colspan="7" style="background:#eef4ff;font-weight:800;color:#1d4ed8;padding-top:14px;">360도 사이트만 미입금 ${latestTour3dOnlyRows.length}건 <span style="font-weight:600;color:#5f6c88;font-size:0.8rem;">· 입금 확인 후 미입금 목록에서 사라집니다</span></td></tr>
             ${latestTour3dOnlyRows.map((r) => `
             <tr style="background:#f7f9ff;">
               <td style="white-space:nowrap;">${/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? escapeHtml(r.date.slice(5)) : escapeHtml(r.date || "-")}</td>
