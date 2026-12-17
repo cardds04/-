@@ -45,6 +45,7 @@ h2{font-size:25px;line-height:1.3;letter-spacing:-.05em}
 .picker h2{font-size:20px;margin:5px 0 9px}
 .picker h2 span{font-size:14px;margin-left:6px;color:var(--sub)}
 #sites{display:grid}
+.mobile-title,#sites i,#sites time,#shortProject{display:none}
 #sites button{display:flex;align-items:center;gap:16px;padding:14px 0;position:relative;min-width:0;border-bottom:1px solid var(--rule)}
 #sites button:last-child{border:0}
 #sites img{width:88px;aspect-ratio:1.44;border-radius:10px}
@@ -62,7 +63,7 @@ h2{font-size:25px;line-height:1.3;letter-spacing:-.05em}
 .back{transform:rotate(180deg)}
 #shorts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 #shorts button{border-radius:16px;overflow:hidden;isolation:isolate;position:relative;aspect-ratio:3/4.45;display:flex;flex-direction:column;align-items:start;justify-content:end;padding:clamp(13px,1.4vw,21px);color:white;background:#414440;gap:7px}
-#shorts img{height:156%;top:-12%;object-position:50% 45%}
+#shorts img{height:156%;top:-16%;object-position:50% 45%}
 #shorts button::after{content:"";background:linear-gradient(0deg,#131913ee 0%,#131913cb 24%,#13191322 55%,transparent 100%)}
 .film-title{font-size:clamp(16px,1.6vw,21px);letter-spacing:-.04em;line-height:1.2}
 .film-time{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;color:#fafaf9}
@@ -111,15 +112,24 @@ body:has(dialog[open]){overflow:hidden}
  #guide{gap:5%}
 }
 @media(max-width:830px){
- .screen{display:flex;flex-direction:column;gap:15px}
- .picker h2,#sites svg,#sites small,#sites img{display:none}
- #sites{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
- #sites button{border:1px solid var(--rule)!important;border-radius:32px;letter-spacing:-.04em;flex:none;display:block;padding:9px 15px}
- #sites b{font-size:14px}
- #sites [aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)!important}
- #feature{aspect-ratio:16/9;min-height:0;width:100%;border-radius:16px}
+ .screen{display:block}
+ .wide-title,#sites button>svg,#sites small,#feature,#now{display:none}
+ .mobile-title{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:12px}
+ .mobile-title h2{margin:0;font-size:clamp(18px,5.2vw,23px)}
+ .mobile-title h2 span{display:inline-block;font-size:.76em;letter-spacing:-.025em;background:var(--accent);border-radius:8px;color:var(--ink);padding:2px 7px;margin-left:3px;vertical-align:2px}
+ .mobile-title>span{font-size:clamp(11px,3.15vw,14px);color:var(--sub)}
+ #sites{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2.7vw,16px)}
+ #sites button{isolation:isolate;overflow:hidden;aspect-ratio:3/2;display:flex;align-items:center;align-self:start;width:100%;padding:clamp(9px,2.8vw,17px);gap:7px;border:0;border-radius:14px;background:#263332;color:white}
+ #sites img,#sites button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:0}
+ #sites button:after{content:"";background:linear-gradient(transparent 45%,#0b0e102b 60%,#090e19cb)}
+ #sites span{align-self:end}
+ #sites b{font-size:clamp(14px,4.2vw,21px);line-height:1.15;letter-spacing:-.025em}
+ #sites i{display:grid;place-items:center;align-self:end;order:-1;width:clamp(20px,5.5vw,27px);aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--ink)}
+ #sites i svg{display:block;margin:0;padding:0;width:60%;height:60%;transform:none;color:inherit}
+ #sites time{display:block;align-self:end;margin-left:auto;font-size:clamp(11px,3.1vw,15px);line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}
+ #shortProject{display:block;min-height:36px;padding:0 7px;border:1px solid var(--rule);border-radius:10px;color:var(--ink);background:transparent;font:inherit;font-size:13px;font-weight:600;letter-spacing:-.035em}
  #shortlist{margin:28px 0 36px}
- #shorts,#sites{margin-inline:calc(-1 * var(--space));padding-inline:var(--space);scroll-padding:var(--space);scroll-snap-type:x proximity}
+ #shorts{margin-inline:calc(-1 * var(--space));padding-inline:var(--space);scroll-padding:var(--space);scroll-snap-type:x proximity}
  #shorts{display:flex;overflow-x:auto;scrollbar-width:none}
  #shorts::-webkit-scrollbar,#sites::-webkit-scrollbar{display:none}
  #shorts button{flex:0 0 27vw;scroll-snap-align:start;border-radius:14px}
@@ -139,14 +149,6 @@ body:has(dialog[open]){overflow:hidden}
  .intro .face-note{font-size:clamp(13px,4vw,17px);margin-top:10px}
  .intro p{font-size:14px;line-height:1.55;margin-top:9px}
  .intro a{font-size:13px;padding-bottom:1px}
- .screen{gap:12px}
- #sites button{padding:10px clamp(7px,2.7vw,12px);line-height:1.1}
- #sites b{font-size:13px}
- .cover{padding:17px}
- #siteName{font-size:23px}
- .play{font-size:13px;gap:5px;padding:9px 12px}
- .play time{font-size:12px}
- .play svg{width:14px}
  .row{gap:9px;margin-bottom:11px}
  h2,#guide h2{font-size:20px}
  #now{font-size:13px}
@@ -161,15 +163,14 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(max-width:370px){
  .wordmark em{display:none}
- #sites{gap:4px}
- #sites b{font-size:12px}
- #sites button{padding-inline:7px}
+ h1{font-size:clamp(25px,8.55vw,30px)}
+ h1 span{display:block}
+ #sites button{gap:5px}
+ #shortProject{font-size:12px;padding-inline:3px}
+ #shortlist h2{font-size:18px}
+ #shortlist .row{gap:5px}
  .scrolls{gap:3px}
  .scrolls button{width:29px;height:32px}
- #now{font-size:11px}
- .cover{padding:12px}
- #siteName{font-size:19px}
- .play{font-size:12px}
  .film-title{font-size:14px}
 }
 @media(max-width:830px) and (min-width:525px){

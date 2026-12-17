@@ -25,21 +25,45 @@ const duration = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2,'0');
 const arrow = '<svg aria-hidden="true"><use href="#arrow"/></svg>';
 const play = '<svg aria-hidden="true"><use href="#play"/></svg>';
 const rail = $('shorts'), viewer = $('viewer'), movie = $('movie');
-let project, current = 0;
+const mobile = matchMedia('(max-width:830px)');
+let project, current = 0, touring = false;
+function selectProject(p) {
+  showProject(p);
+  history.replaceState(null, '', '#' + p.id);
+}
 const switches = projects.map(p => {
   const b = document.createElement('button');
-  b.innerHTML = '<img src="media/' + p.id + '-hero.jpg" alt=""><span><b>' + p.name +
-    '</b><small>롱폼 ' + duration(p.times[0]) + ' · 숏폼 5편</small></span>' + arrow;
+  b.innerHTML = '<img src="media/' + p.id + '-host.jpg" alt=""><span><b>' + p.name +
+    '</b><small>롱폼 ' + duration(p.times[0]) + ' · 숏폼 5편</small></span>' + arrow +
+    '<time>' + duration(p.times[0]) + '</time><i>' + play + '</i>';
   b.addEventListener('click', () => {
-    showProject(p);
-    history.replaceState(null, '', '#' + p.id);
+    selectProject(p);
+    if (mobile.matches) watch(0, true);
   });
+  $('shortProject').add(new Option(p.name + ' · 5편', p.id));
   $('sites').appendChild(b);
   return b;
 });
+function updateButtons() {
+  switches.forEach((b,i) => {
+    const p = projects[i];
+    if (mobile.matches) {
+      b.removeAttribute('aria-pressed');
+      b.setAttribute('aria-haspopup','dialog');
+      b.setAttribute('aria-label', p.name + ' 롱폼 재생 ' + duration(p.times[0]));
+    } else {
+      b.removeAttribute('aria-haspopup');
+      b.removeAttribute('aria-label');
+      b.setAttribute('aria-pressed',String(p === project));
+    }
+  });
+}
+mobile.addEventListener('change', updateButtons);
+$('shortProject').addEventListener('change', e => selectProject(projects.find(p => p.id === e.target.value)));
 function showProject(p) {
   project = p;
-  switches.forEach((b,i) => b.setAttribute('aria-pressed',String(projects[i] === p)));
+  updateButtons();
+  $('shortProject').value = p.id;
   $('scene').src = 'media/' + p.id + '-hero.jpg';
   $('siteName').textContent = p.name;
   $('feature').setAttribute('aria-label',p.name + ' 롱폼 재생 ' + duration(p.times[0]));
@@ -67,14 +91,18 @@ window.addEventListener('resize',updateRail);
 [left,right].forEach((b,i) => b.addEventListener('click', () => {
   rail.scrollBy({left:(i?1:-1)*(rail.firstChild.offsetWidth + 12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }));
-function watch(n) {
+function watch(n, browseProjects = false) {
   current = n;
+  touring = browseProjects;
   const base = 'media/' + project.id + '-' + n;
   const name = project.name + ' · ' + (n ? titles[project.id][n - 1] : 'AI+ 설명형 롱폼');
   $('filmName').textContent = name;
-  $('count').textContent = n ? '숏폼 ' + n + ' / 5' : '롱폼 · ' + duration(project.times[0]);
-  $('prev').disabled = n === 0;
-  $('next').disabled = n === 5;
+  $('count').textContent = touring ? (projects.indexOf(project) + 1) + ' / ' + projects.length :
+    n ? '숏폼 ' + n + ' / 5' : '롱폼 · ' + duration(project.times[0]);
+  $('prev').innerHTML = '<svg class="back"><use href="#arrow"/></svg>' + (touring ? ' 이전 현장' : ' 이전');
+  $('next').innerHTML = (touring ? '다음 현장 ' : '다음 ') + arrow;
+  $('prev').disabled = !touring && n === 0;
+  $('next').disabled = !touring && n === 5;
   $('error').hidden = true;
   viewer.classList.toggle('portrait',n > 0);
   movie.setAttribute('aria-label',name);
@@ -88,8 +116,17 @@ function watch(n) {
 movie.addEventListener('error', () => { if (viewer.open && movie.hasAttribute('src')) $('error').hidden = false; });
 $('feature').addEventListener('click', () => watch(0));
 $('dismiss').addEventListener('click', () => viewer.close());
-$('prev').addEventListener('click', () => { if (current>0) watch(current-1); });
-$('next').addEventListener('click', () => { if (current<5) watch(current+1); });
+function step(delta) {
+  if (touring) {
+    const i = (projects.indexOf(project) + delta + projects.length) % projects.length;
+    selectProject(projects[i]);
+    watch(0, true);
+  } else if (current+delta >= 0 && current+delta <= 5) {
+    watch(current+delta);
+  }
+}
+$('prev').addEventListener('click', () => step(-1));
+$('next').addEventListener('click', () => step(1));
 viewer.addEventListener('click',e => { if (e.target===viewer) viewer.close(); });
 viewer.addEventListener('close', () => {
   movie.pause();
