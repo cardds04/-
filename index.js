@@ -4634,9 +4634,56 @@
         return resolveCanonicalCompanyIdentity(item?.company, item?.companyCode).company;
       }
       /**
-       * 표시 직전 강제 통일 — data/onHold/refund 의 업체명을 업체정보관리(company_directory) 표준명으로 맞춘다.
-       * pull 타이밍·쿨다운·멀티탭 충돌과 무관하게 화면(렌더)마다 디렉터리 이름이 뜨도록 하는 최종 안전장치.
-       * (사장님 관찰: 업체정보관리 표는 항상 정확 → 그 데이터를 표시의 단일 진실로 강제)
+       * 사장님이 「같은 업체」로 확인한 고유번호(지엘·봄해디자인·디와이). 일정·입금에 저장된 업체명을
+       * 업체정보관리 이름으로 자동으로 맞추는 것은 이 코드들뿐이다(2026-12-18 사장님 「방법 1」).
+       * ‼️서버 트리거 schedules_canonical_company_name() 의 목록과 반드시 같게 유지한다
+       *   (supabase/migrations/20261028150000_schedules_canonical_name_trigger_dy.sql).
+       * 그 밖의 코드는 「고유번호만 겹친 다른 업체」일 수 있어(매종↔메모리매종, 유앤아이↔디자인수안,
+       * 다비드핸즈↔다엘디자인, 메모리메종↔메종트렌드, 한샘방배↔까망돌디자인) 저장된 이름을 그대로 두고
+       * 다시 저장하지 않는다. 예전에는 화면을 열 때마다 고유번호로 찾은 이름을 덮어써서
+       * 두 이름 사이를 오가며 저장(PATCH)했다. 같은 업체로 확인된 코드가 늘면 여기와 서버 트리거에 함께 추가.
+       */
+      const CONFIRMED_SAME_COMPANY_CODES = new Set(["auto-dvepxc", "auto-11lqg6s", "auto-mv4uxhpt"]);
+      function isConfirmedSameCompanyCode(companyCode) {
+        const code = normalizeCompanyCode(companyCode).toLowerCase();
+        return Boolean(code) && CONFIRMED_SAME_COMPANY_CODES.has(code);
+      }
+      /** 확인된 코드의 업체정보관리 이름. 확인된 코드가 아니거나 업체정보를 아직 못 읽었으면 "" */
+      function confirmedDirectoryCompanyNameForCode(companyCode) {
+        const code = normalizeCompanyCode(companyCode);
+        if (!isConfirmedSameCompanyCode(code)) return "";
+        const direct = normalizeCompanyName(directoryCompanyNameByCode.get(code));
+        if (direct) return direct;
+        const lower = code.toLowerCase();
+        for (const [k, v] of directoryCompanyNameByCode) {
+          if (normalizeCompanyCode(k).toLowerCase() === lower && normalizeCompanyName(v)) return normalizeCompanyName(v);
+        }
+        if (directoryCompanyNameByCode.size > 0) return "";
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_DIRECTORY_NAME_BY_CODE) || "{}");
+          for (const [k, v] of Object.entries(saved)) {
+            if (normalizeCompanyCode(k).toLowerCase() === lower && normalizeCompanyName(v)) return normalizeCompanyName(v);
+          }
+        } catch (_) {}
+        return "";
+      }
+      /**
+       * 일정·입금 행에 「저장할」 업체명·코드. 확인된 코드만 업체정보관리 이름으로 바꾸고,
+       * 그 밖에는 넘겨받은(저장돼 있던·입력한) 이름을 그대로 쓴다. 코드는 지금처럼 이름으로 찾아 채운다.
+       * (묶어 보기·합계용 이름은 resolveCanonicalCompanyIdentity 를 그대로 쓴다.)
+       */
+      function resolveStoredCompanyIdentity(name, companyCode = "", ctx) {
+        const canonical = resolveCanonicalCompanyIdentity(name, companyCode, ctx);
+        const code = normalizeCompanyCode(canonical.companyCode);
+        if (!code) return canonical;
+        const confirmedName = confirmedDirectoryCompanyNameForCode(code);
+        if (confirmedName) return { company: confirmedName, companyCode: code };
+        const givenName = normalizeCompanyName(applyConfigurableCompanyNameAlias(name));
+        return { company: givenName || canonical.company, companyCode: code };
+      }
+      /**
+       * 표시 직전 통일 — data/onHold/refund 중 「같은 업체」로 확인된 코드의 업체명만
+       * 업체정보관리(company_directory) 이름으로 맞춘다. 그 밖의 코드는 저장된 이름 그대로 둔다.
        */
       function enforceDirectoryCompanyNames() {
         let dirMap = directoryCompanyNameByCode;
@@ -4655,7 +4702,7 @@
           if (!Array.isArray(arr)) return;
           arr.forEach((item) => {
             const c = normalizeCompanyCode(item?.companyCode || item?.code);
-            if (!c) return;
+            if (!c || !isConfirmedSameCompanyCode(c)) return;
             const dn = dirMap.get(c);
             if (dn && normalizeCompanyName(item.company) !== dn) item.company = dn;
           });
@@ -5640,6 +5687,33 @@
           refundRows.push(...localRefundNotOnServer);
           setTimeout(() => queuePaymentsSyncWithRetry(), 500);
         }
+        // 보류·환불 행의 업체명은 일정 표(schedules)에 저장된 이름이 기준이다. 입금 표(payments)에 남은
+        // 다른 이름을 그대로 쓰면 그 이름이 일정으로 되밀려 저장된다(2026-12-18 시험에서 확인).
+        // 일정을 이미 받은 화면이면 같은 건의 일정 쪽 이름을 유지하고, 확인된 코드만 업체정보 이름으로 맞춘다.
+        const storedIdentityByScheduleId = new Map();
+        if (hasLoadedSchedulesFromServer) {
+          [data, onHoldPayments, refundPayments].forEach((arr) => {
+            arr.forEach((item) => {
+              const sid = String(item?.customerScheduleId || "").trim();
+              const name = normalizeCompanyName(item?.company);
+              if (sid && name) {
+                storedIdentityByScheduleId.set(sid, { company: name, companyCode: normalizeCompanyCode(item?.companyCode) });
+              }
+            });
+          });
+        }
+        [holdRows, refundRows].forEach((arr) => {
+          arr.forEach((row) => {
+            if (!row) return;
+            const stored = storedIdentityByScheduleId.get(String(row.customerScheduleId || "").trim());
+            if (stored) {
+              row.company = stored.company;
+              if (stored.companyCode) row.companyCode = stored.companyCode;
+            }
+            const confirmedName = confirmedDirectoryCompanyNameForCode(row.companyCode);
+            if (confirmedName) row.company = confirmedName;
+          });
+        });
         isApplyingRemotePayments = true;
         try {
           data.forEach((item) => {
@@ -5905,7 +5979,10 @@
           }
         }
         // 업체명·코드만 반영(시간·작가 등 다른 필드는 서버 값을 그대로 둔다). 한 번에 20건까지만.
-        for (const patch of identityPatchRows.slice(0, 20)) {
+        // ‼️이 화면이 서버 일정을 한 번도 받기 전이면 건너뛴다 — 브라우저에 남은 옛 캐시의 업체명이
+        //   서버 이름을 덮어쓰는 것을 막는다(받은 뒤에는 로컬=서버라 실제로 바꾼 이름만 올라간다).
+        const identityPatchAllowed = hasLoadedSchedulesFromServer;
+        for (const patch of identityPatchAllowed ? identityPatchRows.slice(0, 20) : []) {
           try {
             await fetch(`${SUPABASE_URL}/rest/v1/schedules?id=eq.${encodeURIComponent(patch.id)}`, {
               method: "PATCH",
@@ -6106,7 +6183,8 @@
           const status = String(row?.status || "").trim();
           const writerName = String(row?.writer_name || "작가미정").trim() || "작가미정";
           const parsedMemo = splitMemoAndTimePreference(row?.memo);
-          const canonicalIdentity = resolveCanonicalCompanyIdentity(
+          // 확인된 코드(지엘·봄해·디와이)만 업체정보 이름으로, 그 밖에는 서버에 저장된 이름 그대로.
+          const canonicalIdentity = resolveStoredCompanyIdentity(
             String(row?.company_name || "").trim(),
             String(row?.code || "").trim(),
             pullScheduleCanonicalCtx
@@ -6160,10 +6238,9 @@
         if (localActiveNotOnServer.length || localHoldNotOnServer.length || localRefundNotOnServer.length) {
           setTimeout(() => queueSchedulesSyncWithRetry(true), 500);
         }
-        // ★ 최종 통일: 업체정보관리(company_directory) 표준명으로 강제 덮어쓰기.
+        // ★ 최종 통일: 「같은 업체」로 확인된 코드만 업체정보관리(company_directory) 이름으로 맞춘다.
         //   in-memory 디렉터리 맵이 이 pull 시점에 비어 있어도(스케줄 pull 이 디렉터리 pull 보다 먼저 와도)
-        //   localStorage 에 저장된 디렉터리 캐시를 직접 읽어 코드별 이름을 확정 → 갈색 바(스케줄 저장→재pull)
-        //   시 옛 이름으로 되돌아가던 깜빡임의 마지막 구멍을 막는다.
+        //   localStorage 에 저장된 디렉터리 캐시를 직접 읽는다. 그 밖의 코드는 서버에 저장된 이름 그대로.
         try {
           let dirMap = directoryCompanyNameByCode;
           if (!dirMap || dirMap.size === 0) {
@@ -6174,7 +6251,7 @@
             [nextActive, nextHold, nextRefund].forEach((arr) => {
               arr.forEach((item) => {
                 const c = normalizeCompanyCode(item?.companyCode || item?.code);
-                if (!c) return;
+                if (!c || !isConfirmedSameCompanyCode(c)) return;
                 const dn = dirMap.get(c);
                 if (dn && normalizeCompanyName(item.company) !== dn) item.company = dn;
               });
@@ -6693,13 +6770,13 @@
         });
         companies.splice(0, companies.length, ...normalized);
         originalSetItem(STORAGE_ADMIN_COMPANIES, JSON.stringify(normalized));
-        // 이미 구워진 스케줄 표시명을 업체정보관리 기준으로 즉시 통일 — 옛 이름 잔재/깜빡임 제거.
+        // 「같은 업체」로 확인된 코드의 스케줄 이름만 업체정보관리 기준으로 맞춘다(그 밖에는 저장된 이름 그대로).
         let directoryRelinked = false;
         [data, onHoldPayments, refundPayments].forEach((arr) => {
           if (!Array.isArray(arr)) return;
           arr.forEach((item) => {
             const code = normalizeCompanyCode(item?.companyCode || item?.code);
-            if (!code) return;
+            if (!code || !isConfirmedSameCompanyCode(code)) return;
             const dirName = directoryCompanyNameByCode.get(code);
             if (dirName && normalizeCompanyName(item?.company) !== dirName) {
               item.company = dirName;
@@ -20121,21 +20198,15 @@ ${folderBtn}
           if (!item) return;
           const code = normalizeCompanyCode(item.companyCode);
           if (code) {
-            const row = companies.find(
-              (c) =>
-                normalizeCompanyCode(c?.code) &&
-                normalizeCompanyCode(c.code).toLowerCase() === code.toLowerCase()
-            );
-            if (row && normalizeCompanyName(row.name)) {
-              const nextName = normalizeCompanyName(row.name);
-              const nextCode = normalizeCompanyCode(row.code);
-              if (item.company !== nextName || normalizeCompanyCode(item.companyCode) !== nextCode) {
-                item.company = nextName;
-                item.companyCode = nextCode;
-                changed = true;
-              }
-              return;
+            // 고유번호가 있는 행: 「같은 업체」로 확인된 코드만 업체정보관리 이름으로 맞춘다.
+            // 그 밖의 코드는 저장된 이름 그대로 — 예전에는 옛 업체 목록(companies 캐시)의 이름으로
+            // 덮어쓰고 저장해, 고유번호만 겹친 다른 업체 이름이 열 때마다 뒤집혔다(2026-12-18).
+            const confirmedName = confirmedDirectoryCompanyNameForCode(code);
+            if (confirmedName && item.company !== confirmedName) {
+              item.company = confirmedName;
+              changed = true;
             }
+            return;
           }
           const gk = getCompanyGroupKey(item.company, item.companyCode);
           if (!gk) return;
@@ -24080,7 +24151,8 @@ ${folderBtn}
           item.timePreference = "exact";
         }
         if (company) {
-          const canonicalIdentity = resolveCanonicalCompanyIdentity(company, item?.companyCode);
+          // 확인된 코드만 업체정보 이름으로, 그 밖에는 입력한 이름 그대로 저장
+          const canonicalIdentity = resolveStoredCompanyIdentity(company, item?.companyCode);
           item.company = canonicalIdentity.company || company;
           item.companyCode = canonicalIdentity.companyCode || item.companyCode || "";
         }
@@ -24976,7 +25048,7 @@ ${folderBtn}
           return false;
         }
 
-        const canonicalIdentity = resolveCanonicalCompanyIdentity(normalizedCompany, "");
+        const canonicalIdentity = resolveStoredCompanyIdentity(normalizedCompany, "");
         const item = {
           customerScheduleId: buildClientUuid(),
           date: pickedDate || new Date().toISOString().slice(0, 10),
@@ -25142,7 +25214,7 @@ ${folderBtn}
               }
             }
             // 2) 정상 스케줄 생성 (submitScheduleFromForm 과 동일 파이프라인)
-            const canonicalIdentity = resolveCanonicalCompanyIdentity(normalizedCompany, "");
+            const canonicalIdentity = resolveStoredCompanyIdentity(normalizedCompany, "");
             const item = {
               customerScheduleId: buildClientUuid(),
               date: pickedDate,
