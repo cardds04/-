@@ -13305,59 +13305,92 @@ ${folderBtn}
           customerCompanies: readStorageArray(STORAGE_CUSTOMER_COMPANIES),
           customers: readStorageArray(STORAGE_CUSTOMERS)
         };
+        // 12-18 사장님 「업체별로 잘 간추려서」 — 촬영비·360도·AI+ 를 업체 한 묶음으로, 현장마다 한 줄.
+        if (aiLoadFailed || tourLoadFailed) { alert("추가금 조회 후 복사해 주세요."); return; }
+        const won = (n) => `${Number(n || 0).toLocaleString("ko-KR")}원`;
+        const man = (n) => (n % 10000 === 0 ? `${n / 10000}만` : Number(n).toLocaleString("ko-KR"));
+        const shortDate = (d) => {
+          const m = String(d || "").trim().match(/(?:^|-)(\d{1,2})-(\d{1,2})$/);
+          return m ? `${Number(m[1])}/${Number(m[2])}` : String(d || "").trim() || "-";
+        };
+        const placeOf = (raw) => {
+          const t = formatReceivedAddressSnippetForUnpaidSummary(String(raw || "").trim());
+          return t && t !== "-" ? t : "";
+        };
         const companyGroups = new Map();
+        const groupOf = (name) => {
+          if (!companyGroups.has(name)) companyGroups.set(name, { sites: [] });
+          return companyGroups.get(name);
+        };
+        const siteBySid = new Map();
         latestUnpaidSummaryRows.forEach((item) => {
-          const dateLabel = formatPaymentSummaryDateLabel(item?.date || item?.paymentDate || "");
           const companyName =
             normalizeCompanyName(
               resolveCanonicalCompanyIdentity(item?.company, item?.companyCode, unpaidSummaryCtx).company || ""
             ) || "-";
-          const receivedAddressRaw = String(item?.place || item?.address || "").trim();
-          const placeSnippet = formatReceivedAddressSnippetForUnpaidSummary(receivedAddressRaw);
           const amountRaw = String(item?.paymentAmount || "").trim() || latestAutoAmountByRow.get(item) || "";
           const amountValue = parseAmountToNumber(amountRaw);
-          const amountText = (amountValue === null ? amountRaw || "-" : `${amountValue.toLocaleString("ko-KR")}원`) +
-            (paymentSuffix(item) ? " " + paymentSuffix(item) : "");
-          if (!companyGroups.has(companyName)) {
-            companyGroups.set(companyName, { rows: [], sum: 0 });
-          }
-          const bucket = companyGroups.get(companyName);
-          bucket.rows.push(`${dateLabel} ${companyName} ${placeSnippet} ${amountText}`);
-          bucket.sum += Math.max(0, Number(amountValue) || 0);
+          const site = {
+            date: String(item?.date || item?.paymentDate || "").trim(),
+            place: placeOf(item?.place || item?.address),
+            hasShoot: true,
+            shoot: Math.max(0, Number(amountValue) || 0),
+            shootText: amountValue === null ? amountRaw : "",
+            tour: 0, ai: 0, note: ""
+          };
+          groupOf(companyName).sites.push(site);
+          const sid = paySid(item);
+          if (sid) siteBySid.set(sid, site);
         });
+        const addExtra = (r, apply) => {
+          const sid = String(r?.sid || "").toLowerCase();
+          let site = sid ? siteBySid.get(sid) : null;
+          if (!site) {
+            site = { date: String(r?.date || "").trim(), place: placeOf(r?.place), hasShoot: false, shoot: 0, shootText: "", tour: 0, ai: 0, note: String(r?.shootNote || "").trim() };
+            groupOf(normalizeCompanyName(r?.company || "") || "-").sites.push(site);
+            if (sid) siteBySid.set(sid, site);
+          }
+          apply(site);
+        };
+        latestTour3dOnlyRows.forEach((r) => addExtra(r, (site) => { site.tour = PAY_TOUR3D_PRICE; }));
+        latestAiUnpaidRows.forEach((r) => addExtra(r, (site) => { site.ai = Number(r.amount) || 0; }));
 
-        const singleCompanyLines = [];
-        const duplicatedCompanyBlocks = [];
-        companyGroups.forEach((info, companyName) => {
-          if (info.rows.length <= 1) {
-            singleCompanyLines.push(info.rows[0]);
+        const siteTotal = (x) => x.shoot + x.tour + x.ai;
+        const sitePieces = (x) => {
+          const head = [shortDate(x.date), x.place].filter(Boolean).join(" ");
+          if (x.hasShoot && !x.tour && !x.ai) {
+            return { head, amount: x.shoot ? won(x.shoot) : x.shootText || "금액 미정", detail: "" };
+          }
+          const parts = [];
+          if (x.hasShoot) parts.push(x.shoot ? `촬영 ${man(x.shoot)}` : `촬영 ${x.shootText || "금액 미정"}`);
+          if (x.tour) parts.push(`360도 ${man(x.tour)}`);
+          if (x.ai) parts.push(x.ai === 150000 ? `AI+숏폼5편 ${man(x.ai)}` : `AI+ ${man(x.ai)}`);
+          const detail = parts.join(" + ") + (!x.hasShoot && x.note ? ` · ${x.note}` : "");
+          return { head, amount: won(siteTotal(x)), detail: ` (${detail})` };
+        };
+        const blocks = [...companyGroups.entries()].map(([name, g]) => {
+          g.sites.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+          return { name, sites: g.sites, sum: g.sites.reduce((n, x) => n + siteTotal(x), 0) };
+        }).sort((a, b) => b.sum - a.sum || a.name.localeCompare(b.name, "ko"));
+        const total = blocks.reduce((n, g) => n + g.sum, 0);
+        const lines = [
+          "[미입금업체 전체요약]",
+          `업체 ${blocks.length}곳 · 총 미수금 ${won(total)}`,
+          `촬영 ${latestUnpaidSummaryRows.length}건 · 360도 ${latestTour3dOnlyRows.length}건 · AI+ ${latestAiUnpaidRows.length}건`,
+          ""
+        ];
+        blocks.forEach((g) => {
+          if (g.sites.length === 1) {
+            const one = sitePieces(g.sites[0]);
+            lines.push(`■ ${g.name} ${one.amount} · ${one.head}${one.detail}`);
             return;
           }
-          duplicatedCompanyBlocks.push(
-            `[동일업체] ${companyName}`,
-            ...info.rows,
-            `합산 ${info.sum.toLocaleString("ko-KR")}원`
-          );
+          lines.push(`■ ${g.name} ${won(g.sum)} (${g.sites.length}건)`);
+          g.sites.forEach((x) => {
+            const piece = sitePieces(x);
+            lines.push(`   ${piece.head} ${piece.amount}${piece.detail}`);
+          });
         });
-
-        const lines = ["[미입금업체 전체요약]", `촬영 ${latestUnpaidSummaryRows.length}건 · 360도 ${latestTour3dOnlyRows.length}건 · AI+ ${latestAiUnpaidRows.length}건`];
-        if (singleCompanyLines.length) {
-          lines.push("", "[한건 미입금 업체]", ...singleCompanyLines);
-        }
-        if (duplicatedCompanyBlocks.length) {
-          lines.push("", "[동일업체 미입금 업체]", ...duplicatedCompanyBlocks);
-        }
-        if (latestTour3dOnlyRows.length) {
-          lines.push("", "[360도 사이트 미입금]",
-            ...latestTour3dOnlyRows.map((r) => `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} ${PAY_TOUR3D_PRICE.toLocaleString("ko-KR")}원`));
-        }
-        if (latestAiUnpaidRows.length) {
-          lines.push("", "[AI+ 설명형 영상 미입금]", ...latestAiUnpaidRows.map(r =>
-            `${formatPaymentSummaryDateLabel(r.date)} ${r.company} ${formatReceivedAddressSnippetForUnpaidSummary(r.place)} 롱폼 1편${r.amount === 150000 ? " + 숏폼 5편" : ""} ${r.amount.toLocaleString("ko-KR")}원`));
-        }
-        const total = [...companyGroups.values()].reduce((n,g)=>n+g.sum,0) + latestTour3dOnlyRows.length*PAY_TOUR3D_PRICE + latestAiUnpaidRows.reduce((n,r)=>n+r.amount,0);
-        if (aiLoadFailed || tourLoadFailed) { alert("추가금 조회 후 복사해 주세요."); return; }
-        lines.push("", "총 미수금 " + total.toLocaleString("ko-KR") + "원");
         const text = lines.join("\n");
         try {
           if (navigator.clipboard && window.isSecureContext) {
@@ -15693,6 +15726,7 @@ ${folderBtn}
               company: normalizeCompanyName(it?.company || t.company || "") || "-",
               place: String(it?.place || t.place || "").trim(),
               rowId: order?.id || t._rowId || "",
+              sid: String(sid || "").toLowerCase(),
               shootNote: other ? other[0] : it ? (it.couponUsed || String(it.paymentAmount || "") === "쿠폰사용" ? "촬영 쿠폰" : it.paymentStatus === "입금완료" ? "촬영비 입금완료" : "촬영비 별도") : (t.schedule_id ? "스케줄 삭제됨 · 확인 필요" : "촬영 없음"),
             });
           };
