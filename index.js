@@ -13308,7 +13308,6 @@ ${folderBtn}
         // 12-18 사장님 「업체별로 잘 간추려서」 — 촬영비·360도·AI+ 를 업체 한 묶음으로, 현장마다 한 줄.
         if (aiLoadFailed || tourLoadFailed) { alert("추가금 조회 후 복사해 주세요."); return; }
         const won = (n) => `${Number(n || 0).toLocaleString("ko-KR")}원`;
-        const man = (n) => (n % 10000 === 0 ? `${n / 10000}만` : Number(n).toLocaleString("ko-KR"));
         const shortDate = (d) => {
           const m = String(d || "").trim().match(/(?:^|-)(\d{1,2})-(\d{1,2})$/);
           return m ? `${Number(m[1])}/${Number(m[2])}` : String(d || "").trim() || "-";
@@ -13334,6 +13333,7 @@ ${folderBtn}
             date: String(item?.date || item?.paymentDate || "").trim(),
             place: placeOf(item?.place || item?.address),
             hasShoot: true,
+            comp: /영상/.test(String(item?.composition || "")) ? (/사진/.test(String(item?.composition || "")) ? "사진영상" : "영상") : "사진",
             shoot: Math.max(0, Number(amountValue) || 0),
             shootText: amountValue === null ? amountRaw : "",
             tour: 0, ai: 0, note: ""
@@ -13356,17 +13356,15 @@ ${folderBtn}
         latestAiUnpaidRows.forEach((r) => addExtra(r, (site) => { site.ai = Number(r.amount) || 0; }));
 
         const siteTotal = (x) => x.shoot + x.tour + x.ai;
-        const sitePieces = (x) => {
-          const head = [shortDate(x.date), x.place].filter(Boolean).join(" ");
-          if (x.hasShoot && !x.tour && !x.ai) {
-            return { head, amount: x.shoot ? won(x.shoot) : x.shootText || "금액 미정", detail: "" };
-          }
-          const parts = [];
-          if (x.hasShoot) parts.push(x.shoot ? `촬영 ${man(x.shoot)}` : `촬영 ${x.shootText || "금액 미정"}`);
-          if (x.tour) parts.push(`360도 ${man(x.tour)}`);
-          if (x.ai) parts.push(x.ai === 150000 ? `AI+숏폼5편 ${man(x.ai)}` : `AI+ ${man(x.ai)}`);
-          const detail = parts.join(" + ") + (!x.hasShoot && x.note ? ` · ${x.note}` : "");
-          return { head, amount: won(siteTotal(x)), detail: ` (${detail})` };
+        // 12-18 사장님 「업체 합계 → 상세내역 → 항목마다 한 줄」
+        const amt = (n) => (n % 10000 === 0 ? `${n / 10000}만원` : won(n));
+        const siteLines = (x) => {
+          const note = !x.hasShoot && x.note && !/입금완료|쿠폰/.test(x.note) ? ` (${x.note})` : "";
+          const out = [`[${[shortDate(x.date), x.place].filter(Boolean).join(" ")}]${note}`];
+          if (x.hasShoot) out.push(`촬영비(${x.comp}) ${x.shoot ? amt(x.shoot) : x.shootText || "금액 미정"}`);
+          if (x.tour) out.push(`360도 사이트 ${amt(x.tour)}`);
+          if (x.ai) out.push(`${x.ai === 150000 ? "AI+숏폼5편" : "AI+"} ${amt(x.ai)}`);
+          return out;
         };
         const blocks = [...companyGroups.entries()].map(([name, g]) => {
           g.sites.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -13379,17 +13377,10 @@ ${folderBtn}
           `촬영 ${latestUnpaidSummaryRows.length}건 · 360도 ${latestTour3dOnlyRows.length}건 · AI+ ${latestAiUnpaidRows.length}건`,
           ""
         ];
-        blocks.forEach((g) => {
-          if (g.sites.length === 1) {
-            const one = sitePieces(g.sites[0]);
-            lines.push(`■ ${g.name} ${one.amount} · ${one.head}${one.detail}`);
-            return;
-          }
-          lines.push(`■ ${g.name} ${won(g.sum)} (${g.sites.length}건)`);
-          g.sites.forEach((x) => {
-            const piece = sitePieces(x);
-            lines.push(`   ${piece.head} ${piece.amount}${piece.detail}`);
-          });
+        blocks.forEach((g, i) => {
+          if (i) lines.push("");
+          lines.push(`${g.name} ${g.sum ? won(g.sum) : "금액 미정"}`, "상세내역");
+          g.sites.forEach((x) => lines.push(...siteLines(x)));
         });
         const text = lines.join("\n");
         try {
