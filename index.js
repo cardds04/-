@@ -18696,7 +18696,10 @@ ${folderBtn}
         }
         if (complete && !row._pending) {
           if (typeof p.result_path === "string" && p.result_path.startsWith("https://mybox.naver.com/share/list?")) {
-            buttons.push(`<a class="btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(p.result_path)}">마이박스 열기 ↗</a>`);
+            // 공유 링크는 소유자에게 업체 루트를 열 수 있어 검수 버튼만 내 파일 주소로 연결한다.
+            const reviewUrl = /^https:\/\/mybox\.naver\.com\/main\/web\/my\?resourceKey=[A-Za-z0-9_%+=-]+$/.test(p.mybox_review_url || "")
+              ? p.mybox_review_url : p.result_path;
+            buttons.push(`<a class="btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(reviewUrl)}">마이박스 열기 ↗</a>`);
             buttons.push(action("copy", "링크 복사"));
           } else if (p.result_path) {
             buttons.push(action("copy", "경로 복사"));
