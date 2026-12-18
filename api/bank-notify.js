@@ -4,7 +4,7 @@
  * 규칙
  *  - 입금이 아니면(출금 등) 저장하지 않는다.
  *  - 입금자명·금액·시각만 저장한다. 계좌번호·잔액은 가린 글(masked)만 남긴다(문구가 바뀌었을 때 고치는 용도).
- *  - 같은 입금이 문자와 앱 알림 두 길로 오면 한 줄로 합친다. 같은 길로 같은 분에 두 번 오면 두 줄(같은 금액을 두 번 보낸 경우).
+ *  - 같은 입금이 문자·농협 앱 알림·문자 앱 알림 여러 길로 와도 한 줄로 합친다. 같은 길로 같은 분에 두 번 오면 두 줄(같은 금액을 두 번 보낸 경우).
  *  - 입금처리는 하지 않는다. 사이트 입금 탭에서 사장님이 확인 버튼을 눌러야 처리된다.
  */
 const crypto = require("crypto");
@@ -61,7 +61,11 @@ module.exports = async (req, res) => {
     res.status(401).json({ ok: false, message: "unauthorized" }); return;
   }
   const src = body.src === "noti" ? "noti" : "sms";
-  const raw = [body.title, body.text].filter(Boolean).join(" ").slice(0, 500);
+  // 알림 제목에 섞여 오는 안 보이는 글자(방향 표시 등)를 걷어 낸다 — 12-18 첫 실제 알림에서 입금자명 앞에 붙어 옴
+  const raw = [body.title, body.text].filter(Boolean).join(" ").replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "").slice(0, 500);
+  // 들어온 길: 문자 / 농협 앱 알림 / 문자 앱이 띄운 알림([Web발신]) — 같은 입금이 세 길로 와도 한 줄
+  const kind = src === "sms" ? "sms" : /\[\s*Web\s*발신\s*\]/i.test(raw) ? "noti_msg" : "noti";
+  const tail = (v) => String(v || "").split(":").pop();
   const p = parseDeposit(raw, body.at);
   if (body.test) { res.status(200).json({ ok: true, status: "test", parsed: { isDeposit: p.isDeposit, amount: p.amount, payer: p.payer, at: p.at } }); return; }
   if (!p.isDeposit || !(p.amount > 0)) { res.status(200).json({ ok: true, status: "ignored" }); return; }
@@ -71,16 +75,17 @@ module.exports = async (req, res) => {
     const q = `${url}/rest/v1/app_state?id=like.bankdep_%25&payload->>amount=eq.${p.amount}&select=id,payload&order=id.desc&limit=40`;
     const near = (await (await fetch(q, { headers: h })).json()) || [];
     const same = (Array.isArray(near) ? near : []).filter((r) => r.payload && r.payload.payer === p.payer && Math.abs(Date.parse(r.payload.at) - Date.parse(p.at)) <= 4 * 60e3);
-    if (same.some((r) => r.payload.srcs && r.payload.srcs[src] === evt)) { res.status(200).json({ ok: true, status: "duplicate" }); return; }
-    const other = same.filter((r) => !(r.payload.srcs && r.payload.srcs[src])).sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
+    // 같은 알림이 다시 뜬 것(글이 완전히 같음 — 잔액까지) → 버림
+    if (body.evt && same.some((r) => Object.values(r.payload.srcs || {}).some((v) => tail(v) === tail(evt)))) { res.status(200).json({ ok: true, status: "duplicate" }); return; }
+    const other = same.filter((r) => !(r.payload.srcs && r.payload.srcs[kind])).sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
     if (other) { // 다른 길(문자↔앱 알림)로 이미 들어온 같은 입금 → 합침
-      const payload = { ...other.payload, srcs: { ...(other.payload.srcs || {}), [src]: evt } };
+      const payload = { ...other.payload, srcs: { ...(other.payload.srcs || {}), [kind]: evt } };
       await fetch(`${url}/rest/v1/app_state?id=eq.${encodeURIComponent(other.id)}`, { method: "PATCH", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ payload }) });
       res.status(200).json({ ok: true, status: "merged" }); return;
     }
     const stamp = new Date(Date.parse(p.at) + 9 * 3600e3).toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
     const id = `bankdep_${stamp}_${crypto.randomBytes(3).toString("hex")}`;
-    const payload = { payer: p.payer, amount: p.amount, at: p.at, src, srcs: { [src]: evt }, masked: maskText(raw), state: "new", receivedAt: new Date().toISOString() };
+    const payload = { payer: p.payer, amount: p.amount, at: p.at, src, srcs: { [kind]: evt }, masked: maskText(raw), state: "new", receivedAt: new Date().toISOString() };
     const up = await fetch(`${url}/rest/v1/app_state`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify([{ id, payload }]) });
     if (!up.ok) { res.status(500).json({ ok: false, message: "save failed" }); return; }
     res.status(200).json({ ok: true, status: "saved", amount: p.amount, payer: p.payer });
