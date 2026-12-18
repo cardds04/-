@@ -18695,7 +18695,12 @@ ${folderBtn}
             p.paid_at ? "ai-paid" : "ai-unpaid"));
         }
         if (complete && !row._pending) {
-          if (p.result_path) buttons.push(action("copy", "경로 복사"));
+          if (typeof p.result_path === "string" && p.result_path.startsWith("https://mybox.naver.com/share/list?")) {
+            buttons.push(`<a class="btn-sm" target="_blank" rel="noopener noreferrer" href="${escapeHtml(p.result_path)}">마이박스 열기 ↗</a>`);
+            buttons.push(action("copy", "링크 복사"));
+          } else if (p.result_path) {
+            buttons.push(action("copy", "경로 복사"));
+          }
           if (p.status === "done") buttons.push(action("deliver", "전달 완료", "primary"));
         }
         const count = complete && p.long_count != null
