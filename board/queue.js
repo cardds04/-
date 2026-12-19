@@ -20,7 +20,7 @@ footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48
 .store{min-width:1080px;display:grid;grid-template-columns:183px minmax(168px,1.15fr) repeat(5,minmax(145px,1fr));background:#f7f9fc;border-top:1px dashed #dde5ef;font-size:11px;color:#526886}
 .store>div{padding:3px 7px;display:flex;align-items:center;gap:6px;overflow:auto;border-left:1px solid #e6ebf1}
 .store>div:first-child{position:sticky;left:0;background:#edf3fa;color:#245182;font-weight:bold;z-index:1}
-.store>div:last-child{grid-column:3/-1}.store .film{padding:2px;flex:0 0 154px}.store .film img{width:27px;height:31px}
+.store>div:last-child{grid-column:2/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:5px;overflow:visible;min-width:0}.store .film{padding:2px;min-width:0}.store .film b{font-size:11px}.store .film b span{color:#365d93}.store .film img{width:27px;height:31px}
 .del{font-size:10px;padding:1px 3px;line-height:14px;color:#aa2c33;background:#fff3f3;border:0;white-space:nowrap}.del:hover{background:#ae2626;color:white}
 .film b{gap:2px}.film b>span{white-space:nowrap}.film:has(.del) b{font-size:11px}
 #trashlog{font-size:12px;color:#9c3434;background:#fff6f2;padding:5px 12px}#trashlog:empty{display:none}
@@ -70,7 +70,7 @@ function film(id,z){
  const label=(video?'MYBOX · ':'YouTube · ')+info
  const icon=folder?link(folder,'<em>MY</em>','MYBOX '+esc(keys.label||'재고')+' 폴더 열기'):''
  const del=keys?.file&&!task&&!x.locked&&(!z||['대기','배정 확인'].includes(state))?'<button class="del" data-remove="'+esc(id)+'" title="MYBOX 휴지통으로 이동">삭제</button>':''
- return `<section class="film"  draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${esc(state)}</span>${del}</b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
+ return `<section class="film"  draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${esc(stock&&!task?x.kind:state)}</span>${del}</b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
 }
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
@@ -90,9 +90,8 @@ function render(){
   if(filter&&!ss.some(([,z])=>z.state===filter))return ''
   const cell=(kind,i)=>'<div>'+ (ss.filter(([,z])=>z.kind===kind&&(!i||z.index===i)).map(([a,z])=>`<div data-target="${esc(a)}">${film(z.id,z)}</div>`).join('')||'<span class="empty">—</span>')+'</div>'
   const reserve=Object.entries(q.reserve||{}).filter(([,x])=>x.origin===c.key)
-  const stockCell=kind=>reserve.filter(([,x])=>x.kind===kind).map(([id])=>film(id)).join('')||'없음'
-  const longs=reserve.filter(([,x])=>x.kind==='롱폼').length
-  const stockRow=`<div class="store"><div>재고　롱 ${longs} · 숏 ${reserve.length-longs}</div><div>${stockCell('롱폼')}</div><div>${stockCell('숏폼')}</div></div>`
+  reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
+  const stockRow=`<div class="store"><div>재고　${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
   return `<div class="row"><div><b>${esc(c.name)}<span>${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>${stockRow}`
  }).join('')
  shelf()
