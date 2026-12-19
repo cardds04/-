@@ -117,16 +117,66 @@ footer input[type=checkbox]{width:20px;height:20px;accent-color:#185dba;cursor:p
  .heldCard .film img,.heldCard .film .no,.heldCard .film.wide img,.heldCard .film.wide>a{width:100%;height:94px}
  .heldCard .film p{font-size:13px}#multiBar{font-size:12px}
 }
+main{container-type:inline-size}
+@container (min-width:1060px){.row{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container (min-width:890px) and (max-width:1059px){.row{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container (min-width:700px) and (max-width:889px){.row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:505px) and (max-width:699px){.row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:504px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+footer,footer.expanded{position:fixed;inset:0 0 0 auto;height:100dvh;max-height:none;width:var(--held-width);padding:14px 12px max(10px,env(safe-area-inset-bottom));background:#f5f8fc;border:0;border-left:1px solid #c9d6e6;box-shadow:-5px 0 18px #132b4910;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+footer>section{gap:7px;flex:none}
+footer>section small{display:none}
+footer #count{color:#173a62;font-weight:800;flex:1;white-space:nowrap;font-size:16px}
+#expandHeld{font-size:12px;padding:6px}
+footer #source,footer #kind,footer input[type=search]{min-width:0;max-width:none;border-color:#cbd9e8;padding:8px;background:white;font-size:13px}
+footer #source{flex:1 1 52%}footer #kind{flex:1 1 30%}footer input[type=search]{flex:1 1 100%}
+footer article,footer.expanded article{margin:12px 0 0;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;scroll-snap-type:none;gap:8px;min-height:100px;max-height:none;overscroll-behavior:contain;flex:1;padding:2px}
+footer.expanded article{grid-template-columns:repeat(2,minmax(0,1fr))}
+footer:not(.expanded) article .film{min-width:0;flex-wrap:nowrap;gap:9px;padding:8px;min-height:116px}
+footer:not(.expanded) article .film img,footer:not(.expanded) article .film .no{width:72px;height:110px}
+footer:not(.expanded) article .film.wide>a,footer:not(.expanded) article .film.wide img{width:100px;flex:none;object-fit:contain}
+footer:not(.expanded) article .film>div{min-width:0}
+footer:not(.expanded) article .film p{font-size:15px}
+footer:not(.expanded) article .film b{font-size:13px}
+#drawer,#shut{display:none}
+#notice{position:sticky;top:4px;z-index:12;display:flex;align-items:center;gap:6px;background:#fff8ea;box-shadow:0 2px 8px #25385515;padding:7px 10px;border-radius:8px}
+#notice:has(#note:empty):has(#cancel[hidden]):has(#commit[hidden]){display:none}
+#notice #note{margin:0 auto 0 0;overflow-wrap:anywhere}
+#notice button{flex:none}
+@media(max-width:940px){
+ footer,footer.expanded{width:min(96vw,550px);box-shadow:-6px 0 30px #152d4940}
+ footer:not(.opened){display:none}
+ #drawer{display:block;position:fixed;right:0;top:43%;z-index:85;writing-mode:vertical-rl;background:#173e69;color:white;padding:12px 6px;border:0;border-radius:9px 0 0 9px}
+ #shut{display:block;padding:6px 8px}
+ #notice{flex-wrap:wrap}
+}
+@media(max-width:400px){footer #count{font-size:14px}#expandHeld{font-size:11px}}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
-<div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><main></main>
-<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input type="search" placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article></footer>
+<div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
+<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input type="search" placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
 <dialog id="batch"><form><strong>전체시간재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
 ${['숏폼','롱폼'].map((k,i)=>`<fieldset><label class="check"><input type="checkbox" name="on${i}" checked>${k}</label><label>시작 시각<input name="at${i}" type="time" value="${i?'06:00':'08:00'}"></label><label>간격 (시간)<input name="gap${i}" type="number" step="0.5" min="0.5" max="24" value="${i?12:2}"></label></fieldset>`).join('')}
 <small>채널별 남은 칸을 시간순으로 재배치합니다. 트로트는 두 형식을 함께 옮기며 둘 다 선택하면 롱폼 기준입니다. 지난 시각·고정 칸은 건너뜁니다.</small><div id="result" role="status"></div><div class="buttons"><button id="closeBatch" type="button">취소</button><button class="addTime">일괄 적용</button></div></form></dialog>
 <dialog id="reviewHeld"><strong></strong><p>아래 보류 영상과 연결된 썸네일을 MYBOX 휴지통으로 옮깁니다. 다른 채널에서 선택한 영상도 목록에 포함됩니다.</p><ol></ol><div role="alert"></div><div class="buttons"><button id="keepHeld">취소</button><button id="confirmHeld" class="danger">휴지통으로 이동</button></div></dialog>`
-new ResizeObserver(()=>{document.getElementById('dash-root').style.paddingBottom=(el('footer').offsetHeight+30)+'px'}).observe(el('footer'))
+const smallScreen=matchMedia('(max-width:940px)')
+function layoutHeld(){
+ const page=document.getElementById('dash-root')
+ const width=el('footer').classList.contains('expanded')?'clamp(525px,39vw,700px)':'clamp(316px,23vw,380px)'
+ host.style.setProperty('--held-width',width)
+ page.style.maxWidth=smallScreen.matches?'1280px':'none'
+ page.style.paddingRight=smallScreen.matches?'30px':'calc('+width+' + 14px)'
+}
+function showHeld(open){
+ el('footer').classList.toggle('opened',open)
+ el('#drawer').setAttribute('aria-expanded',open)
+}
+el('#drawer').onclick=()=>showHeld(true)
+el('#shut').onclick=()=>showHeld(false)
+smallScreen.addEventListener('change',()=>{showHeld(false);layoutHeld()})
+root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!root.querySelector('dialog[open]'))showHeld(false)})
+layoutHeld()
 const note=t=>el('#note').textContent=t
 async function api(body){
  const r=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token:localStorage.getItem('gb_admin_token')})})
@@ -383,7 +433,7 @@ el('#commit').onclick=el('#save').onclick=async()=>{
 for(const n of root.querySelectorAll('footer select,footer input[type=search]'))n.oninput=()=>{only=false;shelf();el('article').scrollTop=0}
 function toggleHeld(open){
  expanded=open;only=false
- el('footer').classList.toggle('expanded',open)
+ el('footer').classList.toggle('expanded',open);layoutHeld()
  el('#expandHeld').setAttribute('aria-expanded',open)
  el('#expandHeld').textContent=open?'▾ 접기':'▦ 모아보기 · 선택 삭제'
  el('#multiBar').hidden=!open
@@ -408,7 +458,7 @@ el('#onlyChecked').onclick=()=>{only=!only;shelf();el('article').scrollTop=0}
 el('#keepHeld').onclick=()=>review.close()
 el('#bulkRemove').onclick=()=>{
  if(!selected.size||busy)return
- if(moves.length){note('시간 배치를 먼저 저장해 주세요.');return}
+ if(moves.length){showHeld(false);note('시간 배치를 먼저 저장해 주세요.');return}
  version++
  el('#reviewHeld strong').textContent='보류 영상 '+selected.size+'편을 삭제할까요?'
  el('#reviewHeld ol').innerHTML=[...selected.keys()].map(id=>{
@@ -429,7 +479,7 @@ el('#confirmHeld').onclick=async()=>{
   const j=await api({action:'queue_trash',rev:q.rev,held})
   q.rev=j.rev;q.trash??={}
   for(const {id} of held)q.trash[id]={state:'삭제 대기',title:q.items[id].title}
-  selected.clear();only=false;review.close();render()
+  selected.clear();only=false;review.close();showHeld(false);render()
   note(held.length+'편 삭제 요청 완료 · MYBOX 처리 대기')
  }catch(err){el('#reviewHeld [role=alert]').textContent=err.message}
  finally{busy=false;el('#confirmHeld').disabled=el('#keepHeld').disabled=false;bulkState()}
@@ -477,7 +527,7 @@ el('#cancel').onclick=()=>{reset();note('')}
 root.addEventListener('click',e=>{
  if(busy)return
  const id=e.target.dataset.pick,t=e.target.closest('[data-hour]')?.dataset.hour
- if(id){if(expanded)toggleHeld(false);choose(id,dayOf(e.target))}
+ if(id){const from=dayOf(e.target);if(expanded)toggleHeld(false);showHeld(false);choose(id,from)}
  else if(t&&drag)place(e.target.closest('[data-target]'))
  else if(t)openTime(dayOf(e.target),null,t)
 })
