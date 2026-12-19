@@ -58,6 +58,30 @@ module.exports = async (req, res) => {
     const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
     const action = norm(body.action) || "get";
 
+    if (action === "queue_save") {
+      const move = require('../board/order.js');
+      const endpoint = url + '/rest/v1/app_state?id=eq.board_ds_queue';
+      if (!/^[a-f0-9]{32}$/.test(body.rev) || !Array.isArray(body.moves) || !body.moves.length || body.moves.length>100)
+        return res.status(400).json({ok:false,error:'순서 변경 요청을 확인해 주세요.'});
+      const r = await fetch(endpoint+'&select=payload',{headers:h});
+      if(!r.ok) throw Error('대기열 조회 실패');
+      const q=(await r.json())[0]?.payload;
+      const conflict=()=>res.status(409).json({ok:false,error:'현황판이 바뀌었습니다. 새로고침 후 다시 옮겨 주세요.'});
+      if(!q||q.rev!==body.rev||q.day!==new Date(Date.now()+32400000).toISOString().slice(0,10))return conflict();
+      try {
+        for(const [id,target] of body.moves){
+          if(typeof id!=='string'||typeof target!=='string'||(target!=='held'&&!Object.hasOwn(q.slots,target)))throw Error();
+          move(q,id,target);
+        }
+      } catch(e){return res.status(400).json({ok:false,error:'배정할 수 없는 칸입니다.'});}
+      q.rev=require('crypto').randomBytes(16).toString('hex');
+      q.editedAt=new Date().toISOString();
+      const w=await fetch(endpoint+'&payload->>rev=eq.'+body.rev+'&select=id',{method:'PATCH',headers:{...h,Prefer:'return=representation'},body:JSON.stringify({payload:q})});
+      if(!w.ok)throw Error('저장 실패');
+      if(!(await w.json()).length)return conflict();
+      return res.status(200).json({ok:true,rev:q.rev});
+    }
+
     if (action === "get") {
       const names = (Array.isArray(body.names) ? body.names : []).map(norm).filter((n) => NAME_RE.test(n)).slice(0, 40);
       if (!names.length) {

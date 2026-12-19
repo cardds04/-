@@ -1,0 +1,111 @@
+(()=>{
+const host=document.querySelector('#publish-grid'),root=host.attachShadow({mode:'open'})
+const el=x=>root.querySelector(x),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),won=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ko-KR')+'원':'미집계',norm=t=>String(t).replace(/\s/g,'')
+let q,moves=[],drag='',filter='',busy=false,last=0,version=0
+root.innerHTML=`<style>
+:host{display:block;margin:12px 0 28px;color:#1a304a;font:13px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+*{box-sizing:border-box}header,nav,footer section,article,.film,.summary{display:flex;align-items:center;gap:8px}
+header{background:#132941;color:white;padding:10px 14px;border-radius:12px 12px 0 0;flex-wrap:wrap}strong{font-size:18px}small{font-size:11px;color:#60728a}header small{color:#bfd0e3}button,input,select{font:inherit;border:1px solid #dce3ed;border-radius:6px;background:white;padding:5px 9px;color:inherit}button{cursor:pointer;font-weight:650}button:disabled{opacity:.58;cursor:default}header button{color:#172a42}#save{background:#3279f7;color:white;border-color:#3279f7}.end{margin-left:auto}
+nav,.summary{background:white;padding:8px 12px;flex-wrap:wrap}nav button{border:0;background:#eff3f9}.on{color:white;background:#244974}#note{color:#ac400b}.summary{border-bottom:1px solid #e4eaf3;gap:16px}.summary b{color:#12674b;font-size:17px}
+main{overflow:auto;border:1px solid #dce3ed;background:white;border-radius:0 0 10px 10px}
+.row{display:grid;grid-template-columns:183px minmax(168px,1.15fr) repeat(5,minmax(145px,1fr));min-width:1080px;border-top:1px solid #e6ebf1}
+.row:first-child{background:#eff4fa;color:#576d84;border:0;font-weight:700}
+.row>div{padding:5px 7px;border-left:1px solid #e6ebf1;min-width:0;display:grid;gap:3px;align-content:center}
+.row>div:first-child{position:sticky;left:0;background:#f6f9fd;z-index:1;border-left:0}.row>div:nth-child(2){background:#f4f8ff}
+.row b{display:flex;justify-content:space-between;align-items:center}.row b span{font-size:11px}.yes,.ok{color:#087a54}.bad{color:#c2312a}.wait{color:#225dc5}.muted{color:#748397}
+[data-target]{min-width:0}.film{min-width:0;gap:5px;border-radius:5px;background:#fff;line-height:1.35}.film[draggable=true]{cursor:grab}.film img,.no{width:34px;height:39px;object-fit:cover;border-radius:4px;flex:none}.no{background:#edf1f6;color:#62728a;font-size:10px;text-align:center;padding-top:5px}.film div{min-width:0;flex:1}.film b{font-size:12px}.film p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px 0 0;font-size:12px}.film a{color:inherit;text-decoration:none}.over{outline:2px solid #3282fe;outline-offset:-2px}.empty{color:#aab4c1;text-align:center}.money{display:flex;justify-content:space-between;gap:6px;font-size:11px}
+footer{position:fixed;bottom:0;left:0;right:0;background:white;box-shadow:0 -5px 24px #12294718;z-index:90;padding:8px max(12px,calc(50vw - 620px)) 10px;border-top:1px solid #c9d5e6}
+footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48px}article .film b{font-size:11px}article .film{flex:0 0 206px;padding:4px;border:1px solid #dce3ed}input{width:128px}table{border-collapse:collapse;width:100%;background:white}td,th{text-align:right;padding:6px 12px;border-bottom:1px solid #e6ebf1}th:first-child,td:first-child{text-align:left}th,tfoot{background:#eef4fa;font-weight:bold}
+@media(max-width:680px){footer small{display:none}.row{grid-template-columns:135px 170px repeat(5,148px)}.row b{font-size:12px}footer section{gap:3px}footer input{width:85px}footer select{max-width:96px}.summary{gap:6px}td,th{padding:5px;font-size:11px}}
+</style>
+<header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="save" disabled>순서 저장</button></header>
+<div class="summary"></div><div id="accounts" hidden></div><nav></nav><main></main>
+<footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>영상을 끌어 칸에 놓으세요. 보류분은 배정 후 게시 가능 여부를 확인합니다.</small><span class="end" id="note"></span></section><article></article></footer>`
+document.getElementById('dash-root').style.paddingBottom='160px'
+const note=t=>el('#note').textContent=t
+async function api(body){
+ const r=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token:localStorage.getItem('gb_admin_token')})})
+ const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'현황판 오류');return j
+}
+function finances(){
+ const records=window.dash.data('revenue').data||[], y=window.dash.data('ypp').data||[]
+ const latest=new Map()
+ for(const r of records)if(r.uc&&r.ok!==false&&(!latest.has(r.uc)||r.read_at>latest.get(r.uc).read_at))latest.set(r.uc,r)
+ const data=[...latest.values()],month=data.map(r=>r.month).sort().pop(),day=data.map(r=>r.last_day).sort().pop()
+ const valid=data.filter(r=>r.month===month&&Number.isFinite(r.month_total)),daily=data.filter(r=>r.last_day===day&&Number.isFinite(r.last_day_amount))
+ const sum=(arr,key)=>arr.length?won(arr.reduce((n,r)=>n+r[key],0)):'미집계'
+ const total=sum(valid,'month_total'),today=sum(daily,'last_day_amount')
+ const accounts=q.channels.map(c=>{
+  const row=y.filter(r=>r.key===c.key).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]
+  const rev=data.find(r=>norm(r.channel)===norm(c.name))
+  return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,daily:rev?.last_day===day?rev?.last_day_amount:null}
+ })
+ el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익　<b>${total}</b></span><span>${esc(day||'최근 집계일')} 하루　<b>${today}</b></span><small>승인 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 금액 집계 ${valid.length}개</small><button class="end">계정별 수익 ▾</button>`
+ el('.summary button').onclick=()=>el('#accounts').hidden=!el('#accounts').hidden
+ el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>수익화 상태</th><th>확인일</th><th>월 누적</th><th>최근 하루</th></tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td><td>${won(c.daily)}</td></tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td><td>${today}</td></tr></tfoot></table>`
+ return accounts
+}
+function film(id,z){
+ const x=q.items[id],state=z?.state||'보류',can=!z||['대기','미준비','배정 확인'].includes(state)
+ const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
+ const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='미준비'?'muted':'bad'
+ const t=z?(z.actual||z.time):name+' · '+x.kind
+ const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
+ return `<section class="film" draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${x?.thumb?.startsWith('data:image/jpeg;base64,')?'<img draggable="false" alt="" src="'+esc(x.thumb)+'">':x?'<span class="no">썸네일<br>미준비</span>':''}<div><b>${esc(t)}<span class="${color}">${state}</span></b><p>${/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(z?.url)?'<a target="_blank" rel="noopener" href="'+esc(z.url)+'">'+esc(x?.title||z.number)+' ↗</a>':esc(x?.title||z?.number||'비어 있음')}</p></div></section>`
+}
+function shelf(){
+ const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
+ const all=Object.entries(q.items).filter(([id])=>!used.has(id))
+ const rows=all.filter(([,x])=>(!f||x.origin===f)&&(!g||x.kind===g)&&(x.title+' '+x.number).includes(s))
+ el('#count').textContent='보류 재고 '+rows.length+(rows.length===all.length?'':' / '+all.length)
+ el('article').innerHTML=rows.map(([id])=>film(id)).join('')||'표시할 재고가 없습니다.'
+}
+function render(){
+ const list=Object.values(q.slots),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
+ el('#day').textContent=q.day+'　'+q.channels.length+'채널 · '+list.length+'편'
+ el('#save').disabled=!moves.length||busy
+ el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">성공은 실제 시각 · 나머지는 예정 시각</small>'
+ el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
+  const ss=Object.entries(q.slots).filter(([,z])=>z.key===c.key)
+  if(filter&&!ss.some(([,z])=>z.state===filter))return ''
+  const cell=(kind,i)=>'<div>'+ (ss.filter(([,z])=>z.kind===kind&&(!i||z.index===i)).map(([a,z])=>`<div data-target="${esc(a)}">${film(z.id,z)}</div>`).join('')||'<span class="empty">—</span>')+'</div>'
+  return `<div class="row"><div><b>${esc(c.name)}<span>${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>`
+ }).join('')
+ shelf()
+}
+async function load(force=false){
+ if(busy||drag||!localStorage.getItem('gb_admin_token')||!document.querySelector('#login').hidden)return
+ if(moves.length&&(!force||!confirm('저장하지 않은 배치를 취소할까요?')))return
+ const v=++version
+ try{
+  const j=await api({action:'get',names:['queue']})
+  if(v!==version||drag||!force&&moves.length)return
+  q=j.data.queue;if(!q)throw Error('오늘 편성을 기다리는 중입니다.')
+  moves=[];last=Date.now()
+  if(el('#source').options.length===1)for(const c of q.channels)el('#source').add(new Option(c.name,c.key))
+  render();note('')
+ }catch(e){note(e.message)}
+}
+el('nav').onclick=e=>{if(e.target.dataset.filter!==undefined){filter=e.target.dataset.filter;render()}}
+el('#reload').onclick=()=>load(true)
+el('#save').onclick=async()=>{
+ if(busy||!moves.length)return
+ busy=true;version++;el('#save').disabled=true
+ try{const j=await api({action:'queue_save',rev:q.rev,moves});q.rev=j.rev;moves=[];note('저장 완료')}catch(e){note(e.message)}finally{busy=false;el('#save').disabled=!moves.length}
+}
+for(const n of root.querySelectorAll('select,input'))n.oninput=shelf
+root.addEventListener('dragstart',e=>{if(busy)return e.preventDefault();drag=e.target.closest('.film')?.dataset.id;e.dataTransfer.setData('text/plain',drag)})
+const clear=()=>root.querySelectorAll('.over').forEach(e=>e.classList.remove('over'))
+root.addEventListener('dragover',e=>{const t=e.target.closest('[data-target]');if(t&&drag){e.preventDefault();clear();t.classList.add('over')}})
+root.addEventListener('dragend',()=>{drag='';clear()})
+root.addEventListener('drop',e=>{
+ const t=e.target.closest('[data-target]')?.dataset.target
+ if(!drag||!t)return
+ e.preventDefault();clear()
+ try{moveVideo(q,drag,t);moves.push([drag,t]);version++;render();note('변경 '+moves.length+'건 · 순서 저장 필요')}catch(err){note(err.message)}
+ drag=''
+})
+window.dash.onData(()=>{if(!last)load();else if(q&&!drag&&!moves.length)render()})
+document.querySelector('#site-reload').addEventListener('click',()=>load(true))
+setInterval(()=>{if(!document.hidden)load()},60000);load()
+})()
