@@ -56,7 +56,7 @@ moveVideo.timeSlot=function(q,action,key,kind,time){
  return ids[0]
 }
 
-moveVideo.editable=(q,z)=>!!z&&['대기','미준비','배정 확인'].includes(z.state)&&!q.trash?.[z.id]&&!(z.key==='uri_insaeng'&&q.items[z.id]?.title==='급식비')
+moveVideo.editable=(q,z)=>!!z&&['대기','미준비','배정 확인'].includes(z.state)&&!q.trash?.[z.id]
 moveVideo.retime=function(q,changes){
  if(!changes||typeof changes!=='object'||Array.isArray(changes))throw Error('시간 변경 오류')
  const now=new Date(Date.now()+32400000).toISOString()
@@ -69,7 +69,6 @@ moveVideo.retime=function(q,changes){
   if(z.key==='life_geureochi'&&group.length!==2)throw Error('트로트 짝을 확인해 주세요.')
   for(const s of group){
    if(!moveVideo.editable(q,s)||patch.has(s)&&patch.get(s)!==time)throw Error('트로트 가로·세로를 함께 옮길 수 없습니다.')
-   if(s.earliest&&(Date.parse(q.day+'T'+time+':59+09:00')<Date.parse(s.earliest)))throw Error('직전 게시와 간격을 확인해 주세요.')
    patch.set(s,time)
   }
  }

@@ -427,7 +427,7 @@ function openTime(d,channel,id,incoming=null){
  const day=days[d],z=day.slots[id],key=z?.key||channel,pair=key==='life_geureochi'
  form.dataset.key=key;form.dataset.day=d;form.dataset.id=id||''
  el('dialog strong').textContent=day.channels.find(c=>c.key===key).name+(z?' · 시간 수정':' · 시간 추가')
- el('#dateHint').textContent=labels[d]+' '+day.day+' · 한국 시간'+(pair?' · 가로와 세로 동시 배치':'')+' · 기존 게시 간격 유지'
+ el('#dateHint').textContent=labels[d]+' '+day.day+' · 한국 시간'+(pair?' · 가로와 세로 동시 배치':'')+' · 저장한 시각대로 게시'
  form.elements.format.disabled=pair||!!z||!!incoming
  form.elements.format.parentElement.hidden=pair
  form.elements.format.value=z?.kind||(q.items[drag]||q.reserve?.[drag])?.kind||'숏폼'
@@ -497,7 +497,7 @@ function previewBatch(){
      while(minute<1440){
       time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
       minute+=gap
-      if(day.day+'T'+time>now.slice(0,16)&&!group.some(([,s])=>fixed(s)&&s.time===time)&&(!z.earliest||Date.parse(day.day+'T'+time+':59+09:00')>=Date.parse(z.earliest)))break
+      if(day.day+'T'+time>now.slice(0,16)&&!group.some(([,s])=>fixed(s)&&s.time===time))break
       time=null
      }
      if(!time){kept+=mix?2:1;continue}
