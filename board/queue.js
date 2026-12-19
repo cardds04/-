@@ -17,9 +17,17 @@ main{overflow:auto;border:1px solid #dce3ed;background:white;border-radius:0 0 1
 footer{position:fixed;bottom:0;left:0;right:0;background:white;box-shadow:0 -5px 24px #12294718;z-index:90;padding:8px max(12px,calc(50vw - 620px)) 10px;border-top:1px solid #c9d5e6}
 footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48px}article .film b{font-size:11px}article .film{flex:0 0 206px;padding:4px;border:1px solid #dce3ed}input{width:128px}table{border-collapse:collapse;width:100%;background:white}td,th{text-align:right;padding:6px 12px;border-bottom:1px solid #e6ebf1}th:first-child,td:first-child{text-align:left}th,tfoot{background:#eef4fa;font-weight:bold}
 @media(max-width:680px){footer small{display:none}.row{grid-template-columns:135px 170px repeat(5,148px)}.row b{font-size:12px}footer section{gap:3px}footer input{width:85px}footer select{max-width:96px}.summary{gap:6px}td,th{padding:5px;font-size:11px}}
+.store{min-width:1080px;display:grid;grid-template-columns:183px minmax(168px,1.15fr) repeat(5,minmax(145px,1fr));background:#f7f9fc;border-top:1px dashed #dde5ef;font-size:11px;color:#526886}
+.store>div{padding:3px 7px;display:flex;align-items:center;gap:6px;overflow:auto;border-left:1px solid #e6ebf1}
+.store>div:first-child{position:sticky;left:0;background:#edf3fa;color:#245182;font-weight:bold;z-index:1}
+.store>div:last-child{grid-column:3/-1}.store .film{padding:2px;flex:0 0 154px}.store .film img{width:27px;height:31px}
+.del{font-size:10px;padding:1px 3px;line-height:14px;color:#aa2c33;background:#fff3f3;border:0;white-space:nowrap}.del:hover{background:#ae2626;color:white}
+.film b{gap:2px}.film b>span{white-space:nowrap}.film:has(.del) b{font-size:11px}
+#trashlog{font-size:12px;color:#9c3434;background:#fff6f2;padding:5px 12px}#trashlog:empty{display:none}
+@media(max-width:680px){.store{grid-template-columns:135px 170px repeat(5,148px)}}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="save" disabled>순서 저장</button></header>
-<div class="summary"></div><div id="accounts" hidden></div><nav></nav><main></main>
+<div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><main></main>
 <footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>영상을 끌어 칸에 놓으세요. 보류분은 배정 후 게시 가능 여부를 확인합니다.</small><span class="end" id="note"></span></section><article></article></footer>`
 document.getElementById('dash-root').style.paddingBottom='160px'
 const note=t=>el('#note').textContent=t
@@ -46,10 +54,10 @@ function finances(){
  return accounts
 }
 function film(id,z){
- const x=q.items[id],state=z?.state||'보류',can=!z||['대기','미준비','배정 확인'].includes(state)
+ const stock=q.reserve?.[id],x=q.items[id]||stock,task=q.trash?.[id],state=task?.state||z?.state||(stock?'재고':'보류'),can=!task&&!stock&&(!z||['대기','미준비','배정 확인'].includes(state))
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='미준비'?'muted':'bad'
- const t=z?(z.actual||z.time):name+' · '+x.kind[0]
+ const t=stock?x.day.slice(5).replace('-','/'):z?(z.actual||z.time):name.slice(0,6)+' · '+x.kind[0]
  const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
  const keys=x?.box
  const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_=-]{8,180}$/.test(k)
@@ -61,7 +69,8 @@ function film(id,z){
  const title=esc(x?.title||z?.number||'비어 있음')
  const label=(video?'MYBOX · ':'YouTube · ')+info
  const icon=folder?link(folder,'<em>MY</em>','MYBOX '+esc(keys.label||'재고')+' 폴더 열기'):''
- return `<section class="film" draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${state}</span></b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
+ const del=keys?.file&&!task&&!x.locked&&(!z||['대기','배정 확인'].includes(state))?'<button class="del" data-remove="'+esc(id)+'" title="MYBOX 휴지통으로 이동">삭제</button>':''
+ return `<section class="film"  draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${esc(state)}</span>${del}</b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
 }
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
@@ -71,6 +80,7 @@ function shelf(){
  el('article').innerHTML=rows.map(([id])=>film(id)).join('')||'표시할 재고가 없습니다.'
 }
 function render(){
+ el('#trashlog').textContent=Object.values(q.trash||{}).filter(v=>v.state!=='삭제 완료').map(v=>v.title+' · '+v.state).join('　')
  const list=Object.values(q.slots),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
  el('#day').textContent=q.day+'　'+q.channels.length+'채널 · '+list.length+'편'
  el('#save').disabled=!moves.length||busy
@@ -79,7 +89,11 @@ function render(){
   const ss=Object.entries(q.slots).filter(([,z])=>z.key===c.key)
   if(filter&&!ss.some(([,z])=>z.state===filter))return ''
   const cell=(kind,i)=>'<div>'+ (ss.filter(([,z])=>z.kind===kind&&(!i||z.index===i)).map(([a,z])=>`<div data-target="${esc(a)}">${film(z.id,z)}</div>`).join('')||'<span class="empty">—</span>')+'</div>'
-  return `<div class="row"><div><b>${esc(c.name)}<span>${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>`
+  const reserve=Object.entries(q.reserve||{}).filter(([,x])=>x.origin===c.key)
+  const stockCell=kind=>reserve.filter(([,x])=>x.kind===kind).map(([id])=>film(id)).join('')||'없음'
+  const longs=reserve.filter(([,x])=>x.kind==='롱폼').length
+  const stockRow=`<div class="store"><div>재고　롱 ${longs} · 숏 ${reserve.length-longs}</div><div>${stockCell('롱폼')}</div><div>${stockCell('숏폼')}</div></div>`
+  return `<div class="row"><div><b>${esc(c.name)}<span>${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>${stockRow}`
  }).join('')
  shelf()
 }
@@ -96,6 +110,20 @@ async function load(force=false){
   render();note('')
  }catch(e){note(e.message)}
 }
+root.addEventListener('click',async e=>{
+ const id=e.target.dataset.remove
+ if(!id||busy)return
+ if(moves.length){note('순서를 먼저 저장해 주세요.');return}
+ const x=q.items[id]||q.reserve?.[id]
+ if(!x?.box?.file||!confirm('〈'+x.title+'〉을 재고에서 삭제할까요?\nMYBOX '+x.box.label+'의 영상과 연결된 썸네일이 있으면 함께 휴지통으로 옮깁니다.\n다음 현황판 동기화 때 처리됩니다.'))return
+ busy=true;version++
+ try{
+  const j=await api({action:'queue_trash',rev:q.rev,id,file:x.box.file})
+  q.rev=j.rev;q.trash??={};q.trash[id]={title:x.title,state:'삭제 대기'}
+  const slot=Object.values(q.slots).find(v=>v.id===id);if(slot)slot.state='삭제 대기'
+  render();note('삭제 요청 저장 완료')
+ }catch(err){note(err.message)}finally{busy=false}
+})
 el('nav').onclick=e=>{if(e.target.dataset.filter!==undefined){filter=e.target.dataset.filter;render()}}
 el('#reload').onclick=()=>load(true)
 el('#save').onclick=async()=>{

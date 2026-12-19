@@ -58,10 +58,11 @@ module.exports = async (req, res) => {
     const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
     const action = norm(body.action) || "get";
 
-    if (action === "queue_save") {
+    if (action === "queue_save" || action === "queue_trash") {
+      const trash=action==="queue_trash";
       const move = require('../board/order.js');
       const endpoint = url + '/rest/v1/app_state?id=eq.board_ds_queue';
-      if (!/^[a-f0-9]{32}$/.test(body.rev) || !Array.isArray(body.moves) || !body.moves.length || body.moves.length>100)
+      if (!/^[a-f0-9]{32}$/.test(body.rev) || (!trash && (!Array.isArray(body.moves) || !body.moves.length || body.moves.length>100)))
         return res.status(400).json({ok:false,error:'순서 변경 요청을 확인해 주세요.'});
       const r = await fetch(endpoint+'&select=payload',{headers:h});
       if(!r.ok) throw Error('대기열 조회 실패');
@@ -69,7 +70,16 @@ module.exports = async (req, res) => {
       const conflict=()=>res.status(409).json({ok:false,error:'현황판이 바뀌었습니다. 새로고침 후 다시 옮겨 주세요.'});
       if(!q||q.rev!==body.rev||q.day!==new Date(Date.now()+32400000).toISOString().slice(0,10))return conflict();
       try {
-        for(const [id,target] of body.moves){
+        if(trash){
+          const id=body.id;
+          if(typeof id!=='string'||!/^([0-9a-f]{64}|h[0-9a-f]{24})$/.test(id))throw Error();
+          const x=q.items[id]||q.reserve?.[id], z=Object.values(q.slots).find(v=>v.id===id);
+          if(!x?.box?.file||x.box.file!==body.file||q.trash?.[id]||x.locked||(z&&!['대기','배정 확인'].includes(z.state)))throw Error();
+          q.trash??={};
+          q.trash[id]={state:'삭제 대기',at:new Date().toISOString(),file:x.box.file,dir:x.box.dir,title:x.title};
+          if(z)z.state='삭제 대기';
+        }else for(const [id,target] of body.moves){
+          if(q.trash?.[id])throw Error();
           if(typeof id!=='string'||typeof target!=='string'||(target!=='held'&&!Object.hasOwn(q.slots,target)))throw Error();
           move(q,id,target);
         }
