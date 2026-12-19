@@ -74,6 +74,8 @@ dialog::backdrop{background:#102a4666}dialog form{display:grid;gap:14px}dialog l
 dialog input,dialog select{width:100%;font-size:17px;padding:10px}dialog small{font-size:13px;line-height:1.55}
 dialog .buttons{display:flex;justify-content:flex-end;gap:8px}dialog #warning{color:#b13d20;font-size:13px}
 main .row>div.daybar{grid-column:1/-1;display:flex;align-items:center;background:#f0f6ff;color:#224d7c;border-radius:7px;padding:5px 9px;flex-wrap:wrap;font-weight:700}
+main .row.todayOnly{border-radius:12px;border-bottom:1px solid #cfdae9;margin-bottom:14px}
+main .daybar .futureToggle{font-size:13px;padding:5px 9px;color:#254870;background:white;border:1px solid #c5d5e9;white-space:nowrap}
 main .daybar .addTime{margin-left:auto;font-size:13px;padding:5px 9px}
 .daybar small{font-size:13px}.hour:not(:disabled):hover{border-color:#3465c4;background:#dbedff}
 #batchOpen{background:#e1f3ff;color:#103c68}
@@ -352,28 +354,43 @@ function historyList(){
 el('#showHistory').onclick=()=>{historyList();el('#history').showModal()}
 el('#closeHistory').onclick=()=>el('#history').close()
 el('#historyFilter').onchange=historyList
+const futureChannels=new Set()
+let visibleDay=''
+el('main').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-future]')
+ if(!btn||busy)return
+ const key=btn.dataset.future
+ if(futureChannels.has(key))futureChannels.delete(key)
+ else futureChannels.add(key)
+ render()
+ if(drag)choose(drag)
+ root.querySelector('[data-future="'+CSS.escape(key)+'"]')?.focus({preventScroll:true})
+})
 function render(){
+ if(visibleDay!==q.day){visibleDay=q.day;futureChannels.clear()}
  if(el('#history').open)historyList()
  el('#trashlog').textContent=Object.values(q.trash||{}).filter(v=>v.state!=='삭제 완료').map(v=>v.title+' · '+v.state).join('　')
  const pending=Object.values(q.trash||{}).filter(v=>v.state==='삭제 대기').length
  if(pending>4)el('#trashlog').textContent='MYBOX 휴지통 이동 대기 '+pending+'편 · 확인 필요 '+Object.values(q.trash).filter(v=>v.state==='삭제 확인 필요').length+'편'
- const list=days.flatMap(day=>Object.values(day.slots)),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
- el('#day').textContent=q.day+'부터 '+days.length+'일 · '+q.channels.length+'채널 · '+list.length+'칸'
+ const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
+ el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+q.channels.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">MY 폴더 · 제목은 영상 열기 · 시각을 누르면 수정</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
-  const rows=days.map((day,d)=>{
+  const expandedDays=futureChannels.has(String(c.key))
+  const toggle=`<button class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}">${expandedDays?'이후 일정 접기 ▴':'이후 일정 보기 ▾'}</button>`
+  const rows=(expandedDays?days:days.slice(0,1)).map((day,d)=>{
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
-   const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button></div>`
+   const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button>${d===0?toggle:''}</div>`
    return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')
   }).join('')
-  if(filter&&!days.some(day=>Object.values(day.slots).some(z=>z.key===c.key&&z.state===filter)))return ''
+  if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
   const reserve=Object.entries(q.reserve||{}).filter(([id,x])=>x.origin===c.key&&x.day>=cutoff&&!days.some(b=>b.transfers?.[id]||Object.values(b.slots).some(z=>z.id===id)))
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||(a.time||'').localeCompare(b.time||'')||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
-  const stockRow=`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
+  const stockRow=!expandedDays?'':`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
   const [wash,ink,accent]=colors[q.channels.findIndex(v=>v.key===c.key)%colors.length].split(' ')
-  return `<div class="row"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${rows}</div>${stockRow}`
+  return `<div class="row ${expandedDays?'':'todayOnly'}"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${rows}</div>${stockRow}`
  }).join('')
  shelf()
 }
