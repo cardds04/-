@@ -207,6 +207,18 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 #bin.hot{background:#ae2032;color:white;border-color:#8f1f31;border-style:solid}
 @media(max-width:940px){footer:not(.opened):has(#bin.ready){display:block;inset:auto 8px 8px auto;height:auto;padding:0;border:0;width:min(300px,90vw)}footer:not(.opened):has(#bin.ready)>:not(#bin){display:none}#bin.ready{margin:0}}
 
+
+.summary{gap:12px}.revDays{display:grid;grid-template-columns:repeat(3,minmax(144px,1fr));gap:7px;flex:1;max-width:680px}
+.revDay{padding:7px 10px;border-radius:9px;background:#f2f8f6;border:1px solid #daeae4;font-variant-numeric:tabular-nums}
+.revDay .stamp{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;gap:3px}
+.revDay em{font:inherit;font-size:11px;color:#116044}.revDay.forecast{background:#fff8ed;border-color:#f4e2c1}
+.revDay.forecast em,.revDay.forecast b{color:#915000}
+.revDay.missing{background:#f6f8fb;border-color:#e7ebf1}.revDay.missing em,.revDay.missing b{color:#586a83}
+.revDay b,.revDay small,#accounts small{display:block;white-space:nowrap}
+.revDay b{line-height:1.45}.revDay small,#accounts small{font-weight:500;color:#526680}
+#accounts{overflow:auto;max-width:100%}#accounts table{min-width:760px;font-variant-numeric:tabular-nums}
+#accounts td:nth-last-child(-n+3),#accounts th:nth-last-child(-n+3){text-align:right;white-space:nowrap}
+@media(max-width:850px){.revDays{order:3;flex-basis:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.revDay{padding:6px}.revDay b{font-size:14px}.revDay small{white-space:normal;font-size:10px}.summary{gap:6px}.revDay .stamp{flex-wrap:wrap}}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
@@ -239,22 +251,56 @@ async function api(body){
  const r=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token:localStorage.getItem('gb_admin_token')})})
  const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'현황판 오류');return j
 }
+
+// The board day uses Korea time. Calendar arithmetic stays independent of the browser timezone.
+function incomeDates(day){
+ const end=Date.parse(day+'T00:00:00Z')
+ return [1,2,3].map(n=>new Date(end-n*86400000).toISOString().slice(0,10))
+}
+function incomeDay(rows,date){
+ let value=0,old=0,known=0,settled=0,history=0
+ for(const row of rows){
+  const amount=row.daily?.find(d=>d.date===date)?.amount ?? (row.last_day===date?row.last_day_amount:null)
+  const est=row.est_days?.find(d=>d.date===date)?.est
+  if(Number.isFinite(amount)){
+   value+=amount;settled++;known++
+   const past=row.est_hist?.[date]
+   if(Number.isFinite(past)){old+=past;history++}
+  }else if(Number.isFinite(est)){value+=est;known++}
+ }
+ const full=known>0&&known===rows.length
+ return {value:known?value:null,old:full&&history===known?old:null,
+   label:!known?'미집계':!full?'일부 집계':!settled?'예상':settled===known?'확정':'일부 예상'}
+}
+function incomeMarkup(rows,date,card){
+ const {value,old,label}=incomeDay(rows,date)
+ const prev=label==='확정'?'<small>'+(old==null?'당시 예상 기록 없음':'당시 예상 '+won(old))+'</small>':''
+ if(!card)return '<td>'+won(value)+(value==null?'':'<small>'+label+'</small>')+prev+'</td>'
+ const cls=label==='확정'?'':value==null?'missing':'forecast'
+ return '<div class="revDay '+cls+'"><div class="stamp">'+date.slice(5).replace('-','/')+'<em>'+label+'</em></div><b>'+ (value==null?'—':won(value))+'</b>'+prev+'</div>'
+}
 function finances(){
  const records=window.dash.data('revenue').data||[], y=window.dash.data('ypp').data||[]
  const latest=new Map()
  for(const r of records)if(r.uc&&r.ok!==false&&(!latest.has(r.uc)||r.read_at>latest.get(r.uc).read_at))latest.set(r.uc,r)
- const data=[...latest.values()],month=data.map(r=>r.month).sort().pop(),day=data.map(r=>r.last_day).sort().pop()
- const valid=data.filter(r=>r.month===month&&Number.isFinite(r.month_total)),daily=data.filter(r=>r.last_day===day&&Number.isFinite(r.last_day_amount))
- const sum=(arr,key)=>arr.length?won(arr.reduce((n,r)=>n+r[key],0)):'미집계'
- const total=sum(valid,'month_total'),today=sum(daily,'last_day_amount')
+ const data=[...latest.values()],month=data.map(r=>r.month).filter(Boolean).sort().pop()
+ const dates=incomeDates(q.day)
+ const valid=data.filter(r=>r.month===month&&Number.isFinite(r.month_total))
+ const total=valid.length?won(valid.reduce((n,r)=>n+r.month_total,0)):'미집계'
  const accounts=q.channels.map(c=>{
   const row=y.filter(r=>r.key===c.key).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]
   const rev=data.find(r=>norm(r.channel)===norm(c.name))
-  return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,daily:rev?.last_day===day?rev?.last_day_amount:null}
+  return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,revenue:rev}
  })
- el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익　<b>${total}</b></span><span>${esc(day||'최근 집계일')} 하루　<b>${today}</b></span><small>승인 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 금액 집계 ${valid.length}개</small><button class="end">계정별 수익 ▾</button>`
- el('.summary button').onclick=()=>el('#accounts').hidden=!el('#accounts').hidden
- el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>수익화 상태</th><th>확인일</th><th>월 누적</th><th>최근 하루</th></tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td><td>${won(c.daily)}</td></tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td><td>${today}</td></tr></tfoot></table>`
+ const expanded=!el('#accounts').hidden
+ el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익<b style="display:block">${total}</b></span><div class="revDays" title="확정은 유튜브 일별 집계 기준이며 최종 정산액과 다를 수 있습니다.">${dates.map(d=>incomeMarkup(data,d,true)).join('')}</div><small>승인 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 금액 집계 ${valid.length}개</small><button class="end" aria-expanded="${expanded}">계정별 수익 ${expanded?'▴':'▾'}</button>`
+ el('.summary button').onclick=e=>{
+  const box=el('#accounts');box.hidden=!box.hidden
+  e.currentTarget.setAttribute('aria-expanded',String(!box.hidden))
+  e.currentTarget.textContent='계정별 수익 '+(box.hidden?'▾':'▴')
+ }
+ const dailyCells=rows=>dates.map(d=>incomeMarkup(rows,d,false)).join('')
+ el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>수익화 상태</th><th>확인일</th><th>월 누적</th>'+dates.map(d=>'<th>'+d.slice(5).replace('-','/')+'</th>').join('')+'</tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td>${dailyCells(c.revenue?[c.revenue]:[])}</tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td>${dailyCells(data)}</tr></tfoot></table>`
  return accounts
 }
 function film(id,z,q=days[0]){
