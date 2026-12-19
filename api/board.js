@@ -72,15 +72,29 @@ module.exports = async (req, res) => {
       const q=(await r.json())[0]?.payload;
       const conflict=()=>res.status(409).json({ok:false,error:'현황판이 바뀌었습니다. 새로고침 후 다시 옮겨 주세요.'});
       if(!q||q.rev!==body.rev||q.day!==new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10))return conflict();
+      const bulk=trash&&Array.isArray(body.held);
       let next;
-      if(trash&&q.reserve?.[body.id]||!trash&&body.moves.some(m=>Array.isArray(m)&&q.reserve?.[m[0]])){
+      if(bulk||trash&&q.reserve?.[body.id]||!trash&&body.moves.some(m=>Array.isArray(m)&&q.reserve?.[m[0]])){
         const n=await fetch(url+'/rest/v1/app_state?id=in.(board_ds_queue_next,board_ds_queue_after)&select=payload',{headers:h});
         if(!n.ok)return conflict();
         next=(await n.json()).map(row=>row.payload).filter(v=>v.day>q.day);
         if(!next.length)return conflict();
       }
       try {
-        if(trash){
+        if(bulk){
+          if(!body.held.length||body.held.length>1000||next.length!==2)return conflict();
+          const assigned=new Set([q,...next].flatMap(day=>Object.values(day.slots).map(s=>s.id)));
+          const seen=new Set();
+          q.trash??={};
+          for(const {id,file,dir} of body.held){
+            if(typeof id!=='string'||!/^h[a-f0-9]{24}$/.test(id))throw Error();
+            const x=q.items[id];
+            if(!x?.archive||x.box?.label!=='보류'||!file||!dir||x.box.file!==file||x.box.dir!==dir||
+               x.locked||assigned.has(id)||q.trash[id]||seen.has(file)||next.some(b=>b.trash?.[id]))return conflict();
+            seen.add(file);
+            q.trash[id]={state:'삭제 대기',at:new Date().toISOString(),file,dir,title:x.title,heldOnly:true};
+          }
+        }else if(trash){
           const id=body.id;
           if(next?.some(day=>Object.values(day.slots).some(z=>z.id===id&&!['대기','미준비'].includes(z.state))))return conflict();
           if(typeof id!=='string'||!/^([0-9a-f]{64}|h[0-9a-f]{24})$/.test(id))throw Error();
@@ -104,6 +118,10 @@ module.exports = async (req, res) => {
           }
           if(q.trash?.[id])throw Error();
           if(typeof id!=='string'||typeof target!=='string'||(target!=='held'&&!Object.hasOwn(q.slots,target)))throw Error();
+          if(offset&&q.items[id]?.archive){
+            const current=await fetch(base+'&select=payload',{headers:h});
+            if(!current.ok|| (await current.json())[0]?.payload?.trash?.[id])return conflict();
+          }
           move(q,id,target);
           if(next?.some(day=>Object.values(day.slots).some(z=>z.id&&q.transfers?.[z.id]?.from===day.day&&!['대기','미준비'].includes(z.state))))return conflict();
         }

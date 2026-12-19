@@ -88,14 +88,44 @@ main .later .film img,main .later .film.wide img,main .later .film .no{width:32p
 main .later .film>div,main .later .film.wide>div{display:flex;gap:8px;width:auto;align-items:center}
 main .later .film.wide>a{width:auto}main .later .film p{display:block;white-space:nowrap;max-width:200px;margin:0;text-overflow:ellipsis;font-size:13px}
 main .later .film .actions,main .later .film b{flex-wrap:nowrap;white-space:nowrap}
+main .row>div.channelHead:first-child{width:calc((100% + 20px)/3);min-width:min(100%,345px);border-radius:10px 5px 10px 0;background:var(--wash);color:var(--ink);border:0;border-left:5px solid var(--accent);padding:9px 12px;gap:5px;margin-right:0}
+.channelHead .money{gap:8px;font-size:12px}.channelHead .money b{font-size:14px}.channelHead .money span{color:inherit}
+.channelHead>b{letter-spacing:-.6px}
+#expandHeld{background:#e8f1ff;color:#124f9e;border-color:#b3cff5}
+footer.expanded{box-shadow:0 -12px 36px #14223d33;border-top:3px solid #3262a0;max-height:88dvh;overflow:auto}
+footer.expanded>section small{display:none}
+#multiBar:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:9px}
+#multiBar label{display:flex;align-items:center;gap:6px;font-weight:650}
+footer input[type=checkbox]{width:20px;height:20px;accent-color:#185dba;cursor:pointer;flex:none;margin:0}
+#onlyChecked[aria-pressed=true]{background:#deecff;color:#164886}
+.danger{background:#b92730;color:#fff;border:0;padding:8px 13px}
+.expanded article{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;max-height:59dvh;overscroll-behavior:contain;align-content:start;scroll-snap-type:none;padding:3px}
+.heldCard{position:relative;min-width:0}
+.heldCard .tick{position:absolute;top:8px;left:8px;z-index:2;box-shadow:0 0 0 2px white;border-radius:4px}
+.heldCard:has(:checked) .film{background:#ebf3ff;border-color:#2469c5;box-shadow:0 0 0 1px #2469c5}
+.heldCard .film,.heldCard .film.wide{height:100%;padding:7px 6px 7px 34px;gap:7px;min-height:114px;flex-wrap:nowrap}
+.heldCard .film img,.heldCard .film .no,.heldCard .film.wide img,.heldCard .film.wide>a{width:64px;height:100px;object-fit:contain;background:#eef3f9}
+.heldCard .film.wide>a{flex:none}
+.heldCard .film b,.heldCard .film:has(.del) b{font-size:12px}
+.heldCard .film p{font-size:14px;margin:4px 0;-webkit-line-clamp:3}
+.heldCard .del{display:none}.heldCard .film em{padding:3px 5px;font-size:12px}
+#reviewHeld{width:min(540px,94vw)}#reviewHeld ol{max-height:40vh;overflow:auto;background:#f3f6fa;padding:12px 16px 12px 38px;line-height:1.8}
+#reviewHeld [role=alert]{color:#a12d1f;margin:8px 0}
+@media(max-width:620px){
+ .expanded article{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:52dvh}
+ .heldCard .film,.heldCard .film.wide{flex-direction:column;align-items:stretch;padding:6px}
+ .heldCard .film img,.heldCard .film .no,.heldCard .film.wide img,.heldCard .film.wide>a{width:100%;height:94px}
+ .heldCard .film p{font-size:13px}#multiBar{font-size:12px}
+}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><main></main>
-<footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></section><article></article></footer>
+<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input type="search" placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
 <dialog id="batch"><form><strong>전체시간재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
 ${['숏폼','롱폼'].map((k,i)=>`<fieldset><label class="check"><input type="checkbox" name="on${i}" checked>${k}</label><label>시작 시각<input name="at${i}" type="time" value="${i?'06:00':'08:00'}"></label><label>간격 (시간)<input name="gap${i}" type="number" step="0.5" min="0.5" max="24" value="${i?12:2}"></label></fieldset>`).join('')}
-<small>채널별 남은 칸을 시간순으로 재배치합니다. 트로트는 두 형식을 함께 옮기며 둘 다 선택하면 롱폼 기준입니다. 지난 시각·고정 칸은 건너뜁니다.</small><div id="result" role="status"></div><div class="buttons"><button id="closeBatch" type="button">취소</button><button class="addTime">일괄 적용</button></div></form></dialog>`
+<small>채널별 남은 칸을 시간순으로 재배치합니다. 트로트는 두 형식을 함께 옮기며 둘 다 선택하면 롱폼 기준입니다. 지난 시각·고정 칸은 건너뜁니다.</small><div id="result" role="status"></div><div class="buttons"><button id="closeBatch" type="button">취소</button><button class="addTime">일괄 적용</button></div></form></dialog>
+<dialog id="reviewHeld"><strong></strong><p>아래 보류 영상과 연결된 썸네일을 MYBOX 휴지통으로 옮깁니다. 다른 채널에서 선택한 영상도 목록에 포함됩니다.</p><ol></ol><div role="alert"></div><div class="buttons"><button id="keepHeld">취소</button><button id="confirmHeld" class="danger">휴지통으로 이동</button></div></dialog>`
 new ResizeObserver(()=>{document.getElementById('dash-root').style.paddingBottom=(el('footer').offsetHeight+30)+'px'}).observe(el('footer'))
 const note=t=>el('#note').textContent=t
 async function api(body){
@@ -139,16 +169,50 @@ function film(id,z,q=days[0]){
  const del=(q===days[0]||days[0].reserve?.[id]?.box?.file===keys?.file)&&keys?.file&&!task&&!x.locked&&(!z||['대기','배정 확인'].includes(state))?'<button class="del" data-remove="'+esc(id)+'" title="MYBOX 휴지통으로 이동">삭제</button>':''
  return `<section class="film ${x?.kind==='롱폼'||z?.kind==='롱폼'?'wide':''}" draggable="${!!x&&can}" data-id="${esc(id)}" ${!z&&q!==days[0]?'data-day="'+days.indexOf(q)+'"':''} title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}<span class="${color}">${esc(stock&&!task?x.kind:state)}</span>${''}</b><p>${link(url,title+(url?' ↗':''),label)}</p><div class="actions">${!z&&can?'<button class="pick" data-pick="'+esc(id)+'">배치</button>':''}${icon}${del}</div></div></section>`
 }
+const selected=new Map(),review=el('#reviewHeld')
+let expanded=false,only=false,matching=[]
+function selectable(id,x){
+ return /^h[a-f0-9]{24}$/.test(id)&&x.archive&&x.box?.label==='보류'&&x.box.file&&x.box.dir&&!x.locked&&!days.some(b=>b.trash?.[id])
+}
+function bulkState(){
+ const n=selected.size,k=matching.filter(id=>selected.has(id)).length
+ el('#matchCount').textContent='검색 결과 '+matching.length+'편 전체 선택'
+ const all=el('#checkPage')
+ all.checked=k>0&&k===matching.length;all.indeterminate=k>0&&k<matching.length;all.disabled=!matching.length
+ el('#onlyChecked').setAttribute('aria-pressed',only)
+ el('#onlyChecked').textContent=only?'모두 보기':'선택만 보기'
+ el('#uncheck').disabled=!n
+ el('#bulkRemove').disabled=!n||busy
+ el('#bulkRemove').textContent='선택 삭제 ('+n+'편)'
+}
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
  const assigned=new Set(days.flatMap(b=>Object.values(b.slots).map(z=>z.id)))
  const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
+ const available=new Map(all.map(([id,x])=>[id,x]))
+ for(const [id,v] of selected){
+  const x=available.get(id)
+  if(!x||!selectable(id,x)||x.box.file!==v.file||x.box.dir!==v.dir)selected.delete(id)
+ }
  const rows=all.filter(([,x])=>(!f||x.origin===f)&&(!g||x.kind===g)&&(x.title+' '+x.number).includes(s))
  el('#count').textContent='보류 재고 '+rows.length+(rows.length===all.length?'':' / '+all.length)
- el('article').innerHTML=rows.map(([id,x,d])=>film(id,null,days[d])).join('')||'표시할 재고가 없습니다.'
+ matching=rows.filter(([id,x])=>selectable(id,x)).map(([id])=>id)
+ const visible=only?all.filter(([id])=>selected.has(id)):rows
+ if(only)matching=visible.map(([id])=>id)
+ const list=el('article'),pos=list.scrollTop
+ list.innerHTML=visible.map(([id,x,d])=>{
+  const card=film(id,null,days[d])
+  if(!expanded)return card
+  const box=selectable(id,x)?'<input class="tick" type="checkbox" aria-label="'+esc(x.title)+' 선택" data-check="'+id+'" '+(selected.has(id)?'checked':'')+'>':''
+  return '<div class="heldCard">'+box+card+'</div>'
+ }).join('')||'표시할 재고가 없습니다.'
+ list.scrollTop=pos;bulkState()
 }
+const colors=['#e1edff #173f85 #3571ce','#d6f3e9 #105143 #128265','#ffebce #7d410e #c36b14','#f2e5ff #5e2a89 #924ac7','#ffe3e7 #892838 #d44962','#cef3fa #13596f #1795ad','#f9e1f4 #832265 #b84691','#e7f1ce #3c5518 #789f2b','#e4e5ff #333885 #6060c6','#f8e6da #70391c #aa5b38']
 function render(){
  el('#trashlog').textContent=Object.values(q.trash||{}).filter(v=>v.state!=='삭제 완료').map(v=>v.title+' · '+v.state).join('　')
+ const pending=Object.values(q.trash||{}).filter(v=>v.state==='삭제 대기').length
+ if(pending>4)el('#trashlog').textContent='MYBOX 휴지통 이동 대기 '+pending+'편 · 확인 필요 '+Object.values(q.trash).filter(v=>v.state==='삭제 확인 필요').length+'편'
  const list=days.flatMap(day=>Object.values(day.slots)),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
  el('#day').textContent=q.day+'부터 '+days.length+'일 · '+q.channels.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
@@ -164,7 +228,8 @@ function render(){
   const reserve=Object.entries(q.reserve||{}).filter(([id,x])=>x.origin===c.key&&x.day>=cutoff&&!days.some(b=>b.transfers?.[id]||Object.values(b.slots).some(z=>z.id===id)))
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||(a.time||'').localeCompare(b.time||'')||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
   const stockRow=`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
-  return `<div class="row"><div><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${rows}</div>${stockRow}`
+  const [wash,ink,accent]=colors[q.channels.findIndex(v=>v.key===c.key)%colors.length].split(' ')
+  return `<div class="row"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${rows}</div>${stockRow}`
  }).join('')
  shelf()
 }
@@ -266,13 +331,13 @@ bf.onsubmit=e=>{
  batch.close();render();note('일괄 적용 · 시간 배치 저장 필요')
 }
 async function load(force=false){
- if(modal.open||batch.open)return
+ if(modal.open||batch.open||review.open)return
  if(busy||drag||!localStorage.getItem('gb_admin_token')||!document.querySelector('#login').hidden)return
  if(moves.length&&(!force||!confirm('저장하지 않은 배치를 취소할까요?')))return
  const v=++version
  try{
   const replies=await Promise.all(['queue','queue_next','queue_after'].map(async name=>(await api({action:'get',names:[name]})).data[name]))
-  if(v!==version||drag||!force&&moves.length)return
+  if(v!==version||review.open||drag||!force&&moves.length)return
   if(!replies[0])throw Error('오늘 편성을 기다리는 중입니다.')
   q=replies[0];days=replies.filter((v,d)=>v&&v.day===new Date(Date.parse(q.day)+86400000*d).toISOString().slice(0,10))
   if(days[1]!==replies[1])days=[q]
@@ -315,7 +380,61 @@ el('#commit').onclick=el('#save').onclick=async()=>{
   el('#commit').hidden=true;note('시간 배치 저장 완료')
  }catch(e){note((saved?saved+'일 저장됨 · 나머지 미저장 · ':'')+e.message)}finally{busy=false;el('#save').disabled=!moves.length}
 }
-for(const n of root.querySelectorAll('footer select,footer input'))n.oninput=shelf
+for(const n of root.querySelectorAll('footer select,footer input[type=search]'))n.oninput=()=>{only=false;shelf();el('article').scrollTop=0}
+function toggleHeld(open){
+ expanded=open;only=false
+ el('footer').classList.toggle('expanded',open)
+ el('#expandHeld').setAttribute('aria-expanded',open)
+ el('#expandHeld').textContent=open?'▾ 접기':'▦ 모아보기 · 선택 삭제'
+ el('#multiBar').hidden=!open
+ if(!open)selected.clear()
+ shelf();el('article').scrollTop=0
+}
+el('#expandHeld').onclick=()=>toggleHeld(!expanded)
+function selectHeld(id,on){
+ const x=q.items[id]
+ if(!on)selected.delete(id)
+ else if(x&&selectable(id,x))selected.set(id,{id,file:x.box.file,dir:x.box.dir})
+}
+el('article').onchange=e=>{
+ const id=e.target.dataset.check
+ if(!id)return
+ selectHeld(id,e.target.checked)
+ if(only)shelf();else bulkState()
+}
+el('#checkPage').onchange=e=>{for(const id of matching)selectHeld(id,e.target.checked);shelf()}
+el('#uncheck').onclick=()=>{selected.clear();only=false;shelf()}
+el('#onlyChecked').onclick=()=>{only=!only;shelf();el('article').scrollTop=0}
+el('#keepHeld').onclick=()=>review.close()
+el('#bulkRemove').onclick=()=>{
+ if(!selected.size||busy)return
+ if(moves.length){note('시간 배치를 먼저 저장해 주세요.');return}
+ version++
+ el('#reviewHeld strong').textContent='보류 영상 '+selected.size+'편을 삭제할까요?'
+ el('#reviewHeld ol').innerHTML=[...selected.keys()].map(id=>{
+  const x=q.items[id]
+  return '<li>'+esc(q.channels.find(c=>c.key===x.origin)?.name||x.origin)+' · '+esc(x.kind)+' · '+esc(x.number)+'　<b>'+esc(x.title)+'</b></li>'
+ }).join('')
+ el('#reviewHeld [role=alert]').textContent=''
+ el('#confirmHeld').textContent=selected.size+'편 휴지통으로 이동'
+ review.showModal();el('#keepHeld').focus()
+}
+review.oncancel=e=>{if(busy)e.preventDefault()}
+el('#confirmHeld').onclick=async()=>{
+ if(busy||!selected.size||!review.open)return
+ busy=true;version++
+ const held=[...selected.values()]
+ el('#confirmHeld').disabled=el('#keepHeld').disabled=true
+ try{
+  const j=await api({action:'queue_trash',rev:q.rev,held})
+  q.rev=j.rev;q.trash??={}
+  for(const {id} of held)q.trash[id]={state:'삭제 대기',title:q.items[id].title}
+  selected.clear();only=false;review.close();render()
+  note(held.length+'편 삭제 요청 완료 · MYBOX 처리 대기')
+ }catch(err){el('#reviewHeld [role=alert]').textContent=err.message}
+ finally{busy=false;el('#confirmHeld').disabled=el('#keepHeld').disabled=false;bulkState()}
+}
+
 const clear=()=>root.querySelectorAll('.over').forEach(e=>e.classList.remove('over'))
 function reset(){
  drag='';dragDay=-1;clear();el('#cancel').hidden=true
@@ -358,7 +477,7 @@ el('#cancel').onclick=()=>{reset();note('')}
 root.addEventListener('click',e=>{
  if(busy)return
  const id=e.target.dataset.pick,t=e.target.closest('[data-hour]')?.dataset.hour
- if(id)choose(id,dayOf(e.target))
+ if(id){if(expanded)toggleHeld(false);choose(id,dayOf(e.target))}
  else if(t&&drag)place(e.target.closest('[data-target]'))
  else if(t)openTime(dayOf(e.target),null,t)
 })
