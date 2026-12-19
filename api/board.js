@@ -75,11 +75,12 @@ module.exports = async (req, res) => {
       const stamp=new Date().toISOString();
       const record=x=>({state:'삭제 대기',at:stamp,title:x.title,origin:x.origin,kind:x.kind,series:x.series,number:x.number,edition:x.edition});
       const bulk=trash&&Array.isArray(body.held);
-      let next;
+      let next,otherDays;
       if(bulk||trash&&q.reserve?.[body.id]||!trash&&body.moves.some(m=>Array.isArray(m)&&q.reserve?.[m[0]])){
-        const n=await fetch(url+'/rest/v1/app_state?id=in.(board_ds_queue_next,board_ds_queue_after)&select=payload',{headers:h});
+        const n=await fetch(url+'/rest/v1/app_state?id=in.(board_ds_queue,board_ds_queue_next,board_ds_queue_after)&select=payload',{headers:h});
         if(!n.ok)return conflict();
-        next=(await n.json()).map(row=>row.payload).filter(v=>v.day>q.day);
+        otherDays=(await n.json()).map(row=>row.payload).filter(v=>v.day!==q.day);
+        next=otherDays.filter(v=>v.day>q.day);
         if(!next.length)return conflict();
       }
       try {
@@ -123,6 +124,11 @@ module.exports = async (req, res) => {
           if(offset&&q.items[id]?.archive){
             const current=await fetch(base+'&select=payload',{headers:h});
             if(!current.ok|| (await current.json())[0]?.payload?.trash?.[id])return conflict();
+          }
+          const moving=q.reserve?.[id];
+          if(moving){
+            const keys=moving.origin==='life_geureochi'?Object.keys(q.reserve).filter(i=>q.reserve[i].origin===moving.origin&&q.reserve[i].day===moving.day&&q.reserve[i].title===moving.title):[id];
+            if(keys.some(i=>otherDays.some(b=>b.trash?.[i]||b.transfers?.[i]||Object.values(b.slots).some(z=>z.id===i&&(b.day!==moving.day||z.url||!['대기','미준비'].includes(z.state))))))return conflict();
           }
           move(q,id,target);
           if(next?.some(day=>Object.values(day.slots).some(z=>z.id&&q.transfers?.[z.id]?.from===day.day&&!['대기','미준비'].includes(z.state))))return conflict();

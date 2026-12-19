@@ -384,17 +384,17 @@ function render(){
  const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
  el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+q.channels.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
- el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 오늘 시간 칸으로 드래그한 뒤 저장하세요.</small>'
+ el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 앞 날짜의 시간 칸으로 드래그한 뒤 저장하세요.</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const expandedDays=futureChannels.has(String(c.key))
   const toggle=`<button class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}">${expandedDays?'이후 일정 접기 ▴':'이후 일정 보기 ▾'}</button>`
-  const free=Object.entries(q.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!trashed(i)&&(x.ready||q.transfers?.[i])&&!days.some(b=>Object.values(b.slots).some(z=>z.id===i)))
-  const unplaced=free.length?`<div class="unplaced"><b>시간 미배정 · ${free.length}편</b>${free.map(([i])=>film(i)).join('')}</div>`:''
   const rows=(expandedDays?days:days.slice(0,1)).map((day,d)=>{
+  const free=Object.entries(day.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!trashed(i)&&(x.ready||day.transfers?.[i]?.to===day.day)&&!days.some(b=>b!==day&&b.transfers?.[i]||Object.values(b.slots).some(z=>z.id===i)))
+  const unplaced=free.length?`<div class="unplaced"><b>시간 미배정 · ${free.length}편</b>${free.map(([i])=>film(i,null,day)).join('')}</div>`:''
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
    const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button>${d===0?toggle:''}</div>`
    const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+(d===0?unplaced:'')
+   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
@@ -664,9 +664,10 @@ function checkDrop(n){
  const d=dest(n),day=days[d]
  if(dragDay>=0&&dragDay!==d){
   const origin=days[dragDay],source=Object.values(origin.slots).find(z=>z.id===drag)
-  if(d!==0||q.reserve?.[drag]?.day!==origin.day||origin.trash?.[drag]||origin.items[drag]?.locked||source&&(!['대기','미준비'].includes(source.state)||source.url))throw Error('오늘로 옮길 수 없는 재고입니다.')
+  if(d>=dragDay||day.reserve?.[drag]?.day!==origin.day||trashed(drag)||origin.items[drag]?.locked||source&&(!['대기','미준비'].includes(source.state)||source.url))throw Error('이 날짜로 옮길 수 없는 재고입니다.')
   if(moves.some(m=>m.d===dragDay))throw Error('원래 날짜의 변경을 먼저 저장해 주세요.')
  }
+ if(day.reserve?.[drag]&&days.some(b=>b!==day&&(b.transfers?.[drag]||Object.values(b.slots).some(z=>z.id===drag&&b.day!==day.reserve[drag].day))))throw Error('이미 다른 날로 옮긴 영상입니다.')
  if(!day.items[drag]&&!day.reserve?.[drag])throw Error('해당 날짜에 사용할 수 없는 재고입니다.')
  if(day.items[drag]?.archive&&days.some((b,i)=>i!==d&&Object.values(b.slots).some(z=>z.id===drag)))throw Error('다른 날짜에 배치된 영상입니다.')
  if(n.dataset.new){
@@ -706,7 +707,7 @@ function place(n){
   moveVideo(day,id,t);mark(d,[id,t]);reset()
   clearSource(day)
   render()
-  note((d===0&&from>0?labels[from]+' → ':'')+labels[d]+' '+(day.slots[t]?.time||'보류')+' · 변경 '+moves.length+'건 · 저장 필요')
+  note((from>d?labels[from]+' → ':'')+labels[d]+' '+(day.slots[t]?.time||'보류')+' · 변경 '+moves.length+'건 · 저장 필요')
  }catch(err){note(err.message)}
 }
 el('#cancel').onclick=()=>{reset();note('')}
