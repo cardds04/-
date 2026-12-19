@@ -76,6 +76,11 @@ dialog .buttons{display:flex;justify-content:flex-end;gap:8px}dialog #warning{co
 main .row>div.daybar{grid-column:1/-1;display:flex;align-items:center;background:#f0f6ff;color:#224d7c;border-radius:7px;padding:5px 9px;flex-wrap:wrap;font-weight:700}
 main .row.todayOnly{border-radius:12px;border-bottom:1px solid #cfdae9;margin-bottom:14px}
 main .daybar .futureToggle{font-size:13px;padding:5px 9px;color:#254870;background:white;border:1px solid #c5d5e9;white-space:nowrap}
+main .newSlot{width:100%;min-height:66px;align-self:stretch;border:1px dashed #9ab3ce;background:#f6faff;color:#44658b;font-size:13px;white-space:normal}
+main .newSlot.eligible{background:#e2f8eb;border-color:#269864;color:#10683f}
+main .newSlot.over{background:#b5f1cf;outline:3px solid #119465}
+main .row>div.unplaced{grid-column:1/-1;background:#fff7e5;border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#865419}
+main .unplaced .film{width:185px}
 main .daybar .addTime{margin-left:auto;font-size:13px;padding:5px 9px}
 .daybar small{font-size:13px}.hour:not(:disabled):hover{border-color:#3465c4;background:#dbedff}
 #batchOpen{background:#e1f3ff;color:#103c68}
@@ -385,10 +390,13 @@ function render(){
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const expandedDays=futureChannels.has(String(c.key))
   const toggle=`<button class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}">${expandedDays?'이후 일정 접기 ▴':'이후 일정 보기 ▾'}</button>`
+  const free=Object.entries(q.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!q.trash?.[i]&&(x.ready||q.transfers?.[i])&&!days.some(b=>Object.values(b.slots).some(z=>z.id===i)))
+  const unplaced=free.length?`<div class="unplaced"><b>시간 미배정 · ${free.length}편</b>${free.map(([i])=>film(i)).join('')}</div>`:''
   const rows=(expandedDays?days:days.slice(0,1)).map((day,d)=>{
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
    const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button>${d===0?toggle:''}</div>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')
+   const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
+   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+(d===0?unplaced:'')
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
@@ -413,15 +421,22 @@ function editTime(d,op){
  else note(labels[d]+' · '+(edit?'시각 수정':op[0]==='@add'?'시간 추가':'시간 삭제')+' · 저장 필요')
  return id
 }
-function openTime(d,channel,id){
+let pendingSlot=null
+modal.addEventListener('close',()=>{pendingSlot=null})
+function openTime(d,channel,id,incoming=null){
+ pendingSlot=incoming
  version++
  const day=days[d],z=day.slots[id],key=z?.key||channel,pair=key==='life_geureochi'
  form.dataset.key=key;form.dataset.day=d;form.dataset.id=id||''
  el('dialog strong').textContent=day.channels.find(c=>c.key===key).name+(z?' · 시간 수정':' · 시간 추가')
  el('#dateHint').textContent=labels[d]+' '+day.day+' · 한국 시간'+(pair?' · 가로와 세로 동시 배치':'')+' · 기존 게시 간격 유지'
- form.elements.format.disabled=pair||!!z
+ form.elements.format.disabled=pair||!!z||!!incoming
  form.elements.format.parentElement.hidden=pair
  form.elements.format.value=z?.kind||(q.items[drag]||q.reserve?.[drag])?.kind||'숏폼'
+ if(incoming){
+  form.elements.format.value=incoming.item.kind
+  el('#dateHint').textContent+=' · 〈'+incoming.item.title+'〉'
+ }
  form.elements.clock.value=z?.time||''
  form.querySelector('.addTime').textContent=z?'시간 수정':'＋ 시간 추가'
  el('#warning').textContent=''
@@ -435,6 +450,8 @@ root.addEventListener('click',e=>{
   const z=days[d].slots[minus]
   try{editTime(d,['@remove',z.key,z.kind,z.time])}catch(err){note(err.message)}
  }
+ const key=e.target.dataset.new
+ if(key){if(drag)place(e.target);else openTime(d,key)}
  if(plus)openTime(d,plus)
 })
 form.onsubmit=e=>{
@@ -442,6 +459,19 @@ form.onsubmit=e=>{
  const time=form.elements.clock.value,{key,id}=form.dataset,d=Number(form.dataset.day)
  if(days[d].day+'T'+time<=new Date(Date.now()+32400000).toISOString().slice(0,16)){el('#warning').textContent='현재 시각 이후로 선택해 주세요.';return}
  try{
+  if(pendingSlot){
+   if(busy||moves.length>98)throw Error('변경 내역을 먼저 저장해 주세요.')
+   const uid=pendingSlot.uid,day=days[d]
+   const op=['@add',key,pendingSlot.item.kind,time]
+   const copy={...day,slots:structuredClone(day.slots),items:{...day.items},reserve:{...day.reserve},transfers:{...day.transfers}}
+   const first=moveVideo.timeSlot(copy,...op)
+   const a=Object.keys(copy.slots).find(k=>!day.slots[k]&&copy.slots[k].kind===op[2])||first
+   moveVideo(copy,uid,a)
+   Object.assign(day,copy);mark(d,op);mark(d,[uid,a]);clearSource(day)
+   pendingSlot=null;modal.close();render()
+   note(labels[d]+' '+time+' 새 일정 추가 · 저장 필요')
+   return
+  }
   const a=editTime(d,id?['@times',{[id]:time}]:['@add',key,form.elements.format.value,time])
   modal.close()
   root.querySelector('[data-day="'+d+'"] [data-hour="'+CSS.escape(a)+'"]')?.scrollIntoView({block:'center'})
@@ -504,7 +534,7 @@ async function load(force=false){
  const v=++version
  try{
   const replies=await Promise.all(['queue','queue_next','queue_after'].map(async name=>(await api({action:'get',names:[name]})).data[name]))
-  if(v!==version||disposal||review.open||drag||!force&&moves.length)return
+  if(v!==version||modal.open||disposal||review.open||drag||!force&&moves.length)return
   if(!replies[0])throw Error('오늘 편성을 기다리는 중입니다.')
   q=replies[0];days=replies.filter((v,d)=>v&&v.day===new Date(Date.parse(q.day)+86400000*d).toISOString().slice(0,10))
   if(days[1]!==replies[1])days=[q]
@@ -641,7 +671,14 @@ function checkDrop(n){
  }
  if(!day.items[drag]&&!day.reserve?.[drag])throw Error('해당 날짜에 사용할 수 없는 재고입니다.')
  if(day.items[drag]?.archive&&days.some((b,i)=>i!==d&&Object.values(b.slots).some(z=>z.id===drag)))throw Error('다른 날짜에 배치된 영상입니다.')
- moveVideo(day,drag,n.dataset.target,true)
+ if(n.dataset.new){
+  const kind=(day.items[drag]||day.reserve[drag]).kind
+  const tmp={...day,slots:{...day.slots}}
+  const pair=n.dataset.new==='life_geureochi',idx= -1
+  const k=t=>n.dataset.new+':'+t+':'+idx
+  for(const t of pair?['숏폼','롱폼']:[kind])tmp.slots[k(t)]={state:'미준비',key:n.dataset.new,kind:t,index:idx}
+  moveVideo(tmp,drag,k(kind),true)
+ }else moveVideo(day,drag,n.dataset.target,true)
  return d
 }
 function choose(id,from=dragDay){
@@ -655,14 +692,21 @@ function choose(id,from=dragDay){
  root.querySelector('.film[data-id="'+CSS.escape(id)+'"]')?.classList.add('selected')
  note('〈'+(days[Math.max(0,from)].items[id]||q.reserve[id]).title+'〉 초록색 칸 선택 · 기존 영상은 교환 또는 보류')
 }
+function clearSource(day){
+  for(const [uid,tr] of Object.entries(day.transfers||{}))for(const other of days)if(tr.from===other.day)for(const z of Object.values(other.slots))if(z.id===uid&&moveVideo.editable(other,z)){z.id=null;z.state='미준비'}
+}
 function place(n){
  const t=n?.dataset.target
  if(!drag||!t)return
  const id=drag,from=dragDay
  try{
   const d=checkDrop(n),day=days[d]
+  if(n.dataset.new){
+   const item=day.items[id]||day.reserve[id]
+   reset();note('');openTime(d,n.dataset.new,null,{uid:id,item});return
+  }
   moveVideo(day,id,t);mark(d,[id,t]);reset()
-  for(const [uid,tr] of Object.entries(day.transfers||{}))for(const other of days)if(tr.from===other.day)for(const z of Object.values(other.slots))if(z.id===uid&&moveVideo.editable(other,z)){z.id=null;z.state='미준비'}
+  clearSource(day)
   render()
   note((d===0&&from>0?labels[from]+' → ':'')+labels[d]+' '+(day.slots[t]?.time||'보류')+' · 변경 '+moves.length+'건 · 저장 필요')
  }catch(err){note(err.message)}
@@ -697,7 +741,17 @@ root.addEventListener('dragstart',e=>{
  }
  e.dataTransfer.setData('text/plain',drag||disposal.name||card.dataset.id)
 })
+function dropZone(node){
+ const exact=node.closest('[data-target]')
+ if(exact)return exact
+ if(node.matches('main .row')){
+  const slots=[...node.querySelectorAll('.newSlot')]
+  return slots.find(b=>b.getBoundingClientRect().bottom>=pointerY)||slots.at(-1)
+ }
+}
+let pointerY=0
 root.addEventListener('dragover',e=>{
+ pointerY=e.clientY
  const target=bin.contains(e.target)
  bin.classList.toggle('hot',target&&!!disposal)
  if(target){
@@ -705,7 +759,7 @@ root.addEventListener('dragover',e=>{
   if(disposal){e.preventDefault();e.dataTransfer.dropEffect='move'}
   return
  }
- const t=e.target.closest('[data-target]')
+ const t=dropZone(e.target)
  if(drag){clear();if(t?.classList.contains('eligible')){e.preventDefault();t.classList.add('over')}}
 })
 root.addEventListener('dragend',()=>{if(drag||disposal){reset();note('')}})
@@ -718,7 +772,7 @@ root.addEventListener('drop',e=>{
   else if(job?.card)job.card.querySelector('[data-remove]')?.click()
   return
  }
- const t=e.target.closest('[data-target]')
+ const t=dropZone(e.target)
  if(!drag||!t)return
  e.preventDefault();place(t)
 })
