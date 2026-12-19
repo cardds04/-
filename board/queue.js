@@ -25,11 +25,41 @@ footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48
 .film b{gap:2px}.film b>span{white-space:nowrap}.film:has(.del) b{font-size:11px}
 #trashlog{font-size:12px;color:#9c3434;background:#fff6f2;padding:5px 12px}#trashlog:empty{display:none}
 @media(max-width:680px){.store{grid-template-columns:135px 170px repeat(5,148px)}}
+main{overflow:visible;border:0;background:#edf2f8;padding:1px 0}
+.row,.store{min-width:0;border:1px solid #cfdae9;background:white}
+.row{grid-template-columns:repeat(6,minmax(0,1fr));border-radius:12px 12px 0 0;gap:8px;padding:0 10px 10px;margin-top:14px}
+.row:first-child,.row>div:has(>.empty){display:none}
+.row>div,.row>div:nth-child(2){padding:0;border:none;background:transparent;align-content:start;gap:8px}
+.row>div:first-child{position:static;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#f7faff;border-bottom:1px solid #e0e7f0;margin:0 -10px 2px;padding:10px 14px;border-radius:12px 12px 0 0}
+.row>div:first-child>b{font-size:18px;gap:14px}.row>div:first-child>b span{font-size:13px;color:#456687}
+.money{align-items:center;font-size:14px;gap:16px}.money b{font-size:16px}
+.row>div:has(>[data-target]:nth-child(2)){display:contents}
+.store{grid-template-columns:1fr;border-radius:0 0 12px 12px;border-top:1px dashed #cad7e7;background:#f6f9fc;padding:8px 10px 10px;font-size:14px;gap:7px}
+.store>div:first-child{position:static;background:none;border:0;padding:0 3px}
+.store>div:last-child{grid-column:1;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;gap:8px;border:0;padding:0}
+.store:has(>.no-stock){display:flex;align-items:center;padding:8px 10px;color:#728196}.store .no-stock{display:block!important}
+.row .film,.store .film,article .film{display:flex;align-items:center;border-radius:8px;border:1px solid #dce4ee;gap:8px;padding:7px;min-height:118px;color:#172f49}
+.film img,.store .film img,.film .no{width:60px;height:102px;border-radius:6px;object-fit:cover;display:grid;place-items:center;font-size:13px;line-height:1.5}
+.film.wide img{height:76px;object-fit:contain;background:#edf2f9;width:86px}
+.film.wide{flex-direction:column;gap:5px}.film.wide>a,.film.wide>div{width:100%}.film.wide img{width:100%;height:92px;object-fit:contain}
+.film b,.film:has(.del) b,.store .film b,.row .film b span,article .film b{display:flex;gap:4px 6px;align-items:center;flex-wrap:wrap;font-size:13px;justify-content:flex-start}
+.film p{white-space:normal;font-size:14px;font-weight:650;margin:5px 0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}
+.film .actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.film em,.del{display:inline-block;padding:4px 6px;font-size:12px;line-height:16px;border-radius:5px}
+footer{padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 -6px 22px #12294722}
+#count{font-size:17px}footer select,footer input{font-size:14px;padding:7px}footer small{font-size:13px}
+article{margin-top:10px;gap:10px;align-items:stretch;scroll-snap-type:x proximity;padding-bottom:4px}
+article .film,article .film.wide{flex:0 0 298px;flex-direction:row;scroll-snap-align:start;padding:9px;gap:11px}
+article .film img,article .film .no{width:85px;height:136px}article .film.wide>a{width:132px}article .film.wide img{height:100px;width:132px}
+article .film p{font-size:16px;margin:7px 0;-webkit-line-clamp:2}article .film b,article .film:has(.del) b{font-size:14px}article .film em,article .del{font-size:14px;padding:5px 9px}
+@media(max-width:1170px){.row,.store>div:last-child{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:860px){.row,.store>div:last-child{grid-template-columns:repeat(3,minmax(0,1fr))}footer small{display:none}}
+@media(max-width:650px){.row,.store>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}.row .film,.store .film{padding:4px;gap:4px}.row .film img,.store .film img,.row .no{width:48px;height:86px}main .film.wide img{width:100%;height:80px}.film p{font-size:13px}#count{font-size:14px}footer select,footer input{font-size:12px;padding:5px;max-width:80px}}
+@media(max-height:700px),(max-width:650px){article .film img,article .film .no{height:98px;width:62px}article .film{flex-basis:270px}article .film p{-webkit-line-clamp:2;font-size:14px}footer{padding-top:6px;padding-bottom:6px}article{margin-top:5px}}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="save" disabled>순서 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><main></main>
 <footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>영상을 끌어 칸에 놓으세요. 보류분은 배정 후 게시 가능 여부를 확인합니다.</small><span class="end" id="note"></span></section><article></article></footer>`
-document.getElementById('dash-root').style.paddingBottom='160px'
+new ResizeObserver(()=>{document.getElementById('dash-root').style.paddingBottom=(el('footer').offsetHeight+30)+'px'}).observe(el('footer'))
 const note=t=>el('#note').textContent=t
 async function api(body){
  const r=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token:localStorage.getItem('gb_admin_token')})})
@@ -57,7 +87,7 @@ function film(id,z){
  const stock=q.reserve?.[id],x=q.items[id]||stock,task=q.trash?.[id],state=task?.state||z?.state||(stock?'재고':'보류'),can=!task&&!stock&&(!z||['대기','미준비','배정 확인'].includes(state))
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='미준비'?'muted':'bad'
- const t=stock?x.day.slice(5).replace('-','/'):z?(z.actual||z.time):name.slice(0,6)+' · '+x.kind[0]
+ const t=stock?x.day.slice(5).replace('-','/'):z?(z.actual||z.time):name+' · '+x.kind
  const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
  const keys=x?.box
  const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_=-]{8,180}$/.test(k)
@@ -70,7 +100,7 @@ function film(id,z){
  const label=(video?'MYBOX · ':'YouTube · ')+info
  const icon=folder?link(folder,'<em>MY</em>','MYBOX '+esc(keys.label||'재고')+' 폴더 열기'):''
  const del=keys?.file&&!task&&!x.locked&&(!z||['대기','배정 확인'].includes(state))?'<button class="del" data-remove="'+esc(id)+'" title="MYBOX 휴지통으로 이동">삭제</button>':''
- return `<section class="film"  draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${esc(stock&&!task?x.kind:state)}</span>${del}</b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
+ return `<section class="film ${x?.kind==='롱폼'||z?.kind==='롱폼'?'wide':''}" draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}<span class="${color}">${esc(stock&&!task?x.kind:state)}</span>${z?'<small>'+esc(z.kind)+'</small>':''}</b><p>${link(url,title+(url?' ↗':''),label)}</p><div class="actions">${icon}${del}</div></div></section>`
 }
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
@@ -91,8 +121,8 @@ function render(){
   const cell=(kind,i)=>'<div>'+ (ss.filter(([,z])=>z.kind===kind&&(!i||z.index===i)).map(([a,z])=>`<div data-target="${esc(a)}">${film(z.id,z)}</div>`).join('')||'<span class="empty">—</span>')+'</div>'
   const reserve=Object.entries(q.reserve||{}).filter(([,x])=>x.origin===c.key)
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
-  const stockRow=`<div class="store"><div>재고　${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
-  return `<div class="row"><div><b>${esc(c.name)}<span>${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>${stockRow}`
+  const stockRow=`<div class="store"><div>재고　${reserve.length}편</div><div class="${reserve.length?'':'no-stock'}">${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
+  return `<div class="row"><div><b>${esc(c.name)}<span>오늘 게시　${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>${stockRow}`
  }).join('')
  shelf()
 }
