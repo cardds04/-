@@ -72,6 +72,8 @@ module.exports = async (req, res) => {
       const q=(await r.json())[0]?.payload;
       const conflict=()=>res.status(409).json({ok:false,error:'현황판이 바뀌었습니다. 새로고침 후 다시 옮겨 주세요.'});
       if(!q||q.rev!==body.rev||q.day!==new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10))return conflict();
+      const stamp=new Date().toISOString();
+      const record=x=>({state:'삭제 대기',at:stamp,title:x.title,origin:x.origin,kind:x.kind,series:x.series,number:x.number,edition:x.edition});
       const bulk=trash&&Array.isArray(body.held);
       let next;
       if(bulk||trash&&q.reserve?.[body.id]||!trash&&body.moves.some(m=>Array.isArray(m)&&q.reserve?.[m[0]])){
@@ -92,7 +94,7 @@ module.exports = async (req, res) => {
             if(!x?.archive||x.box?.label!=='보류'||!file||!dir||x.box.file!==file||x.box.dir!==dir||
                x.locked||assigned.has(id)||q.trash[id]||seen.has(file)||next.some(b=>b.trash?.[id]))return conflict();
             seen.add(file);
-            q.trash[id]={state:'삭제 대기',at:new Date().toISOString(),file,dir,title:x.title,heldOnly:true};
+            q.trash[id]={...record(x),file,dir,heldOnly:true};
           }
         }else if(trash){
           const id=body.id;
@@ -101,7 +103,7 @@ module.exports = async (req, res) => {
           const x=q.items[id]||q.reserve?.[id], z=Object.values(q.slots).find(v=>v.id===id);
           if(!x?.box?.file||x.box.file!==body.file||q.trash?.[id]||x.locked||(z&&!['대기','배정 확인'].includes(z.state)))throw Error();
           q.trash??={};
-          q.trash[id]={state:'삭제 대기',at:new Date().toISOString(),file:x.box.file,dir:x.box.dir,title:x.title};
+          q.trash[id]={...record(x),file:x.box.file,dir:x.box.dir};
           if(z)z.state='삭제 대기';
         }else for(const op of body.moves){
           if(!Array.isArray(op))throw Error();
