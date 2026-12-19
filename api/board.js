@@ -85,7 +85,15 @@ module.exports = async (req, res) => {
           q.trash??={};
           q.trash[id]={state:'삭제 대기',at:new Date().toISOString(),file:x.box.file,dir:x.box.dir,title:x.title};
           if(z)z.state='삭제 대기';
-        }else for(const [id,target] of body.moves){
+        }else for(const op of body.moves){
+          if(!Array.isArray(op))throw Error();
+          const [id,target]=op;
+          if(id==='@add'||id==='@remove'){
+            if(id==='@add'&&op[3]<=new Date(Date.now()+32400000).toISOString().slice(11,16))
+              return res.status(400).json({ok:false,error:'추가 시각이 지났습니다. 새로고침 후 다시 배치해 주세요.'});
+            move.timeSlot(q,id,target,op[2],op[3]);
+            continue;
+          }
           if(q.trash?.[id])throw Error();
           if(typeof id!=='string'||typeof target!=='string'||(target!=='held'&&!Object.hasOwn(q.slots,target)))throw Error();
           move(q,id,target);

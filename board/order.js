@@ -36,3 +36,20 @@ function moveVideo(q,id,target,preview=false){
  }
 }
 if(typeof module!=='undefined')module.exports=moveVideo
+
+moveVideo.timeSlot=function(q,action,key,kind,time){
+ const channel=q.channels.find(c=>c.key===key)
+ if(!channel||!['롱폼','숏폼'].includes(kind)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('채널과 시간을 확인해 주세요.')
+ const index=10000+Number(time.replace(':',''))
+ const kinds=key==='life_geureochi'?['롱폼','숏폼']:[kind]
+ const ids=kinds.map(k=>key+':'+k+':'+index)
+ if(action==='@remove'){
+  if(ids.some(a=>!q.slots[a]?.custom||q.slots[a].id||q.slots[a].state!=='미준비'))throw Error('비어 있는 추가 시간만 지울 수 있습니다.')
+  for(const a of ids)delete q.slots[a]
+ }else if(action==='@add'){
+  if(Object.values(q.slots).some(s=>s.key===key&&kinds.includes(s.kind)&&s.time===time))throw Error('이미 같은 시간에 해당 형식의 칸이 있습니다.')
+  if(ids.some(a=>Object.hasOwn(q.slots,a)))throw Error('이미 추가된 시간입니다.')
+  kinds.forEach((k,i)=>q.slots[ids[i]]={key,kind:k,time,index,pc:channel.pc,custom:true,manual:true,id:null,state:'미준비'})
+ }else throw Error('시간 변경 요청을 확인해 주세요.')
+ return ids[0]
+}

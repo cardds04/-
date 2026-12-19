@@ -62,10 +62,20 @@ article .film p{font-size:16px;margin:7px 0;-webkit-line-clamp:2}article .film b
 .film.selected{outline:3px solid #2474f0;outline-offset:-3px}
 .pick,#commit{background:#1863bc;color:white;border:none;padding:5px 7px;font-size:12px}
 #commit{font-size:14px}#note{font-size:13px}footer>section{flex-wrap:wrap}
+.addTime{background:#145ac1;color:white;border:0;font-size:14px;padding:7px 12px}
+.money{flex-wrap:wrap}.custom .hour{background:#f3eeff;color:#583695;border-color:#a18ae4}
+.removeTime{font-size:12px;color:#7a4354;border:none;padding:3px}
+.dropHere{display:grid;place-content:center;min-height:113px;border:1px dashed #adbfd6;border-radius:8px;color:#506784;background:#f7faff;font-weight:650}
+.eligible .dropHere{background:#effff9;color:#105942;border-color:#128153}
+dialog{width:min(380px,94vw);border:0;border-radius:16px;color:#183657;padding:22px;box-shadow:0 15px 70px #0b1f4944}
+dialog::backdrop{background:#102a4666}dialog form{display:grid;gap:14px}dialog label[hidden]{display:none}dialog label{display:grid;gap:6px;font-weight:650}
+dialog input,dialog select{width:100%;font-size:17px;padding:10px}dialog small{font-size:13px;line-height:1.55}
+dialog .buttons{display:flex;justify-content:flex-end;gap:8px}dialog #warning{color:#b13d20;font-size:13px}
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><main></main>
-<footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></section><article></article></footer>`
+<footer data-target="held"><section><b id="count">보류 재고</b><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><input placeholder="제목·번호 검색"><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></section><article></article></footer>
+<dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>`
 new ResizeObserver(()=>{document.getElementById('dash-root').style.paddingBottom=(el('footer').offsetHeight+30)+'px'}).observe(el('footer'))
 const note=t=>el('#note').textContent=t
 async function api(body){
@@ -124,17 +134,60 @@ function render(){
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">MY 폴더 · 제목은 영상 열기 · 성공은 실제 시각</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const ss=Object.entries(q.slots).filter(([,z])=>z.key===c.key)
-  if(filter&&!ss.some(([,z])=>z.state===filter))return ''
+  if(filter&&!ss.some(([,z])=>z.state===filter||z.custom&&moves.length))return ''
   const clock=(a,z)=>`<button class="hour" data-hour="${esc(a)}" ${['대기','미준비','배정 확인'].includes(z.state)?'':'disabled'}>${esc(z.time)} <span>${esc(z.kind)}${!z.id?' ＋':''}</span></button>`
-  const cell=(kind,i)=>'<div>'+ (ss.filter(([,z])=>z.kind===kind&&(!i||z.index===i)).map(([a,z])=>`<div data-target="${esc(a)}">${clock(a,z)}${film(z.id,z)}</div>`).join('')||'<span class="empty">—</span>')+'</div>'
+  const cells=ss.sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko')).map(([a,z])=>
+   `<div><div class="${z.custom?'custom':''}" data-target="${esc(a)}">${clock(a,z)}${z.id?film(z.id,z):'<div class="dropHere">재고를 여기에 놓기</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')
   const reserve=Object.entries(q.reserve||{}).filter(([,x])=>x.origin===c.key)
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
   const stockRow=`<div class="store"><div>재고　${reserve.length}편</div><div class="${reserve.length?'':'no-stock'}">${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
-  return `<div class="row"><div><b>${esc(c.name)}<span>오늘 게시　${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${cell('롱폼')}${[1,2,3,4,5].map(i=>cell('숏폼',i)).join('')}</div>${stockRow}`
+  return `<div class="row"><div><b>${esc(c.name)}<span>오늘 게시　${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length}</span></b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b><button class="addTime" data-plus="${esc(c.key)}">＋ 시간 추가</button></div></div>${cells}</div>${stockRow}`
  }).join('')
  shelf()
 }
+const modal=el('dialog'),form=el('dialog form')
+el('#dismiss').onclick=()=>modal.close()
+function editTime(op){
+ if(busy||moves.length>=100)throw Error('먼저 저장해 주세요.')
+ const id=moveVideo.timeSlot(q,...op)
+ moves.push(op);version++;render()
+ if(drag)choose(drag)
+ else note(op[3]+(op[0]==='@add'?' 시간 추가 · 재고 배치 후 저장':' 시간 삭제 · 저장 필요'))
+ return id
+}
+root.addEventListener('click',e=>{
+ const {plus,minus}=e.target.dataset
+ if(busy)return
+ if(minus){
+  const z=q.slots[minus]
+  try{editTime(['@remove',z.key,z.kind,z.time])}catch(err){note(err.message)}
+ }
+ if(!plus)return
+ version++
+ const pair=plus==='life_geureochi'
+ form.dataset.key=plus
+ el('dialog strong').textContent=q.channels.find(c=>c.key===plus).name+' · 시간 추가'
+ el('#dateHint').textContent=q.day+' 오늘만 · 한국 시간'+(pair?' · 가로와 세로가 함께 추가됩니다.':'')+' 게시 간격과 보류 조건은 유지됩니다.'
+ form.elements.format.disabled=pair
+ form.elements.format.parentElement.hidden=pair
+ form.elements.format.value=(q.items[drag]||q.reserve?.[drag])?.kind||'숏폼'
+ form.elements.clock.value=''
+ el('#warning').textContent=''
+ modal.showModal();form.elements.clock.focus()
+})
+form.onsubmit=e=>{
+ e.preventDefault()
+ const time=form.elements.clock.value
+ const now=new Date(Date.now()+32400000).toISOString()
+ if(q.day!==now.slice(0,10)||time<=now.slice(11,16)){el('#warning').textContent='오늘 현재 시각 이후로 선택해 주세요.';return}
+ try{
+  const id=editTime(['@add',form.dataset.key,form.elements.format.value,time])
+  modal.close()
+  root.querySelector('[data-hour="'+CSS.escape(id)+'"]').scrollIntoView({block:'center'})
+ }catch(err){el('#warning').textContent=err.message}
+}
 async function load(force=false){
+ if(modal.open)return
  if(busy||drag||!localStorage.getItem('gb_admin_token')||!document.querySelector('#login').hidden)return
  if(moves.length&&(!force||!confirm('저장하지 않은 배치를 취소할까요?')))return
  const v=++version
@@ -168,7 +221,7 @@ el('#commit').onclick=el('#save').onclick=async()=>{
  busy=true;version++;el('#save').disabled=true
  try{const j=await api({action:'queue_save',rev:q.rev,moves});q.rev=j.rev;moves=[];el('#commit').hidden=true;note('시간 배치 저장 완료')}catch(e){note(e.message)}finally{busy=false;el('#save').disabled=!moves.length}
 }
-for(const n of root.querySelectorAll('select,input'))n.oninput=shelf
+for(const n of root.querySelectorAll('footer select,footer input'))n.oninput=shelf
 const clear=()=>root.querySelectorAll('.over').forEach(e=>e.classList.remove('over'))
 function reset(){
  drag='';clear();el('#cancel').hidden=true
