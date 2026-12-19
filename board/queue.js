@@ -13,7 +13,7 @@ main{overflow:auto;border:1px solid #dce3ed;background:white;border-radius:0 0 1
 .row>div{padding:5px 7px;border-left:1px solid #e6ebf1;min-width:0;display:grid;gap:3px;align-content:center}
 .row>div:first-child{position:sticky;left:0;background:#f6f9fd;z-index:1;border-left:0}.row>div:nth-child(2){background:#f4f8ff}
 .row b{display:flex;justify-content:space-between;align-items:center}.row b span{font-size:11px}.yes,.ok{color:#087a54}.bad{color:#c2312a}.wait{color:#225dc5}.muted{color:#748397}
-[data-target]{min-width:0}.film{min-width:0;gap:5px;border-radius:5px;background:#fff;line-height:1.35}.film[draggable=true]{cursor:grab}.film img,.no{width:34px;height:39px;object-fit:cover;border-radius:4px;flex:none}.no{background:#edf1f6;color:#62728a;font-size:10px;text-align:center;padding-top:5px}.film div{min-width:0;flex:1}.film b{font-size:12px}.film p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px 0 0;font-size:12px}.film a{color:inherit;text-decoration:none}.over{outline:2px solid #3282fe;outline-offset:-2px}.empty{color:#aab4c1;text-align:center}.money{display:flex;justify-content:space-between;gap:6px;font-size:11px}
+[data-target]{min-width:0}.film{min-width:0;gap:5px;border-radius:5px;background:#fff;line-height:1.35}.film[draggable=true]{cursor:grab}.film img,.no{width:34px;height:39px;object-fit:cover;border-radius:4px;flex:none}.no{background:#edf1f6;color:#62728a;font-size:10px;text-align:center;padding-top:5px}.film div{min-width:0;flex:1}.film b{font-size:12px}.film p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px 0 0;font-size:12px}.film em{font:700 10px sans-serif;background:#dcf6eb;color:#087856;padding:1px 3px;border-radius:3px}.film a:hover{text-decoration:underline}.film>a{display:flex}.film a{color:inherit;text-decoration:none}.over{outline:2px solid #3282fe;outline-offset:-2px}.empty{color:#aab4c1;text-align:center}.money{display:flex;justify-content:space-between;gap:6px;font-size:11px}
 footer{position:fixed;bottom:0;left:0;right:0;background:white;box-shadow:0 -5px 24px #12294718;z-index:90;padding:8px max(12px,calc(50vw - 620px)) 10px;border-top:1px solid #c9d5e6}
 footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48px}article .film b{font-size:11px}article .film{flex:0 0 206px;padding:4px;border:1px solid #dce3ed}input{width:128px}table{border-collapse:collapse;width:100%;background:white}td,th{text-align:right;padding:6px 12px;border-bottom:1px solid #e6ebf1}th:first-child,td:first-child{text-align:left}th,tfoot{background:#eef4fa;font-weight:bold}
 @media(max-width:680px){footer small{display:none}.row{grid-template-columns:135px 170px repeat(5,148px)}.row b{font-size:12px}footer section{gap:3px}footer input{width:85px}footer select{max-width:96px}.summary{gap:6px}td,th{padding:5px;font-size:11px}}
@@ -49,9 +49,19 @@ function film(id,z){
  const x=q.items[id],state=z?.state||'보류',can=!z||['대기','미준비','배정 확인'].includes(state)
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='미준비'?'muted':'bad'
- const t=z?(z.actual||z.time):name+' · '+x.kind
+ const t=z?(z.actual||z.time):name+' · '+x.kind[0]
  const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
- return `<section class="film" draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${x?.thumb?.startsWith('data:image/jpeg;base64,')?'<img draggable="false" alt="" src="'+esc(x.thumb)+'">':x?'<span class="no">썸네일<br>미준비</span>':''}<div><b>${esc(t)}<span class="${color}">${state}</span></b><p>${/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(z?.url)?'<a target="_blank" rel="noopener" href="'+esc(z.url)+'">'+esc(x?.title||z.number)+' ↗</a>':esc(x?.title||z?.number||'비어 있음')}</p></div></section>`
+ const keys=x?.box
+ const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_=-]{8,180}$/.test(k)
+ const folder=state!=='게시 성공'&&valid(keys?.dir)?'https://mybox.naver.com/main/web/my?resourceKey='+encodeURIComponent(keys.dir):''
+ const video=folder&&valid(keys.file)?'https://mybox.naver.com/main/web/my/viewer?resourceKey='+encodeURIComponent(keys.dir)+'&fileResourceKey='+encodeURIComponent(keys.file):folder
+ const url=/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(z?.url)?z.url:video
+ const link=(url,html,desc)=>url?'<a draggable="false" target="_blank" rel="noopener noreferrer" title="'+esc(desc)+'" href="'+esc(url)+'">'+html+'</a>':html
+ const thumb=`${x?.thumb?.startsWith('data:image/jpeg;base64,')?'<img draggable="false" alt="" src="'+esc(x.thumb)+'">':x?'<span class="no">썸네일<br>미준비</span>':''}`
+ const title=esc(x?.title||z?.number||'비어 있음')
+ const label=(video?'MYBOX · ':'YouTube · ')+info
+ const icon=folder?link(folder,'<em>MY</em>','MYBOX '+esc(keys.label||'재고')+' 폴더 열기'):''
+ return `<section class="film" draggable="${!!x&&can}" data-id="${esc(id)}" title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}${icon}<span class="${color}">${state}</span></b><p>${link(url,title+(url?' ↗':''),label)}</p></div></section>`
 }
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
@@ -64,7 +74,7 @@ function render(){
  const list=Object.values(q.slots),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
  el('#day').textContent=q.day+'　'+q.channels.length+'채널 · '+list.length+'편'
  el('#save').disabled=!moves.length||busy
- el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">성공은 실제 시각 · 나머지는 예정 시각</small>'
+ el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">MY 폴더 · 제목은 영상 열기 · 성공은 실제 시각</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const ss=Object.entries(q.slots).filter(([,z])=>z.key===c.key)
   if(filter&&!ss.some(([,z])=>z.state===filter))return ''

@@ -1133,50 +1133,8 @@ window.dash = (() => {
 </style>
 
 <div class="gb">
-  <header class="gb-head" id="top">
-    <h1>게시현황판</h1>
-    <p class="gb-take">먼저 볼 것: 지연 <b data-source="today_summary" data-field="late" data-row="0" class="dash-skeleton">—</b>칸, 확인 필요 <b data-source="today_summary" data-field="uncertain" data-row="0" class="dash-skeleton">—</b>건, 실패 <b data-source="today_summary" data-field="failed" data-row="0" class="dash-skeleton">—</b>건.</p>
-    <p class="gb-stamp">게시 기록 기준 <span data-source="board" data-field="source_checked" data-row="0" class="dash-skeleton">—</span> · 현황판 정리 <span data-source="board" data-field="built" data-row="0" class="dash-skeleton">—</span> (한국 시각)</p>
-  </header>
-
-  <!-- 🆕11-25 사장님 「뭐가 어떻게 되고 있는지 헷갈리네」 — 지금 상황(제작맥 today_status.py 가 10분마다 계산) -->
-  <section class="gb-now" id="now" aria-label="지금 상황">
-    <h2>지금 상황</h2>
-    <ul id="now-list" class="dash-skeleton" data-source="today_status"></ul>
-  </section>
-
-  <section class="gb-tiles" id="summary" aria-label="오늘 요약">
-    <div class="gb-tile" data-tile="posted">
-      <span class="gb-tile-label">오늘 공개</span>
-      <span class="gb-tile-value"><span data-source="today_summary" data-field="posted" data-row="0" class="dash-skeleton">—</span><small>건</small></span>
-      <span class="gb-tile-note">공개 링크까지 확인된 게시</span>
-    </div>
-    <div class="gb-tile" data-tile="remaining">
-      <span class="gb-tile-label">남은 칸</span>
-      <span class="gb-tile-value"><span data-source="today_summary" data-field="remaining" data-row="0" class="dash-skeleton">—</span><small>칸</small></span>
-      <span class="gb-tile-note">대기와 지연을 합친 오늘 칸</span>
-    </div>
-    <div class="gb-tile" data-tile="late">
-      <span class="gb-tile-label">지연</span>
-      <span class="gb-tile-value"><span data-source="today_summary" data-field="late" data-row="0" class="dash-skeleton">—</span><small>칸</small></span>
-      <span class="gb-tile-note">예정 시각에서 30분 넘게 지난 칸</span>
-    </div>
-    <div class="gb-tile" data-tile="uncertain">
-      <span class="gb-tile-label">확인 필요</span>
-      <span class="gb-tile-value"><span data-source="today_summary" data-field="uncertain" data-row="0" class="dash-skeleton">—</span><small>건</small></span>
-      <span class="gb-tile-note">올렸지만 공개 여부를 아직 못 본 게시</span>
-    </div>
-    <div class="gb-tile" data-tile="follows" hidden>
-      <span class="gb-tile-label">오늘 팔로우</span>
-      <span class="gb-tile-value"><span data-source="today_summary" data-field="follows_today" data-row="0" class="dash-skeleton">—</span><small> / <span data-source="today_summary" data-field="follow_goal" data-row="0">—</span>명</small></span>
-      <span class="gb-tile-note">12계정 × 하루 50명 목표</span>
-    </div>
-  </section>
-
-    <!-- 11-19 사장님 「유튜브 스레드를 모두 펼치고 수익화 게시정보 전부 하나로 통일」 → 「좀 더 간소화 — 한눈에 보기 편하게」
-       옛 「재고·제작 과정」 카드 줄 · 「수익 창출 진행」 표 · 「채널별 오늘 칸」 표를 채널 카드 하나로(4줄 + 누르면 상세) -->
   <section class="gb-card uc-wrap" id="channel-cards" aria-label="채널별 한눈에 보기">
-    <h2>채널 <small class="uc-sum" id="uc-sum"></small> <small class="uc-upd" id="uc-upd"></small></h2>
+    <h2>스레드 · 인스타그램 <small class="uc-sum" id="uc-sum"></small> <small class="uc-upd" id="uc-upd"></small></h2>
     <p class="uc-legend"><span><i class="uc-sw is-ok"></i>게시 정상</span><span><i class="uc-sw is-bad"></i>게시 문제</span><span><i class="uc-sw" style="background:#f5b52e"></i>처리 중</span><span><i class="uc-sw is-off"></i>게시 안 됨</span><span>· 「▸ 자세히」 = 게시 칸·최근 게시·수익화·제작 단계</span></p>
     <div class="uc-controls" id="uc-controls">
       <div class="gb-filters uc-filters" role="group" aria-label="걸러 보기">
@@ -1418,8 +1376,8 @@ window.dash = (() => {
       const s = dash.data('today_summary');
       const row = s.status === 'ok' ? s.data[0] : null;
       const tile = (name) => document.querySelector(`[data-tile="${name}"]`);
-      tile('late').classList.toggle('is-warn', !!row && row.late > 0);
-      tile('uncertain').classList.toggle('is-warn', !!row && row.uncertain > 0);
+      tile('late')?.classList.toggle('is-warn', !!row && row.late > 0);
+      tile('uncertain')?.classList.toggle('is-warn', !!row && row.uncertain > 0);
     });
   })();
 </script>
@@ -2859,37 +2817,13 @@ window.dash = (() => {
       }
       // 그리기(위 도우미들이 다 정의된 뒤)
       // 11-19 사장님 「유튜브와 스레드·인스타 구분해 줘, 그룹을」 — 그룹마다 제목 줄(개수·색별 수) · 그룹 안 빨강 → 초록 → 회색 카드(「게시 안 됨도 같은 모양으로」 — 칩 없앰). 「문제만」은 두 그룹 함께
-      const cnt = { ok: 0, warn: 0, bad: 0, off: 0 }; groups.forEach((g) => { cnt[g.ps.k]++; });
-      sumEl.textContent = `빨강 ${cnt.bad}${cnt.warn ? ` · 노랑 ${cnt.warn}` : ''} · 초록 ${cnt.ok} · 회색 ${cnt.off}`;
-      let anyShown = false;
-      // 🆕11-24 사장님 「아예 PC별로 나눠 줘 섹션을」 — 섹션 = 담당 컴퓨터(게시분담.json). 준비 전이면 「담당 ○○(준비 중) · 지금 1번 PC」 표시
-      {
-        {
-          const sec = el('section', 'uc-group uc-group-rev'); const h = el('h3', 'uc-group-h');
-          h.append(el('span', 'uc-group-t', '💰 수익화 유튜브'));
-          const sk = 'yt';
-          {
-          const rt = dash.data('revenue_total');
-          const r0 = rt.status === 'ok' && Array.isArray(rt.data) ? rt.data[0] : null;
-          if (r0 && r0.channels && revShown()) {
-            const tot = el('span', 'uc-gtot');
-            const mm = String(r0.month || '').match(/-(\d{2})$/);
-            const mEl = el('b', null, won(r0.month_total)); mEl.dataset.source = 'revenue_total'; mEl.dataset.field = 'month_total'; mEl.dataset.row = '0';
-            tot.append(document.createTextNode(`💰 ${mm ? +mm[1] + '월' : '이번 달'} `), mEl);
-            const ld = String(r0.last_day || '').match(/^\d{4}-(\d{2})-(\d{2})$/);
-            if (ld) { const dEl = el('b', null, won(r0.last_day_amount)); dEl.dataset.source = 'revenue_total'; dEl.dataset.field = 'last_day_amount'; dEl.dataset.row = '0'; tot.append(document.createTextNode(` · ${+ld[1]}/${+ld[2]} `), dEl); }
-            else tot.append(document.createTextNode(' · 집계 전'));
-            tot.title = `수익화 ${r0.channels}채널 예상 수익 합계 · 이번 달 ${Number(r0.month_total).toLocaleString('ko-KR')}원${ld ? ` · ${r0.last_day} ${Number(r0.last_day_amount).toLocaleString('ko-KR')}원(그날 집계된 채널만)` : ''} · 매일 13시 갱신`;
-            h.append(tot);
-          }
-        }
-          const rb = revBox(); if (rb || h.querySelector('.uc-gtot')) { sec.append(h); if (rb) sec.append(rb); grid.append(sec); }
-        }
-      }
+      const social=groups.filter(g=>g.platform!=='YouTube')
+      sumEl.textContent=social.length+'개 계정'
+      let anyShown=false;
       const NMPC = { PC1: '1번 PC', 제작맥: '2번 PC', 사무실: '사무실 컴퓨터' };
       const ownerOf = (g) => { const ps = splitBy.get(g.baseKey); return ps ? ps.machine : 'PC1'; };
       for (const sk of ['PC1', '제작맥', '사무실']) {
-        const all = groups.filter((g) => ownerOf(g) === sk);
+        const all = social.filter((g) => ownerOf(g) === sk);
         if (!all.length) continue;
         const sec = el('section', `uc-group uc-group-pc`); sec.id = `uc-group-${sk}`;
         const c2 = { ok: 0, warn: 0, bad: 0, off: 0 }; all.forEach((g) => { c2[g.ps.k]++; });
@@ -2898,7 +2832,7 @@ window.dash = (() => {
         h.append(el('span', 'uc-group-t', `🖥 ${NMPC[sk]} ${all.length}`), el('span', 'uc-gc is-bad', `빨강 ${c2.bad}`), el('span', 'uc-gc is-ok', `초록 ${c2.ok}`), el('span', 'uc-gc is-off', `회색 ${c2.off}`));
         if (c2.warn) h.insertBefore(el('span', 'uc-gc is-warn', `노랑 ${c2.warn}`), h.querySelector('.uc-gc.is-ok'));
         const notReady = all.filter((g) => { const ps = splitBy.get(g.baseKey); return ps && !ps.ready; });
-        h.append(el('span', 'uc-gnote', `유튜브 ${nYt} · 스레드·인스타 ${all.length - nYt}${notReady.length ? ` · 준비 중 — 지금은 1번 PC가 올림` : ''}`));
+        h.append(el('span', 'uc-gnote', `스레드·인스타 ${all.length}${notReady.length ? ` · 준비 중 — 지금은 1번 PC가 올림` : ''}`));
         sec.append(h);
         const shown = all.filter((g) => !view.problems || g.ps.k === 'bad');
         // 🆕11-24 사장님 「1번 PC 유튜브와 스레드·인스타 3개 섹션으로 나눠 주고 스레드랑 인스타는 펼치기·숨기기 버튼」 — 플랫폼별 작은 묶음 · 스레드·인스타는 접기(기본 접힘 · 브라우저에 기억)
