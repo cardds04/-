@@ -69,6 +69,13 @@ module.exports = async (req, res) => {
       const q=(await r.json())[0]?.payload;
       const conflict=()=>res.status(409).json({ok:false,error:'현황판이 바뀌었습니다. 새로고침 후 다시 옮겨 주세요.'});
       if(!q||q.rev!==body.rev||q.day!==new Date(Date.now()+32400000).toISOString().slice(0,10))return conflict();
+      let next;
+      if(!trash&&body.moves.some(m=>Array.isArray(m)&&q.reserve?.[m[0]])){
+        const n=await fetch(endpoint+'_next&select=payload',{headers:h});
+        if(!n.ok)return conflict();
+        next=(await n.json())[0]?.payload;
+        if(!next)return conflict();
+      }
       try {
         if(trash){
           const id=body.id;
@@ -82,6 +89,7 @@ module.exports = async (req, res) => {
           if(q.trash?.[id])throw Error();
           if(typeof id!=='string'||typeof target!=='string'||(target!=='held'&&!Object.hasOwn(q.slots,target)))throw Error();
           move(q,id,target);
+          if(next&&Object.values(next.slots).some(z=>z.id&&q.transfers?.[z.id]?.from===next.day&&!['대기','미준비'].includes(z.state)))return conflict();
         }
       } catch(e){return res.status(400).json({ok:false,error:'배정할 수 없는 칸입니다.'});}
       q.rev=require('crypto').randomBytes(16).toString('hex');
