@@ -195,7 +195,7 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 #historyList .error{color:#a11221}
 #historyFilter{width:auto;font-size:14px;margin:10px 0}
 #reviewHeld strong{line-height:1.5}
-#groupTools{flex-wrap:wrap}#groupTools button{white-space:nowrap}
+#groupTools{flex-wrap:wrap;justify-content:space-between}#groupTools #trashAll{background:#fff2f2;font-weight:700}#groupTools button{white-space:nowrap}
 .shelfGroup summary[draggable=true]{cursor:grab}
 #bin{position:sticky;bottom:0;z-index:5;flex:none;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:10px;min-height:66px;border:2px dashed #df9b9f;color:#982d38;background:#fff5f5;border-radius:12px;padding:8px;cursor:pointer}
 #bin b{display:block;font-size:16px}#bin small{display:block;font-size:12px;margin-top:3px}
@@ -206,7 +206,7 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
-<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><span>생성일 기준</span><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
+<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><button id="trashAll" class="setTrash">전체 삭제</button><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
 <dialog id="batch"><form><strong>전체시간재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
 ${['숏폼','롱폼'].map((k,i)=>`<fieldset><label class="check"><input type="checkbox" name="on${i}" checked>${k}</label><label>시작 시각<input name="at${i}" type="time" value="${i?'06:00':'08:00'}"></label><label>간격 (시간)<input name="gap${i}" type="number" step="0.5" min="0.5" max="24" value="${i?12:2}"></label></fieldset>`).join('')}
@@ -274,7 +274,7 @@ function film(id,z,q=days[0]){
  return `<section class="film ${x?.kind==='롱폼'||z?.kind==='롱폼'?'wide':''}" draggable="${!!x&&can}" data-id="${esc(id)}" ${!z&&q!==days[0]?'data-day="'+days.indexOf(q)+'"':''} title="${esc(info)}">${link(url,thumb,label)}<div><b>${esc(t)}<span class="${color}">${esc(stock&&!task?x.kind:state)}</span></b>${archiveInfo}<p>${link(url,title+(url?' ↗':''),label)}</p><div class="actions">${!z&&can?'<button class="pick" data-pick="'+esc(id)+'">배치</button>':''}${icon}${del}</div></div></section>`
 }
 const selected=new Map(),review=el('#reviewHeld')
-let expanded=false,only=false,matching=[],reviewItems=[],sets=new Map()
+let allHeld=[],shownHeld=new Set(),expanded=false,only=false,matching=[],reviewItems=[],sets=new Map()
 function selectable(id,x){
  return /^h[a-f0-9]{24}$/.test(id)&&x.archive&&x.box?.label==='보류'&&x.box.file&&x.box.dir&&!x.locked&&!days.some(b=>b.trash?.[id])
 }
@@ -294,11 +294,16 @@ function shelf(){
  const assigned=new Set(days.flatMap(b=>Object.values(b.slots).map(z=>z.id)))
  const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
  sets=new Map()
+ allHeld=[]
  for(const [id,x] of all){
-  if(!x.series||['단독','연결 확인 필요'].includes(x.series)||!selectable(id,x))continue
+  if(!selectable(id,x))continue
+  allHeld.push({id,file:x.box.file,dir:x.box.dir})
+  if(!x.series||x.series==='연결 확인 필요')continue
   if(!sets.has(x.series))sets.set(x.series,[])
   sets.get(x.series).push({id,file:x.box.file,dir:x.box.dir})
  }
+ el('#trashAll').disabled=!allHeld.length||busy
+ el('#trashAll').title='전체 채널 보류 재고 중 삭제 가능 '+allHeld.length+'편'
  const available=new Map(all.map(([id,x])=>[id,x]))
  for(const [id,v] of selected){
   const x=available.get(id)
@@ -308,6 +313,7 @@ function shelf(){
  el('#count').textContent='보류 재고 '+rows.length+(rows.length===all.length?'':' / '+all.length)
  matching=rows.filter(([id,x])=>selectable(id,x)).map(([id])=>id)
  const visible=only?all.filter(([id])=>selected.has(id)):rows
+ shownHeld=new Set(visible.map(([id])=>id))
  if(only)matching=visible.map(([id])=>id)
  const list=el('article'),pos=list.scrollTop
  const byDate=el('#groupMode').value==='date',dir=el('#dateSort').value==='desc'?-1:1
@@ -332,7 +338,7 @@ function shelf(){
   const key=(byDate?'d':'s')+title
   const open=prev.get(key)??(only||!!s||byDate||groups.size===1)
   if(!byDate&&!['단독','연결 확인 필요'].includes(title))items.sort((a,b)=>Number(b[1].kind==='롱폼')-Number(a[1].kind==='롱폼')||compare(a,b))
-  return `<details class="shelfGroup ${title==='단독'?'single':''}" data-group="${esc(key)}" ${open?'open':''}><summary ${!byDate&&sets.has(title)?'draggable="true" data-bundle="'+esc(title)+'" title="휴지통으로 끌어 세트 삭제"':''}><div><b>${esc(title)}</b><small>${count}</small></div><time>${esc(stamp)}</time>${!byDate&&sets.has(title)?'<button class="setTrash" data-set="'+esc(title)+'">세트 삭제</button>':''}</summary><div class="shelfGrid">${items.map(renderCard).join('')}</div></details>`
+  return `<details class="shelfGroup ${title==='단독'?'single':''}" data-group="${esc(key)}" ${open?'open':''}><summary ${!byDate&&sets.has(title)?'draggable="true" data-bundle="'+esc(title)+'" title="휴지통으로 끌어 묶음 삭제"':''}><div><b>${esc(title)}</b><small>${count}</small></div><time>${esc(stamp)}</time>${!byDate&&sets.has(title)?'<button class="setTrash" data-set="'+esc(title)+'">'+(title==='단독'?'전체 삭제':'세트 삭제')+'</button>':''}</summary><div class="shelfGrid">${items.map(renderCard).join('')}</div></details>`
  }).join('')||'표시할 재고가 없습니다.'
  list.scrollTop=pos;bulkState()
 }
@@ -578,14 +584,17 @@ el('article').addEventListener('click',e=>{
  e.preventDefault()
  reviewDeletion(sets.get(name)||[],name)
 })
-function reviewDeletion(entries,name){
+el('#trashAll').onclick=()=>reviewDeletion(allHeld,null,true)
+function reviewDeletion(entries,name,whole=false){
  if(!entries.length||busy)return
  reviewItems=entries
  const n=entries.length,long=entries.filter(v=>q.items[v.id].kind==='롱폼').length
  if(moves.length){showHeld(false);note('시간 배치를 먼저 저장해 주세요.');return}
  version++
- el('#reviewHeld strong').textContent=(name?'〈'+name+'〉 세트':'선택한 보류 영상')+' '+n+'편을 삭제할까요?'
- el('#reviewHeld p').textContent='롱폼 '+long+'편 · 숏폼 '+(n-long)+'편. '+(name?'필터로 숨겨진 영상과 길이가 다른 버전도 포함한 이 시리즈의 보류분 전체입니다. ':'')+'아래 영상과 연결된 썸네일만 MYBOX 휴지통으로 이동합니다.'
+ const hidden=entries.filter(({id})=>!shownHeld.has(id)).length
+ const scope=whole?'전체 채널 보류 재고':name==='단독'?'단독 보류 영상 전체':name?'〈'+name+'〉 세트':'선택한 보류 영상'
+ el('#reviewHeld strong').textContent=scope+' '+n+'편을 삭제할까요?'
+ el('#reviewHeld p').textContent='롱폼 '+long+'편 · 숏폼 '+(n-long)+'편. '+(hidden?'현재 필터 밖의 '+hidden+'편도 포함됩니다. ':'')+(whole||name?'편성된 영상과 잠긴 재고는 제외합니다. ':'')+'아래 영상과 연결된 썸네일만 MYBOX 휴지통으로 이동합니다.'
  el('#reviewHeld ol').innerHTML=entries.map(({id})=>{
   const x=q.items[id]
   return '<li>'+esc(q.channels.find(c=>c.key===x.origin)?.name||x.origin)+' · '+esc(x.kind)+' · '+esc([x.series,x.edition,x.number].filter(Boolean).join(' · '))+'　<b>'+esc(x.title)+'</b></li>'
