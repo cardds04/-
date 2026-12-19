@@ -25,7 +25,6 @@ footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48
 .store>div:last-child{grid-column:2/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:5px;overflow:visible;min-width:0}.store .film{padding:2px;min-width:0}.store .film b{font-size:11px}.store .film b span{color:#365d93}.store .film img{width:27px;height:31px}
 .del{font-size:10px;padding:1px 3px;line-height:14px;color:#aa2c33;background:#fff3f3;border:0;white-space:nowrap}.del:hover{background:#ae2626;color:white}
 .film b{gap:2px}.film b>span{white-space:nowrap}.film:has(.del) b{font-size:11px}
-#trashlog{font-size:12px;color:#9c3434;background:#fff6f2;padding:5px 12px}#trashlog:empty{display:none}
 @media(max-width:680px){.store{grid-template-columns:135px 170px repeat(5,148px)}}
 main{overflow:visible;border:0;background:#edf2f8;padding:1px 0}
 .row,.store{min-width:0;border:1px solid #cfdae9;background:white}
@@ -210,7 +209,7 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 
 </style>
 <header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
-<div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="trashlog"></div><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
+<div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
 <footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><button id="trashAll" class="setTrash">전체 삭제</button><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
 <dialog id="batch"><form><strong>전체시간재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
@@ -259,6 +258,7 @@ function finances(){
  return accounts
 }
 function film(id,z,q=days[0]){
+ if(trashed(id))return z?'<div class="dropHere">시간 칸 정리 중</div>':''
  const stock=q.reserve?.[id],x=q.items[id]||stock,task=q.trash?.[id],state=task?.state||z?.state||(stock?'재고':'보류'),can=!task&&!x?.locked&&(!z||['대기','미준비','배정 확인'].includes(state))
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='실패'?'bad':state==='미확정'||state==='배정 확인'?'check':state==='예약'||state==='진행 중'?'wait':'muted'
@@ -294,10 +294,11 @@ function bulkState(){
  el('#bulkRemove').disabled=!n||busy
  el('#bulkRemove').textContent='선택 삭제 ('+n+'편)'
 }
+function trashed(id){return !!id&&days.some(b=>b.trash?.[id])}
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
  const assigned=new Set(days.flatMap(b=>Object.values(b.slots).map(z=>z.id)))
- const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
+ const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>!trashed(id)&&!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
  sets=new Map()
  allHeld=[]
  for(const [id,x] of all){
@@ -380,9 +381,6 @@ el('main').addEventListener('click',e=>{
 function render(){
  if(visibleDay!==q.day){visibleDay=q.day;futureChannels.clear()}
  if(el('#history').open)historyList()
- el('#trashlog').textContent=Object.values(q.trash||{}).filter(v=>v.state!=='삭제 완료').map(v=>v.title+' · '+v.state).join('　')
- const pending=Object.values(q.trash||{}).filter(v=>v.state==='삭제 대기').length
- if(pending>4)el('#trashlog').textContent='MYBOX 휴지통 이동 대기 '+pending+'편 · 확인 필요 '+Object.values(q.trash).filter(v=>v.state==='삭제 확인 필요').length+'편'
  const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
  el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+q.channels.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
@@ -390,7 +388,7 @@ function render(){
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const expandedDays=futureChannels.has(String(c.key))
   const toggle=`<button class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}">${expandedDays?'이후 일정 접기 ▴':'이후 일정 보기 ▾'}</button>`
-  const free=Object.entries(q.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!q.trash?.[i]&&(x.ready||q.transfers?.[i])&&!days.some(b=>Object.values(b.slots).some(z=>z.id===i)))
+  const free=Object.entries(q.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!trashed(i)&&(x.ready||q.transfers?.[i])&&!days.some(b=>Object.values(b.slots).some(z=>z.id===i)))
   const unplaced=free.length?`<div class="unplaced"><b>시간 미배정 · ${free.length}편</b>${free.map(([i])=>film(i)).join('')}</div>`:''
   const rows=(expandedDays?days:days.slice(0,1)).map((day,d)=>{
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
@@ -400,7 +398,7 @@ function render(){
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
-  const reserve=Object.entries(q.reserve||{}).filter(([id,x])=>x.origin===c.key&&x.day>=cutoff&&!days.some(b=>b.transfers?.[id]||Object.values(b.slots).some(z=>z.id===id)))
+  const reserve=Object.entries(q.reserve||{}).filter(([id,x])=>!trashed(id)&&x.origin===c.key&&x.day>=cutoff&&!days.some(b=>b.transfers?.[id]||Object.values(b.slots).some(z=>z.id===id)))
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||(a.time||'').localeCompare(b.time||'')||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
   const stockRow=!expandedDays?'':`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
   const [wash,ink,accent]=colors[q.channels.findIndex(v=>v.key===c.key)%colors.length].split(' ')
