@@ -40,7 +40,9 @@ if(typeof module!=='undefined')module.exports=moveVideo
 moveVideo.timeSlot=function(q,action,key,kind,time){
  const channel=q.channels.find(c=>c.key===key)
  if(!channel||!['롱폼','숏폼'].includes(kind)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('채널과 시간을 확인해 주세요.')
- const index=10000+Number(time.replace(':',''))
+ let index=10000+Number(time.replace(':',''))
+ if(action==='@remove')index=Object.values(q.slots).find(s=>s.key===key&&s.kind===kind&&s.time===time&&s.custom)?.index
+ else while(Object.values(q.slots).some(s=>s.key===key&&s.index===index))index++
  const kinds=key==='life_geureochi'?['롱폼','숏폼']:[kind]
  const ids=kinds.map(k=>key+':'+k+':'+index)
  if(action==='@remove'){
@@ -52,4 +54,28 @@ moveVideo.timeSlot=function(q,action,key,kind,time){
   kinds.forEach((k,i)=>q.slots[ids[i]]={key,kind:k,time,index,pc:channel.pc,custom:true,manual:true,id:null,state:'미준비'})
  }else throw Error('시간 변경 요청을 확인해 주세요.')
  return ids[0]
+}
+
+moveVideo.editable=(q,z)=>!!z&&['대기','미준비','배정 확인'].includes(z.state)&&!q.trash?.[z.id]&&!(z.key==='uri_insaeng'&&q.items[z.id]?.title==='급식비')
+moveVideo.retime=function(q,changes){
+ if(!changes||typeof changes!=='object'||Array.isArray(changes))throw Error('시간 변경 오류')
+ const now=new Date(Date.now()+32400000).toISOString()
+ const patch=new Map()
+ for(const [id,time] of Object.entries(changes)){
+  const z=q.slots[id]
+  if(!moveVideo.editable(q,z)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('변경할 수 없는 칸입니다.')
+  if(q.day+'T'+time<=now.slice(0,16))throw Error('지난 시간은 지정할 수 없습니다.')
+  const group=z.key==='life_geureochi'?Object.values(q.slots).filter(s=>s.key===z.key&&s.index===z.index):[z]
+  if(z.key==='life_geureochi'&&group.length!==2)throw Error('트로트 짝을 확인해 주세요.')
+  for(const s of group){
+   if(!moveVideo.editable(q,s)||patch.has(s)&&patch.get(s)!==time)throw Error('트로트 가로·세로를 함께 옮길 수 없습니다.')
+   if(s.earliest&&(Date.parse(q.day+'T'+time+':59+09:00')<Date.parse(s.earliest)))throw Error('직전 게시와 간격을 확인해 주세요.')
+   patch.set(s,time)
+  }
+ }
+ for(const [z,time] of patch){
+  if(Object.values(q.slots).some(s=>z!==s&&z.key===s.key&&z.kind===s.kind&&(patch.get(s)||s.time)===time))throw Error('같은 형식의 시간과 겹칩니다.')
+ }
+ for(const [z,time] of patch){z.time=time;z.timeEdited=true}
+ return patch.size
 }
