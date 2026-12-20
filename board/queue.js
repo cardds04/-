@@ -74,7 +74,14 @@ dialog input,dialog select{width:100%;font-size:17px;padding:10px}dialog small{f
 dialog .buttons{display:flex;justify-content:flex-end;gap:8px}dialog #warning{color:#b13d20;font-size:13px}
 main .row>div.daybar{grid-column:1/-1;display:flex;align-items:center;background:#f0f6ff;color:#224d7c;border-radius:7px;padding:5px 9px;flex-wrap:wrap;font-weight:700}
 main .row.todayOnly{border-radius:12px;border-bottom:1px solid #cfdae9;margin-bottom:14px}
-main .daybar .futureToggle{font-size:13px;padding:5px 9px;color:#254870;background:white;border:1px solid #c5d5e9;white-space:nowrap}
+main .row>.futureToggle{grid-column:1/-1;display:flex;align-items:center;gap:12px;min-height:34px;padding:5px 0;border:0;background:transparent;color:#315a86;font-size:13px;line-height:1.4;white-space:nowrap}
+.futureToggle::before,.futureToggle::after{content:"";flex:1;height:1px;background:#dce6f2}
+.futureToggle span{display:inline-flex;align-items:center;gap:8px}
+.futureToggle span::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.futureToggle[aria-expanded=true] span::after{transform:translateY(2px) rotate(225deg)}
+main .row>.futureToggle:hover{background:#f2f7ff;color:#164fa2}
+main .row>.futureToggle:focus-visible{outline:2px solid #3279f7;outline-offset:1px}
+@media(pointer:coarse){main .row>.futureToggle{min-height:44px}}
 main .newSlot{width:100%;min-height:66px;align-self:stretch;border:1px dashed #9ab3ce;background:#f6faff;color:#44658b;font-size:13px;white-space:normal}
 main .newSlot.eligible{background:#e2f8eb;border-color:#269864;color:#10683f}
 main .newSlot.over{background:#b5f1cf;outline:3px solid #119465}
@@ -433,14 +440,15 @@ function render(){
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 앞 날짜의 시간 칸으로 드래그한 뒤 저장하세요.</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
   const expandedDays=futureChannels.has(String(c.key))
-  const toggle=`<button class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}">${expandedDays?'이후 일정 접기 ▴':'이후 일정 보기 ▾'}</button>`
+  const toggleLabel=expandedDays?'이후 일정 접기':'이후 일정 펼치기'
+  const toggle=`<button type="button" class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}" aria-label="${esc(c.name)} ${toggleLabel}"><span>${toggleLabel}</span></button>`
   const rows=(expandedDays?days:days.slice(0,1)).map((day,d)=>{
   const free=Object.entries(day.items).filter(([i,x])=>x.origin===c.key&&!x.archive&&!trashed(i)&&(x.ready||day.transfers?.[i]?.to===day.day)&&!days.some(b=>b!==day&&b.transfers?.[i]||Object.values(b.slots).some(z=>z.id===i)))
   const unplaced=free.length?`<div class="unplaced"><b>시간 미배정 · ${free.length}편</b>${free.map(([i])=>film(i,null,day)).join('')}</div>`:''
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
-   const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button>${d===0?toggle:''}</div>`
+   const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button></div>`
    const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced
+   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
