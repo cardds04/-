@@ -19248,8 +19248,10 @@ ${folderBtn}
           }
           const row = bankDepRows.find((r) => r.id === want);
           const lv = bankDepLevels.get(want);
-          if (!row || !lv || bankDepBusy || (appMode && (!payTour3dLoadedAt || !data.length))) { if (!row && Date.now() - bankDepLoadedAt > 5000) loadBankDeps(true); setTimeout(tick, 700); return; }
-          if (appMode) { bankDepAppStart(want, row, appSend, appDone); return; }
+          const appReady = appMode && row && !bankDepBusy && ((row.payload.state || "new") !== "new" ||
+            (bankDepCanMatch && !aiLoadFailed && !tourLoadFailed && payTour3dLoadedAt && data.length));
+          if (appReady) { bankDepAppStart(want, row, appSend, appDone); return; }
+          if (!row || !lv || bankDepBusy || appMode) { if (!row && Date.now() - bankDepLoadedAt > 5000) loadBankDeps(true); setTimeout(tick, 700); return; }
           clearUrl();
           if ((row.payload.state || "new") !== "new") { alert("이 입금은 이미 처리됐어요."); return; }
           bankDepBoxEl?.scrollIntoView({ block: "start" });
