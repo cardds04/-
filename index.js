@@ -3930,6 +3930,14 @@
           void pullSharedLimitConfigAndApply();
         }
       });
+      // 12-21 사장님 「앱에서 바꾼 게 사이트에 바로 안 보임」 — 실시간 알림을 놓쳐도 20초마다 서버를 확인한다.
+      // 서버가 안 바뀌었으면 지문(1행)만 읽고 끝나므로 가볍다. 편집 중엔 건너뛴다(입력 중인 칸을 덮지 않게).
+      setInterval(() => {
+        if (document.hidden) return;
+        if (editingIndex !== null && editingIndex !== undefined) return;
+        if (editingDateIndex !== null && editingDateIndex !== undefined) return;
+        void pullSchedulesFromSupabaseAndApply();
+      }, 20000);
 
       if (typeof window.scheduleSiteRefreshDeployMeta === "function") void window.scheduleSiteRefreshDeployMeta();
 
@@ -19232,7 +19240,9 @@ ${folderBtn}
           setTimeout(tick, 600);
         };
         setTimeout(tick, 800);
-        window.schedAppList = (dateKey) => {
+        window.schedAppList = async (dateKey, fresh) => {
+          // 앱 목록을 보여 주기 전에 서버에서 바뀐 게 있는지 먼저 확인(바뀌었을 때만 전체를 받음).
+          try { await pullSchedulesFromSupabaseAndApply(0, fresh ? { force: true } : {}); } catch (_) {}
           const d = String(dateKey || "").trim();
           const ctx = { customerCompanies: readStorageArray(STORAGE_CUSTOMER_COMPANIES), customers: readStorageArray(STORAGE_CUSTOMERS) };
           const safe = (fn) => { try { return String(fn() || "").trim(); } catch (_) { return ""; } };
@@ -19259,7 +19269,7 @@ ${folderBtn}
               coupon: !!it.couponUsed,
               requested: safe(() => formatRequestedAtLabel(it.requestedAt))
             }));
-          send({ type: "list", date: d, writers: [NONE, ...photographers], rows });
+          send({ type: "list", date: d, writers: [NONE, ...photographers], rows, checkedAt: Date.now() });
         };
         window.schedAppSave = async (sid, writer, time, date) => {
           const fail = (m) => done(false, m);
