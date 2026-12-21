@@ -76,6 +76,9 @@ module.exports = async (req, res) => {
   const p = parseDeposit(raw, body.at);
   if (body.test) { res.status(200).json({ ok: true, status: "test", parsed: { isDeposit: p.isDeposit, amount: p.amount, payer: p.payer, at: p.at } }); return; }
   if (!p.isDeposit || !(p.amount > 0)) { res.status(200).json({ ok: true, status: "ignored" }); return; }
+  // 12-21 사장님 「문자에만 반응하게」 — 농협 앱 푸시는 같은 입금이 두 번씩 와서(동시에 와 둘 다 저장됨) 버린다.
+  //   받는 길 = 문자(sms) 또는 문자 앱이 띄운 문자 알림([Web발신], noti_msg)
+  if (kind === "noti") { res.status(200).json({ ok: true, status: "ignored_app_push" }); return; }
   const evt = String(body.evt || "").slice(0, 60) || crypto.randomBytes(8).toString("hex");
   try {
     const { url, h } = sb();
