@@ -19261,11 +19261,12 @@ ${folderBtn}
             }));
           send({ type: "list", date: d, writers: [NONE, ...photographers], rows });
         };
-        window.schedAppSave = async (sid, writer, time) => {
+        window.schedAppSave = async (sid, writer, time, date) => {
           const fail = (m) => done(false, m);
           try {
             sid = String(sid || "").trim(); writer = String(writer || "").trim(); time = String(time || "").trim();
             if (!/^\d{2}:\d{2}$/.test(time)) return fail("시간이 올바르지 않아요.");
+            date = String(date || "").trim();
             if (writer !== NONE && !photographers.includes(writer)) return fail(`「${writer}」 작가를 찾지 못했어요.`);
             const item = data.find((it) => String(it?.customerScheduleId || "").trim() === sid);
             if (!item) return fail("이 촬영을 찾지 못했어요. 삭제됐거나 보류로 옮겨졌을 수 있어요.");
@@ -19280,12 +19281,22 @@ ${folderBtn}
             if (!before) return fail("서버에서 이 촬영을 찾지 못했어요.");
             const prevWriter = String(item.name || "").trim() || NONE;
             const prevTime = String(item.time || "").trim();
+            const prevDate = String(item.date || "").trim();
+            if (!date) date = prevDate;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("날짜가 올바르지 않아요.");
             if ((String(before.writer_name || "").trim() || NONE) !== prevWriter || String(before.time_key || "").trim() !== prevTime ||
                 String(before.date_key || "").trim() !== String(item.date || "").trim()) {
               try { await pullSchedulesFromSupabaseAndApply(0, { force: true }); } catch (_) {}
               return fail("방금 사이트에서 이 촬영이 바뀌었어요.\n목록을 다시 불러올 테니 확인하고 다시 해 주세요.");
             }
-            if (writer === prevWriter && time === prevTime) return done(true, "바뀐 게 없어요.");
+            if (writer === prevWriter && time === prevTime && date === prevDate) return done(true, "바뀐 게 없어요.");
+            if (date !== prevDate) {
+              // 사이트 「수정」과 같은 꽉 참 검사. 꽉 찬 날로 옮기는 건 사이트에서 관리자 비밀번호로만.
+              const idx = data.indexOf(item);
+              const cnt = getActiveScheduleCountByDate(date, idx);
+              const lim = getEffectiveDailyLimit(date);
+              if (cnt >= lim) return fail(`${date.slice(5).replace("-", "/")}은 예약이 꽉 찼어요 (${cnt}건 / 최대 ${lim}건).\n꽉 찬 날로 옮기는 건 사이트에서 관리자 비밀번호로 해 주세요.`);
+            }
             if (writer !== prevWriter) {
               item.name = writer;
               item.writerPhone = photographerPhones[writer] || "";
@@ -19293,8 +19304,9 @@ ${folderBtn}
               recordWriterChangeReceipt(item, String(before.writer_name || "").trim());
             }
             if (time !== prevTime) { item.time = time; item.timePreference = "exact"; }
+            if (date !== prevDate) item.date = date;
             markScheduleRowDirty(item, "schedule_mutation");
-            syncCustomerScheduleFromAdminEdit(item, prevTime, String(item.date || ""));
+            syncCustomerScheduleFromAdminEdit(item, prevTime, prevDate);
             try { localStorage.setItem(STORAGE_ADMIN_SCHEDULES, JSON.stringify(data)); } catch (_) {}
             ensureScheduleUuid(item);
             syncWriterSchedulesStorage();
@@ -19303,8 +19315,10 @@ ${folderBtn}
             await directPatchScheduleFields(item);
             for (let i = 0; i < 40; i += 1) {
               const now = await readRow().catch(() => null);
-              if (now && (String(now.writer_name || "").trim() || NONE) === writer && String(now.time_key || "").trim() === time) {
+              if (now && (String(now.writer_name || "").trim() || NONE) === writer && String(now.time_key || "").trim() === time &&
+                  String(now.date_key || "").trim() === date) {
                 const lines = [];
+                if (date !== prevDate) lines.push(`날짜: ${prevDate.slice(5).replace("-", "/")} → ${date.slice(5).replace("-", "/")}`);
                 if (writer !== prevWriter) lines.push(`작가: ${prevWriter} → ${writer}`);
                 if (time !== prevTime) lines.push(`시간: ${prevTime} → ${time}`);
                 return done(true, `${item.company || ""} ${extractAreaLabel(item.place) || ""}\n${lines.join("\n")}\n서버에 저장된 것까지 확인했어요.`);
