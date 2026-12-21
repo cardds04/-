@@ -8365,11 +8365,23 @@
         })().finally(() => { holdReuseLoading = null; });
         return holdReuseLoading;
       }
-      // 연도는 고르지 않음 — 모레부터 6개월 안의 달만 보여 주고, 연도는 그 달에 맞춰 자동
+      // 연도는 고르지 않음(12-21 사장님) — 지금 달 기준 앞뒤 3개월(총 6개월) 안에서 연도를 정한다.
+      //   예) 12월에 3월을 고르면 올해 3월은 지났으니 내년 3월. 지난 3개월은 이미 지나 고를 수 없어 앞쪽(이번 달~3개월 뒤)만 보여 준다.
       function holdReuseMonthKeys() {
-        const min = holdReuseMinDate();
-        const y = Number(min.slice(0, 4)), m = Number(min.slice(5, 7));
-        return Array.from({ length: 6 }, (_, i) => { const d = new Date(y, m - 1 + i, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; });
+        const now = new Date();
+        const out = [];
+        for (let i = 0; i <= 3; i += 1) {
+          const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+          const key = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+          const last = `${key}-${pad2(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())}`;
+          if (last >= holdReuseMinDate()) out.push(key);
+        }
+        return out;
+      }
+      function holdReuseMaxDate() {
+        const d = new Date(); d.setHours(0, 0, 0, 0);
+        const end = new Date(d.getFullYear(), d.getMonth() + 4, 0); // 3개월 뒤 달의 마지막 날
+        return `${end.getFullYear()}-${pad2(end.getMonth() + 1)}-${pad2(end.getDate())}`;
       }
       function holdReuseMonthOptions() {
         return holdReuseMonthKeys().map((k) => `<option value="${k}">${Number(k.slice(5))}월</option>`).join("");
@@ -8382,7 +8394,7 @@
         let html = '<option value="">일 선택</option>';
         for (let d = 1; d <= last; d += 1) {
           const key = `${monthKey}-${pad2(d)}`;
-          if (key < min) continue;
+          if (key < min || key > holdReuseMaxDate()) continue;
           let full = false;
           try { full = getBookedCountForDate(key) >= getEffectiveDailyLimit(key); } catch (_) {}
           html += `<option value="${key}"${full ? " disabled" : ""}>${d}일 (${names[new Date(y, m - 1, d).getDay()]})${full ? " 마감" : ""}</option>`;
