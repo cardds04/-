@@ -23,7 +23,12 @@ function maskText(raw) {
 function parseDeposit(raw, atMs) {
   const s = String(raw || "").replace(/\s+/g, " ").trim();
   const flat = s.replace(/입출금/g, " ");
-  const isDeposit = /입금/.test(flat) && !/출금|입금\s*취소|입금취소/.test(flat);
+  // 은행 알림만 받는다(12-21): 「입금」 바로 옆에 금액이 붙어 있어야 하고(입금1,000원 / 1,000원 입금), 안내문·대화 글에 나오는 말이 있으면 버린다.
+  //   카카오톡 등으로 보낸 「입금 계좌 농협 … 입금자명 …」 안내문이 입금으로 잡혀 들어온 일이 있었다.
+  const bankShape = /입금\s*[0-9][0-9,]*\s*원/.test(flat) || /[0-9][0-9,]*\s*원\s*입금(?!\s*(계좌|자명|부탁|바랍|해\s*주|시\b))/.test(flat);
+  const chatWords = /입금\s*계좌|입금자명|입금\s*부탁|안내\s*드립니다|상세\s*내역|촬영비|감사합니다|안녕하세요/.test(flat);
+  const bankMarks = /잔액/.test(flat) || /[0-9*]{2,}(?:-[0-9*]+){1,4}/.test(flat); // 은행 알림엔 잔액이나 계좌번호가 같이 온다
+  let isDeposit = /입금/.test(flat) && !/출금|입금\s*취소|입금취소/.test(flat) && bankShape && bankMarks && !chatWords;
   const noBal = flat.replace(/잔액\s*[-0-9,]+\s*원?/g, " ");
   const m = noBal.match(/입금\s*([0-9][0-9,]*)\s*원/) || noBal.match(/([0-9][0-9,]*)\s*원\s*입금/) || noBal.match(/([0-9][0-9,]*)\s*원/);
   const amount = m ? Number(m[1].replace(/,/g, "")) : 0;
@@ -47,7 +52,9 @@ function parseDeposit(raw, atMs) {
     .replace(/NH\s*(농협|올원뱅크|스마트뱅킹|콕뱅크|뱅킹|Bank)?|농협은행|농협|올원뱅크|스마트뱅킹|콕뱅크/gi, " ")
     .replace(/전자금융|알림|입금|잔액|페이모아통장|통장|님으로부터|님이|[|·:]/g, " ")
     .replace(/\s+/g, " ").trim();
-  const payer = rest.replace(/^[-,.\s]+|[-,.\s]+$/g, "").slice(0, 30);
+  const restClean = rest.replace(/^[-,.\s]+|[-,.\s]+$/g, "");
+  if (restClean.length > 30) isDeposit = false; // 입금자명 자리에 긴 글이 남으면 은행 알림이 아니다
+  const payer = restClean.slice(0, 30);
   return { isDeposit, amount, payer, at: at.toISOString() };
 }
 
