@@ -74,6 +74,8 @@ module.exports = async (req, res) => {
   const kind = src === "sms" ? "sms" : /\[\s*Web\s*발신\s*\]/i.test(raw) ? "noti_msg" : "noti";
   const tail = (v) => String(v || "").split(":").pop();
   const p = parseDeposit(raw, body.at);
+  // 앱 「연결 시험」: 물어보기 알림이 어떻게 뜨는지 시험용 알림 번호를 돌려준다(아무것도 저장 안 함)
+  if (body.test && body.ask) { res.status(200).json({ ok: true, status: "test", ask: { status: "saved", id: "bankdep_00000000000000_000000", payer: "시험", amount: 1000 } }); return; }
   if (body.test) { res.status(200).json({ ok: true, status: "test", parsed: { isDeposit: p.isDeposit, amount: p.amount, payer: p.payer, at: p.at } }); return; }
   if (!p.isDeposit || !(p.amount > 0)) { res.status(200).json({ ok: true, status: "ignored" }); return; }
   // 12-21 사장님 「문자에만 반응하게」 — 농협 앱 푸시는 같은 입금이 두 번씩 와서(동시에 와 둘 다 저장됨) 버린다.
@@ -98,7 +100,7 @@ module.exports = async (req, res) => {
     const payload = { payer: p.payer, amount: p.amount, at: p.at, src, srcs: { [kind]: evt }, masked: maskText(raw), state: "new", receivedAt: new Date().toISOString() };
     const up = await fetch(`${url}/rest/v1/app_state`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify([{ id, payload }]) });
     if (!up.ok) { res.status(500).json({ ok: false, message: "save failed" }); return; }
-    res.status(200).json({ ok: true, status: "saved", amount: p.amount, payer: p.payer });
+    res.status(200).json({ ok: true, status: "saved", id, amount: p.amount, payer: p.payer });
   } catch (e) {
     res.status(500).json({ ok: false, message: String((e && e.message) || e) });
   }

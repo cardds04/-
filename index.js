@@ -15381,7 +15381,8 @@ ${folderBtn}
       //   app_state paybal_* = 업체별 「받을 차액(due)」·「먼저 받은 돈(credit)」. state open → closed.
       let bankBalRows = [];
       const bankDepPick = new Map(); // 알림 id → { open, off:Set(끈 항목), vat:null|bool }
-      const bankDepPickGroups = new Map(); // 알림 id → 고르기 화면에 띄운 업체 묶음(처리 버튼이 씀)
+      const bankDepPickGroups = new Map();
+      const bankDepLevels = new Map(); // 알림 id → sure/guess/nameonly/cands/none/paid (폰 알림 「입금처리」 버튼용) // 알림 id → 고르기 화면에 띄운 업체 묶음(처리 버튼이 씀)
       const bankDepWon = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
       // 12-21 사장님 「보류 현장은 따로 적어 뒀다가 다시 신청하면 자동으로 입금처리 · 환불해 주면 환불로 해서 지우게」
       //   app_state holdmove_<보류 sid> = 보류 건의 입금을 새로 들어온 같은 현장으로 옮김(보류 목록에서 숨김).
@@ -19210,6 +19211,41 @@ ${folderBtn}
         queuePaymentsSync();
       }
       /** 미입금 표 맨 아래 「보류 현장 받아 둔 돈」 칸 (위쪽 알림 칸에는 입금 알림만). */
+      /* 12-21 사장님 「앱으로 입금처리할까요 물어보고 해라 하면 하게」
+         폰 「입금알림」 앱 알림의 「입금처리」 → 이 사이트 ?bankdep=<알림 id> 로 열림
+         → 입금관리·미입금 탭을 열고, 「일치」면 바로 「입금처리할까요?」(확인 눌러야 저장), 아니면 그 알림 줄을 보여 줌. */
+      (function bankDepOpenFromPhone() {
+        let want = "";
+        try { want = String(new URLSearchParams(location.search).get("bankdep") || "").trim(); } catch (_) {}
+        if (!/^bankdep_[0-9]{14}_[0-9a-f]{6}$/.test(want)) return;
+        const clearUrl = () => { try { history.replaceState(null, "", location.pathname); } catch (_) {} };
+        if (want === "bankdep_00000000000000_000000") { // 앱 「연결 시험」 알림
+          clearUrl();
+          setTimeout(() => { try { tabPaymentEl.click(); } catch (_) {} alert("시험 알림이 잘 왔어요!\n실제 입금이 들어오면 이렇게 열리면서 「입금처리할까요?」를 바로 물어봐요."); }, 1500);
+          return;
+        }
+        const started = Date.now();
+        let opened = false;
+        const tick = () => {
+          if (Date.now() - started > 180000) { clearUrl(); alert("입금 알림을 찾지 못했어요. 입금관리 탭에서 직접 확인해 주세요."); return; }
+          if (!opened) {
+            if (typeof tabPaymentEl === "undefined" || !tabPaymentEl || !paymentFilterTabsEl) { setTimeout(tick, 500); return; }
+            tabPaymentEl.click();
+            paymentFilterTabsEl.querySelector('[data-payment-filter="unpaid"]')?.click();
+            opened = true;
+          }
+          const row = bankDepRows.find((r) => r.id === want);
+          const lv = bankDepLevels.get(want);
+          if (!row || !lv || bankDepBusy) { if (!row && Date.now() - bankDepLoadedAt > 5000) loadBankDeps(true); setTimeout(tick, 700); return; }
+          clearUrl();
+          if ((row.payload.state || "new") !== "new") { alert("이 입금은 이미 처리됐어요."); return; }
+          bankDepBoxEl?.scrollIntoView({ block: "start" });
+          if (lv === "sure" && (bankDepPlans.get(want) || []).length) { bankDepApply(want, 0); return; }
+          const dep = row.payload;
+          alert(`${dep.payer} ${bankDepWon(dep.amount)}\n딱 맞는 현장을 찾지 못했어요. 「통장 입금 알림」 칸에서 직접 골라 주세요.`);
+        };
+        setTimeout(tick, 1500);
+      })();
       function renderHoldMoneyBox() {
         const box = document.getElementById("holdMoneyBox");
         if (!box) return;
@@ -19308,11 +19344,13 @@ ${folderBtn}
           if (ready) {
             const res = bankDepPlanFor(dep, groups, hist);
             bankDepPlans.set(r.id, res.plans);
+            bankDepLevels.set(r.id, res.level);
             const btn = (i, text) => `<button class="btn-sm primary" type="button" data-action="bankDepApply" data-id="${id}" data-plan="${i}"${off}>${text}</button>`;
             const paidAlready = bankDepPaidRows(dep, hist)[0];
             if (paidAlready && res.level !== "sure") {
               // 같은 이름·같은 날로 이미 처리한 건이 있으면 금액만 맞는 다른 업체를 후보로 내밀지 않는다(잘못 누를 위험).
               bankDepPlans.set(r.id, []);
+              bankDepLevels.set(r.id, "paid");
               body = `<span class="hint">이미 입금처리된 것으로 보여요 (${escapeHtml(normalizeCompanyName(paidAlready.company || ""))} ${escapeHtml(bankDepMd(paidAlready.date))}) · 금액이 달라 남겨 뒀어요</span>`;
             } else if (res.level === "sure" || res.level === "guess") {
               const [lab, col] = res.level === "sure" ? ["일치", "#116b3e"] : ["추정", "#b45309"];
