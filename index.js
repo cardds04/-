@@ -15383,6 +15383,12 @@ ${folderBtn}
       const bankDepPick = new Map(); // 알림 id → { open, off:Set(끈 항목), vat:null|bool }
       const bankDepPickGroups = new Map(); // 알림 id → 고르기 화면에 띄운 업체 묶음(처리 버튼이 씀)
       const bankDepWon = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+      // 12-21 사장님 「보류 현장은 따로 적어 뒀다가 다시 신청하면 자동으로 입금처리 · 환불해 주면 환불로 해서 지우게」
+      //   app_state holdmove_<보류 sid> = 보류 건의 입금을 새로 들어온 같은 현장으로 옮김(보류 목록에서 숨김).
+      let holdMoved = new Map();
+      const holdAutoTried = new Set();
+      const holdAutoLog = [];
+      let holdListAll = false;
       const bankDepFlat = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
       const bankDepMan = (n) => (n % 10000 === 0 ? `${n / 10000}만` : Number(n).toLocaleString("ko-KR"));
       const bankDepMd = (d) => { const m = String(d || "").match(/(\d{1,2})-(\d{1,2})$/); return m ? `${Number(m[1])}/${Number(m[2])}` : ""; };
@@ -15686,7 +15692,7 @@ ${folderBtn}
         };
         const filtered =
           currentPaymentFilter === "hold"
-            ? onHoldPayments.map((item, index) => ({ item, index, source: "hold" }))
+            ? onHoldPayments.map((item, index) => ({ item, index, source: "hold" })).filter(({ item }) => !holdMoved.has(paySid(item)))
             : currentPaymentFilter === "refund"
             ? refundPayments.map((item, index) => ({ item, index, source: "refund" }))
             : data
@@ -15853,7 +15859,7 @@ ${folderBtn}
         }
         copyUnpaidSummaryBtnEl?.classList.toggle("hidden", !isUnpaidTab);
         renderBankDepBox(isUnpaidTab && !keyword && !payerKeyword);
-        if (isUnpaidTab) loadBankDeps();
+        if (isUnpaidTab || currentPaymentFilter === "hold") loadBankDeps();
         // 일괄 입력 바: 미입금 탭에서만 노출 + 검색된 건수 표시.
         if (paymentBulkApplyBarEl) paymentBulkApplyBarEl.style.display = isUnpaidTab ? "flex" : "none"; // 인라인 display:flex 가 .hidden 을 이겨 다른 탭에도 보이던 문제
         if (paymentBulkCountTextEl) paymentBulkCountTextEl.textContent = String(latestUnpaidSummaryRows.length);
@@ -18814,10 +18820,20 @@ ${folderBtn}
         if (!force && Date.now() - bankDepLoadedAt < 60000) return;
         bankDepLoading = (async () => {
           try {
-            const [r, rb] = await Promise.all([
+            const [r, rb, rm] = await Promise.all([
               fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.bankdep_%25&select=id,payload&order=id.desc&limit=60`, { headers: BANKDEP_HDR, cache: "no-store" }),
-              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.paybal_%25&payload->>state=eq.open&select=id,payload&order=id.asc&limit=200`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null)
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.paybal_%25&payload->>state=eq.open&select=id,payload&order=id.asc&limit=200`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null),
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.holdmove_%25&select=id,payload&limit=500`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null)
             ]);
+            if (rm?.ok) {
+              const mv = await rm.json().catch(() => null);
+              if (Array.isArray(mv)) {
+                const next = new Map(mv.filter((x) => x?.payload?.from).map((x) => [String(x.payload.from).toLowerCase(), x.payload]));
+                const changed = next.size !== holdMoved.size || [...next.keys()].some((k) => !holdMoved.has(k));
+                holdMoved = next;
+                if (changed && currentPaymentFilter === "hold") setTimeout(() => renderPaymentList(), 0);
+              }
+            }
             if (rb?.ok) {
               const bals = await rb.json().catch(() => null);
               if (Array.isArray(bals)) bankBalRows = bals.filter((x) => x?.payload && Number(x.payload.amount) > 0);
@@ -19029,6 +19045,155 @@ ${folderBtn}
         const amount = Number(dep.amount) || 0;
         return { vat, all, on, work, workMoney, dues, credits, target, amount, diff: amount - target };
       }
+      /* ───── 12-21 보류 현장 받아 둔 돈 ─────
+         보류업체 중 돈을 받은 건(쿠폰 제외)을 미입금 탭 맨 위에 보여 준다.
+         같은 업체가 같은 주소로 다시 접수하면 그 현장은 보류 건 입금으로 자동 입금처리(보류 목록에서 빠짐).
+         환불해 주면 「환불했어요」 → 환불업체(환불완료)로 옮겨져 목록에서 빠진다. */
+      const holdPlaceKey = (raw) => String(raw || "").replace(/현장\s*주소\s*\d*\s*[:：]/g, " ").replace(/주소\s*[:：]/g, " ")
+        .toLowerCase().replace(/[\s\-–—,.()\[\]·:：\/#]/g, "");
+      function holdSamePlace(a, b) {
+        const x = holdPlaceKey(a), y = holdPlaceKey(b);
+        if (x.length < 6 || y.length < 6) return false;
+        if (x === y) return true;
+        const nums = (t) => ({ d: (t.match(/\d{1,4}(?=동)/g) || []).join(","), h: (t.match(/\d{2,5}(?=호)/g) || []).join(",") });
+        const A = nums(x), B = nums(y);
+        if (A.h && (A.h !== B.h || A.d !== B.d)) return false;
+        if (!A.h && !((x.length >= 12 && y.includes(x)) || (y.length >= 12 && x.includes(y)))) return false;
+        // 도시·동네 이름이 양쪽에 다 적혀 있는데 서로 다르면 다른 현장(예: 시흥 대야동 두산위브 ↔ 부천 상동 두산위브)
+        const toks = (t) => String(t || "").match(/[가-힣]+/g) || [];
+        const CITY = /^(서울|부천|광명|시흥|인천|수원|성남|안양|군포|의왕|과천|남양주|고양|김포|하남|용인|화성|의정부|구리|파주|안산|평택|오산|광주|이천|양주|포천)$/;
+        const region = (t) => new Set(toks(t).map((w) => w.replace(/(특별시|광역시|시|구|군)$/, "")).filter((w) => CITY.test(w)));
+        const hood = (t) => new Set(toks(t).filter((w) => /^[가-힣]{1,3}동$/.test(w)));
+        const clash = (p, q) => p.size && q.size && ![...p].some((v) => q.has(v));
+        if (clash(region(a), region(b)) || clash(hood(a), hood(b))) return false;
+        // 단지 이름(띄어쓰기 단위 한글 3글자+)이 하나라도 겹쳐야 같은 현장으로 본다
+        const generic = /^(아파트|오피스텔|빌라|주택|현장주소|경기도|서울시|인천시|서울특별시|인천광역시)$/;
+        const words = (t) => (String(t || "").match(/[가-힣]{3,}/g) || []).filter((w) => !generic.test(w) && !/(시|구|군|도|로|길)$/.test(w));
+        const wb = words(b);
+        return words(a).some((w) => wb.some((v) => v.includes(w) || w.includes(v)));
+      }
+      const holdMoney = (it) => Number(String(it?.paymentAmount || "").replace(/[^0-9]/g, "")) || 0;
+      /** 돈을 받아 둔 보류 현장(쿠폰·0원·옮긴 것 제외), 촬영일 최근 순. */
+      function holdMoneyRows() {
+        return onHoldPayments.filter((it) => it && it.paymentStatus === "입금완료" && !it.couponUsed && holdMoney(it) > 0 && !holdMoved.has(paySid(it)))
+          .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      }
+      function holdCompLabel(it) {
+        const c = String(it?.composition || "");
+        const base = /영상/.test(c) ? (/사진/.test(c) ? "사진영상" : "영상") : "사진";
+        const memo = String(it?.memo || "");
+        const extra = [/3D 공간 사이트 신청|360/.test(memo) && "360도", /AI\+/.test(memo) && "AI+"].filter(Boolean);
+        return [base, ...extra].join(" + ");
+      }
+      /** 같은 업체·같은 주소의 새 미입금 현장 찾기 → 보류 건 입금으로 처리. */
+      function holdAutoScan() {
+        // 오래된 보류(촬영일 60일 넘음)는 이미 따로 정리했을 수 있어 자동으로 건드리지 않는다.
+        const cut = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
+        const freeIds = new Set((Array.isArray(freeShootRows) ? freeShootRows : []).map((r) => String(r?.scheduleId || "").trim()).filter(Boolean));
+        holdMoneyRows().forEach((h) => {
+          const hs = paySid(h);
+          if (!hs || holdAutoTried.has(hs) || String(h.date || "") < cut) return;
+          const code = String(h.companyCode || "").trim();
+          if (!code) return;
+          const a = data.find((it) => it && it.paymentStatus !== "입금완료" && !it.partialPaid && !it.couponUsed &&
+            String(it.companyCode || "").trim() === code && paySid(it) && paySid(it) !== hs &&
+            !freeIds.has(String(it.customerScheduleId || "").trim()) && holdSamePlace(it.place, h.place));
+          if (!a) return;
+          holdAutoTried.add(hs);
+          // 보류 땐 사진만이었는데 새 접수는 영상까지면 받아 둔 돈이 모자람 → 자동 말고 알려만 줌
+          const hasVid = (it) => /영상/.test(String(it?.composition || ""));
+          if (hasVid(a) && !hasVid(h)) {
+            holdAutoLog.push(`직접 확인 · ${normalizeCompanyName(h.company || "")} ${bankDepMd(a.date)} 현장이 보류됐던 ${bankDepMd(h.date)} 건과 같은데, 그땐 사진만·이번엔 영상까지라 받아 둔 ${bankDepWon(holdMoney(h))}으로는 모자라요`);
+            return;
+          }
+          holdAutoApply(h, a).catch((e) => { holdAutoLog.push(`자동 입금처리 실패 · ${normalizeCompanyName(h.company || "")} ${bankDepMd(a.date)} (${e?.message || e}) — 직접 확인해 주세요`); renderBankDepBox(); });
+        });
+      }
+      async function holdAutoApply(h, a) {
+        const hs = paySid(h), as = paySid(a), amount = holdMoney(h);
+        const marker = { from: hs, to: as, company: normalizeCompanyName(h.company || ""), place: String(h.place || "").slice(0, 80), amount,
+          payDate: String(h.paymentDate || ""), payer: String(h.paymentPayer || ""), at: new Date().toISOString(), auto: true };
+        // 표시부터 저장(다른 화면이 같은 일을 또 하지 않게 · 이미 있으면 멈춤)
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, { method: "POST",
+          headers: { ...BANKDEP_HDR, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify([{ id: `holdmove_${hs}`, payload: marker }]) });
+        if (!r.ok) { if (r.status === 409) return; throw new Error("기록 저장 실패"); }
+        holdMoved.set(hs, marker);
+        a.paymentUndo = { paymentPayer: a.paymentPayer || "", paymentDate: a.paymentDate || "", paymentAmount: a.paymentAmount || "",
+          paymentExtraAmount: a.paymentExtraAmount || "", paymentExtraMemo: a.paymentExtraMemo || "", paymentStatus: a.paymentStatus || "미입금",
+          couponUsed: Boolean(a.couponUsed), partialPaid: Boolean(a.partialPaid) };
+        a.paymentPayer = String(h.paymentPayer || "").trim();
+        a.paymentDate = String(h.paymentDate || "").trim();
+        a.paymentAmount = String(amount);
+        a.paymentStatus = "입금완료";
+        a.partialPaid = false;
+        markScheduleRowDirty(a, "payment_mutation");
+        renderList();
+        queuePaymentsSync();
+        // 보류 건에서 이미 낸 360도·AI+ 도 새 현장 몫으로 입금 표시
+        const extra = [];
+        try {
+          const get = async (id) => { const x = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(id)}&select=payload`, { headers: BANKDEP_HDR, cache: "no-store" }); return x.ok ? (await x.json())[0]?.payload : null; };
+          const ht = await get(`tour3d_${hs}`), tu = payTour3dUnpaidBySid.get(as);
+          if (ht?.paid_at && tu?._rowId) { await tour3dPatch(tu._rowId, (t) => { if (!t.paid_at) t.paid_at = ht.paid_at; }); extra.push("360도"); }
+          const ha = await get(`aivideo_${hs}`), ao = payAiBySid.get(as);
+          if (ha?.paid_at && ao && !ao._pending && ao.payload?.paid && !ao.payload.paid_at && !aiInactive(ao.payload)) {
+            await saveProductionPayload(ao.id, ao.payload, { ...ao.payload, paid_at: ha.paid_at, updated_at: new Date().toISOString() }); extra.push("AI+");
+          }
+        } catch (_) {}
+        holdAutoLog.push(`자동 입금처리 · ${marker.company} ${bankDepMd(a.date)} ${String(a.place || "").replace(/\s+/g, " ").slice(0, 24)} ← 보류됐던 ${bankDepMd(h.date)} 건 입금(${bankDepWon(amount)}${marker.payDate ? ` · ${bankDepMd(marker.payDate)} 입금` : ""})${extra.length ? ` · ${extra.join("·")} 포함` : ""}`);
+        await refreshProductionPayments().catch(() => {});
+        renderBankDepBox();
+      }
+      function holdRefundDone(sid) {
+        const index = onHoldPayments.findIndex((it) => paySid(it) === sid);
+        const h = onHoldPayments[index];
+        if (!h) return;
+        const ai = payAiBySid.get(sid)?.payload;
+        const aiNote = ai?.paid_at ? `\n(AI+ 입금분도 같이 돌려주셨는지 확인해 주세요)` : "";
+        if (!window.confirm(`${normalizeCompanyName(h.company || "")} · ${bankDepMd(h.date)} ${String(h.place || "").replace(/\s+/g, " ").slice(0, 30)}\n받아 둔 ${bankDepWon(holdMoney(h))}을 환불해 주셨나요?${aiNote}\n\n환불업체(환불완료)로 옮기고 이 목록에서 지워요.`)) return;
+        markScheduleRowDirty(h, "payment_mutation");
+        try {
+          const nowIso = new Date().toISOString();
+          localStorage.setItem(STORAGE_LAST_PAYMENT_PULL_AT, nowIso);
+          localStorage.setItem(STORAGE_LAST_SCHEDULE_PULL_AT, nowIso);
+        } catch (_) {}
+        const refundItem = { ...h, refundChecked: true };
+        refundPayments.unshift(refundItem);
+        appendCanceledScheduleRecord(h, "admin", "보류환불");
+        onHoldPayments.splice(index, 1);
+        markScheduleRowDirty(refundItem, "payment_mutation");
+        void directPatchScheduleSource(h.customerScheduleId, "refund");
+        renderPaymentList();
+        queuePaymentsSync();
+      }
+      function holdMoneyHtml(off) {
+        const rows = holdMoneyRows();
+        if (!rows.length && !holdAutoLog.length) return "";
+        const cut = new Date(Date.now() - 45 * 86400e3).toISOString().slice(0, 10);
+        const recent = rows.filter((it) => String(it.date || "") >= cut);
+        const shown = holdListAll ? rows : recent;
+        const total = rows.reduce((n, it) => n + holdMoney(it), 0);
+        const log = holdAutoLog.slice(-5).map((t) => /^자동 입금처리 ·/.test(t)
+          ? `<div style="padding:4px 0;color:#116b3e;font-weight:700;">✓ ${escapeHtml(t)}</div>`
+          : `<div style="padding:4px 0;color:#b42318;font-weight:700;">⚠ ${escapeHtml(t)}</div>`).join("");
+        const lines = shown.map((it) => {
+          const sid = paySid(it), ai = payAiBySid.get(sid)?.payload;
+          const aiTxt = ai?.paid_at && !aiInactive(ai) ? ` · AI+${ai.shorts ? "숏폼" : ""} 입금됨` : "";
+          return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid #f0e4b0;">
+            <strong>${escapeHtml(normalizeCompanyName(it.company || "-"))}</strong>
+            <span>${escapeHtml(bankDepMd(it.date))} ${escapeHtml(String(it.place || "").replace(/현장\s*주소\s*\d*\s*[:：]/g, "").replace(/\s+/g, " ").trim().slice(0, 34))}</span>
+            <span class="hint">${escapeHtml(holdCompLabel(it))}${escapeHtml(aiTxt)}</span>
+            <span style="color:#1d4ed8;font-weight:800;">받아 둔 돈 ${escapeHtml(bankDepWon(holdMoney(it)))}</span>
+            <span class="hint">${escapeHtml(bankDepMd(it.paymentDate))} 입금${it.paymentPayer ? ` · ${escapeHtml(it.paymentPayer)}` : ""}</span>
+            <button class="btn-sm" type="button" data-action="holdRefund" data-sid="${escapeHtml(sid)}"${off} style="margin-left:auto;">환불했어요</button>
+          </div>`;
+        }).join("");
+        const more = rows.length > recent.length ? `<button class="btn-sm" type="button" data-action="holdListToggle">${holdListAll ? "최근 45일만 보기" : `예전 것 ${rows.length - recent.length}건 더 보기`}</button>` : "";
+        return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;border-top:2px solid #f0dc8a;margin-top:4px;">
+            <strong style="color:#7a5b00;">보류 현장 받아 둔 돈 ${rows.length}건 · ${escapeHtml(bankDepWon(total))}</strong>
+            <span class="hint">같은 업체가 같은 주소로 다시 접수하면 자동으로 입금처리돼요</span>
+            <span style="margin-left:auto;">${more}</span></div>${log}${lines || `<div class="hint" style="padding:4px 0;">최근 45일 안의 보류 건은 없어요</div>`}`;
+      }
       function bankDepPickHtml(depId, dep, g, off) {
         bankDepPickGroups.set(depId, g);
         const c = bankDepPickCalc(depId, dep, g);
@@ -19056,7 +19221,8 @@ ${folderBtn}
         const fresh = bankDepRows.filter((r) => (r.payload.state || "new") === "new");
         bankDepPlans.clear();
         bankDepPickGroups.clear();
-        if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length)) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        const holdShow = () => holdMoneyRows().length || holdAutoLog.length;
+        if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length && !holdShow())) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const ready = bankDepCanMatch && !aiLoadFailed && !tourLoadFailed;
         const groups = ready ? bankDepBuildGroups() : [];
         const hist = ready ? bankDepPayerHistory() : new Map();
@@ -19081,8 +19247,9 @@ ${folderBtn}
             if (!bankDepAutoDone.has(r.id)) { bankDepAutoDone.add(r.id); bankDepSetState(r, "done", note).catch(() => {}); }
           });
         }
+        if (ready && !bankDepBusy) holdAutoScan();
         const shown = fresh.filter((r) => (r.payload.state || "new") === "new");
-        if (!shown.length && !bankBalRows.length) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        if (!shown.length && !bankBalRows.length && !holdShow()) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const rows = shown.map((r) => {
           const dep = r.payload, k = bankDepKst(dep.at), id = escapeHtml(r.id);
           const when = `${k.getUTCMonth() + 1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2, "0")}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
@@ -19141,7 +19308,7 @@ ${folderBtn}
             <strong style="color:#7a5b00;">통장 입금 알림 ${shown.length}건</strong>
             <span class="hint">확인하고 「입금처리」를 눌러야 저장돼요</span>
             <button class="btn-sm" type="button" data-action="bankDepReload" style="margin-left:auto;">새로고침</button>
-          </div>${rows}` : "") + balHtml;
+          </div>${rows}` : "") + balHtml + holdMoneyHtml(off);
         bankDepBoxEl.classList.remove("hidden");
       }
       async function bankDepSetState(row, state, note) {
@@ -19283,10 +19450,12 @@ ${folderBtn}
         }
       }
       document.addEventListener("click", async (event) => {
-        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"],button[data-action="bankDepPickToggle"],button[data-action="bankDepPickApply"],button[data-action="bankBalClose"]');
+        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"],button[data-action="bankDepPickToggle"],button[data-action="bankDepPickApply"],button[data-action="bankBalClose"],button[data-action="holdRefund"],button[data-action="holdListToggle"]');
         if (!b || b.disabled || !bankDepBoxEl?.contains(b)) return;
         if (b.dataset.action === "bankDepReload") { b.disabled = true; await loadBankDeps(true); return; }
         if (b.dataset.action === "bankDepApply") { await bankDepApply(b.dataset.id, Number(b.dataset.plan) || 0); return; }
+        if (b.dataset.action === "holdListToggle") { holdListAll = !holdListAll; renderBankDepBox(); return; }
+        if (b.dataset.action === "holdRefund") { if (!bankDepBusy) holdRefundDone(b.dataset.sid); return; }
         if (b.dataset.action === "bankDepPickToggle") {
           const st = bankDepPick.get(b.dataset.id) || {};
           bankDepPick.set(b.dataset.id, { ...st, open: !st.open });
