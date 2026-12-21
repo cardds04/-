@@ -18755,9 +18755,11 @@ ${folderBtn}
             if (!row._pending || !rows.has(row.id)) rows.set(row.id, row);
           }
           const requested = [], completed = [];
+          const offSids = holdOffSids();
           for (const row of rows.values()) {
             const p = row.payload;
             if (["deleted", "canceled"].includes(p.status) || p.deleted_at) continue;
+            if (offSids.has(String(p.schedule_id || "").toLowerCase()) && p.status !== "done" && p.status !== "delivered") continue;
             if (p.status === "delivered" && (!p.paid || p.paid_at)) continue;
             (p.status === "done" || p.status === "delivered" ? completed : requested).push(row);
           }
@@ -19129,20 +19131,52 @@ ${folderBtn}
         markScheduleRowDirty(a, "payment_mutation");
         renderList();
         queuePaymentsSync();
-        // 보류 건에서 이미 낸 360도·AI+ 도 새 현장 몫으로 입금 표시
+        // 보류 건에서 이미 낸 360도·AI+ 를 새 현장으로 옮김(보류 쪽 신청은 끄고 새 현장 목록에 다시 나타남)
         const extra = [];
-        try {
-          const get = async (id) => { const x = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(id)}&select=payload`, { headers: BANKDEP_HDR, cache: "no-store" }); return x.ok ? (await x.json())[0]?.payload : null; };
-          const ht = await get(`tour3d_${hs}`), tu = payTour3dUnpaidBySid.get(as);
-          if (ht?.paid_at && tu?._rowId) { await tour3dPatch(tu._rowId, (t) => { if (!t.paid_at) t.paid_at = ht.paid_at; }); extra.push("360도"); }
-          const ha = await get(`aivideo_${hs}`), ao = payAiBySid.get(as);
-          if (ha?.paid_at && ao && !ao._pending && ao.payload?.paid && !ao.payload.paid_at && !aiInactive(ao.payload)) {
-            await saveProductionPayload(ao.id, ao.payload, { ...ao.payload, paid_at: ha.paid_at, updated_at: new Date().toISOString() }); extra.push("AI+");
-          }
-        } catch (_) {}
+        for (const kind of ["tour3d", "aivideo"]) {
+          try { if (await holdCarryOrder(kind, hs, a)) extra.push(kind === "tour3d" ? "360도" : "AI+"); } catch (_) {}
+        }
         holdAutoLog.push(`자동 입금처리 · ${marker.company} ${bankDepMd(a.date)} ${String(a.place || "").replace(/\s+/g, " ").slice(0, 24)} ← 보류됐던 ${bankDepMd(h.date)} 건 입금(${bankDepWon(amount)}${marker.payDate ? ` · ${bankDepMd(marker.payDate)} 입금` : ""})${extra.length ? ` · ${extra.join("·")} 포함` : ""}`);
         await refreshProductionPayments().catch(() => {});
         renderBankDepBox();
+      }
+      /** 보류 현장의 입금된 360도·AI+ 신청을 다시 접수한 현장(a)으로 옮긴다. 옮겼으면 true. */
+      async function holdCarryOrder(kind, hs, a) {
+        const as = paySid(a);
+        const read = async (id) => {
+          const x = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(id)}&select=id,payload`, { headers: KAKAO_HDR, cache: "no-store" });
+          if (!x.ok) throw new Error("조회 실패");
+          return (await x.json())[0] || null;
+        };
+        const held = await read(`${kind}_${hs}`);
+        const hp = held?.payload;
+        if (!hp?.paid || !hp.paid_at || hp.deleted_at || hp.run_id || hp.delivered_at || !["waiting", "ready"].includes(hp.status)) return false;
+        const now = new Date().toISOString();
+        const tgtId = `${kind}_${as}`;
+        const tgt = await read(tgtId);
+        if (tgt) {
+          const tp = tgt.payload || {};
+          if (tp.deleted_at || ["deleted", "canceled", "cancelled", "cancel"].includes(tp.status) || tp.paid_at) return false;
+          await saveProductionPayload(tgtId, tp, { ...tp, paid: true, paid_at: hp.paid_at, updated_at: now, carried_from: hs });
+        } else {
+          const np = { ...hp, schedule_id: as, company: hp.company || a.company, date: a.date, place: a.place,
+            created_at: now, updated_at: now, status: "waiting", carried_from: hs };
+          ["canceled_at", "prev_status", "run_id", "delivered_at", "photo_done_at", "result_path", "restored_note"].forEach((k) => delete np[k]);
+          if (kind === "aivideo") np.stage = "사진 대기";
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}`, { method: "POST",
+            headers: { ...KAKAO_HDR, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify([{ id: tgtId, payload: np }]) });
+          if (!r.ok) return false;
+        }
+        // 보류 쪽 신청은 꺼서(옮김) 제작 목록·입금 계산에 두 번 잡히지 않게
+        await saveProductionPayload(held.id, hp, { ...hp, prev_status: hp.status, status: "canceled", canceled_at: now,
+          ...(kind === "aivideo" ? { stage: "다시 접수한 현장으로 옮김" } : {}), moved_to: as, updated_at: now });
+        return true;
+      }
+      /** 보류·환불로 빠진 현장(제작 목록에 안 보이게). */
+      function holdOffSids() {
+        const out = new Set();
+        for (const list of [onHoldPayments, refundPayments]) (list || []).forEach((it) => { const k = paySid(it); if (k) out.add(k); });
+        return out;
       }
       function holdRefundDone(sid) {
         const index = onHoldPayments.findIndex((it) => paySid(it) === sid);
@@ -19550,7 +19584,9 @@ ${folderBtn}
         // 11-23 사장님 「신청하면 신청된 리스트가 나오게 + 진행 상태 · 작업 완료되면 리스트에서 사라지고 아래 작업 완료 업체로」
         const reqBox = document.getElementById("tour3dReqBox");
         if (reqBox) {
+          const offSids = holdOffSids();
           const reqs = items.filter((m) => m.status === "waiting" || m.status === "ready" || m.status === "working")
+            .filter((m) => !offSids.has(String(m.schedule_id || String(m.__id || "").replace(/^tour3d_/, "")).toLowerCase()))
             .sort((a, b) => String(a.created_at || a.date || "").localeCompare(String(b.created_at || b.date || "")));
           // 11-26 사장님 「화면이 너무 지저분 · 일률성 있게 간단하게」 → 모든 줄을 같은 두 줄 카드로:
           //   윗줄 = 유료/무료 · 업체 · 날짜 / 아랫줄 = 주소 한 줄(말줄임) · 상태 · 입금 단추(오른쪽 끝 고정)
