@@ -3907,6 +3907,7 @@
 
           <section id="registerSection">
             <div id="closedDatesNoticeBox" class="status-card" style="margin-bottom: 8px;"></div>
+            <div id="holdReuseBox" class="hidden" style="margin: 0 0 10px; padding: 12px 14px; border: 1.5px solid #f0c36d; background: #fffaf0; border-radius: 12px;"></div>
             <form id="customerScheduleForm" class="form">
               <div class="date-helper">
                 <span>예약 날짜/시간</span>
@@ -8342,7 +8343,90 @@
         `;
       }
 
+
+      /* ───── 12-21 사장님 「보류 현장 재사용 버튼 · 날짜만 고르면 같은 조건으로 다시 접수」 ─────
+         아파트 이름을 다르게 적으면 같은 현장인지 알 수 없어서, 보류된 현장을 골라 날짜·시간만 정해 다시 접수한다.
+         받아 둔 돈으로 그대로 입금완료(추가 입금 없음). 서버 /api/customer-write list_holds · reuse_hold */
+      let holdReuseList = [], holdReuseLoadedAt = 0, holdReuseLoading = null, holdReuseBusy = false;
+      function holdReuseMinDate() {
+        const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 2);
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+      async function loadHoldReuseBox(force = false) {
+        const box = document.getElementById("holdReuseBox");
+        if (!box) return;
+        if (!getCurrentSessionUser()) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+        if (!force && Date.now() - holdReuseLoadedAt < 60000) { renderHoldReuseBox(); return; }
+        if (holdReuseLoading) return holdReuseLoading;
+        holdReuseLoading = (async () => {
+          const out = await customerWriteRequest("list_holds", {});
+          if (out && out.ok && Array.isArray(out.holds)) { holdReuseList = out.holds; holdReuseLoadedAt = Date.now(); }
+          renderHoldReuseBox();
+        })().finally(() => { holdReuseLoading = null; });
+        return holdReuseLoading;
+      }
+      function renderHoldReuseBox() {
+        const box = document.getElementById("holdReuseBox");
+        if (!box) return;
+        if (!holdReuseList.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+        const minDate = holdReuseMinDate();
+        const hours = Array.from({ length: 9 }, (_, i) => i + 9).map((h) => `<option value="${pad2(h)}">${pad2(h)}시</option>`).join("") +
+          '<option value="any">시간상관없음</option>';
+        const cards = holdReuseList.map((h) => {
+          const opts = [h.composition || "", h.tour3d ? "360도 사이트" : "", h.ai ? `AI+ ${h.ai.shorts ? "롱폼+숏폼" : "롱폼"}` : ""].filter(Boolean).join(" · ");
+          const place = String(h.place || "").split(/현장\s*주소\s*2/)[0].trim();
+          return `<div style="border-top:1px solid #f3dca8;padding:10px 0 4px;">
+            <div style="font-weight:800;">${escapeHtml(place || "-")}</div>
+            <div class="hint" style="margin:2px 0 6px;">${escapeHtml(opts)}${h.pyeong ? ` · ${escapeHtml(h.pyeong)}` : ""} · 원래 ${escapeHtml(String(h.date || "").slice(5).replace("-", "/"))} · 입금된 금액 ${escapeHtml(formatWonText(h.amount))}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <input type="date" data-hold-date="${escapeHtml(h.id)}" min="${minDate}" value="" style="min-height:40px;padding:6px 10px;border:1.5px solid #d6c28a;border-radius:10px;font-size:1rem;" />
+              <select data-hold-hour="${escapeHtml(h.id)}" style="min-height:40px;padding:6px 10px;border:1.5px solid #d6c28a;border-radius:10px;font-size:1rem;">${hours}</select>
+              <button class="btn small" type="button" data-hold-reuse="${escapeHtml(h.id)}"${holdReuseBusy ? " disabled" : ""}>이 현장 다시 접수</button>
+            </div>
+          </div>`;
+        }).join("");
+        box.classList.remove("hidden");
+        box.innerHTML = `<div style="font-weight:800;font-size:1.02rem;color:#8a5a00;">보류된 현장 다시 접수 ${holdReuseList.length}곳</div>
+          <div class="hint" style="margin-top:2px;">이미 입금하신 현장이에요. 날짜와 시간만 고르면 같은 조건으로 다시 접수되고, 추가 입금은 없어요.</div>${cards}`;
+      }
+      document.addEventListener("click", async (event) => {
+        const btn = event.target.closest("button[data-hold-reuse]");
+        if (!btn || btn.disabled || holdReuseBusy) return;
+        const id = btn.dataset.holdReuse;
+        const h = holdReuseList.find((x) => x.id === id);
+        const box = document.getElementById("holdReuseBox");
+        const date = String(box?.querySelector(`input[data-hold-date="${CSS.escape(id)}"]`)?.value || "").trim();
+        const hour = String(box?.querySelector(`select[data-hold-hour="${CSS.escape(id)}"]`)?.value || "09");
+        if (!h) return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert("촬영 날짜를 골라 주세요."); return; }
+        if (date < holdReuseMinDate()) { alert("모레부터 접수할 수 있어요."); return; }
+        try {
+          if (getBookedCountForDate(date) >= getEffectiveDailyLimit(date)) { alert(`${date} 은(는) 예약이 마감됐어요. 다른 날짜를 골라 주세요.`); return; }
+        } catch (_) {}
+        const place = String(h.place || "").split(/현장\s*주소\s*2/)[0].trim();
+        const timeLabel = hour === "any" ? "시간상관없음" : `${hour}시`;
+        if (!confirm(`${place}\n\n날짜: ${date}\n시간: ${timeLabel}\n\n이대로 다시 접수할까요?\n(이미 입금하신 현장이라 추가 입금은 없어요)`)) return;
+        holdReuseBusy = true;
+        renderHoldReuseBox();
+        try {
+          const out = await customerWriteRequest("reuse_hold", { scheduleId: id, date, hour });
+          if (!out || !out.ok) { alert(out?.error || "다시 접수하지 못했어요. 잠시 뒤 다시 해 주세요."); return; }
+          holdReuseList = holdReuseList.filter((x) => x.id !== id);
+          try {
+            const user = getCurrentSessionUser();
+            window.SolapiNotify?.sendAdminOnlyNotice?.({ company: out.schedule?.company || user?.company || "", schedule: { ...out.schedule, customerScheduleId: id, memo: "보류 현장 다시 접수" } });
+          } catch (_) {}
+          try { await pullTablesToCustomerStorage(); } catch (_) {}
+          try { renderAuthState(); } catch (_) {}
+          alert("다시 접수됐어요!\n날짜는 확정되었으나 시간은 확정이 아닙니다.\n최대한 희망시간에 맞춰 방문드릴 예정이에요.");
+        } finally {
+          holdReuseBusy = false;
+          renderHoldReuseBox();
+          loadHoldReuseBox(true).catch(() => {});
+        }
+      });
       function renderPaymentSummary() {
+        loadHoldReuseBox().catch(() => {});
         const schedules = getUserSchedules();
         const user = getCurrentSessionUser();
         const effectiveCompanyCode = user ? getEffectiveUserCompanyCode(user) : "";

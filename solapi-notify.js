@@ -680,6 +680,8 @@
 
   window.SolapiNotify = {
     sendScheduleSubmitNotice,
+    // 12-21 보류 현장 다시 접수: 고객에겐 입금 안내 문자를 보내지 않고 관리자 확인 문자만
+    sendAdminOnlyNotice: (opts) => sendAdminShortNotice({ company: String(opts?.company || "").trim(), schedule: opts?.schedule || {} }),
     sendEditRequestNotice,
     _internal: {
       buildSmsText,
