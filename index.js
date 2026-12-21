@@ -15388,7 +15388,8 @@ ${folderBtn}
       let holdMoved = new Map();
       const holdAutoTried = new Set();
       const holdAutoLog = [];
-      let holdListAll = false;
+      // 12-21 사장님 「숨디자인 빼고 예전 보류는 리스트에서 빼고 이후에 들어오는 것만」 → app_state holdmoney_ignore.sids
+      let holdIgnore = new Set(), holdIgnoreLoaded = false;
       const bankDepFlat = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
       const bankDepMan = (n) => (n % 10000 === 0 ? `${n / 10000}만` : Number(n).toLocaleString("ko-KR"));
       const bankDepMd = (d) => { const m = String(d || "").match(/(\d{1,2})-(\d{1,2})$/); return m ? `${Number(m[1])}/${Number(m[2])}` : ""; };
@@ -18822,11 +18823,19 @@ ${folderBtn}
         if (!force && Date.now() - bankDepLoadedAt < 60000) return;
         bankDepLoading = (async () => {
           try {
-            const [r, rb, rm] = await Promise.all([
+            const [r, rb, rm, ri] = await Promise.all([
               fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.bankdep_%25&select=id,payload&order=id.desc&limit=60`, { headers: BANKDEP_HDR, cache: "no-store" }),
               fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.paybal_%25&payload->>state=eq.open&select=id,payload&order=id.asc&limit=200`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null),
-              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.holdmove_%25&select=id,payload&limit=500`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null)
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.holdmove_%25&select=id,payload&limit=500`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null),
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.holdmoney_ignore&select=payload`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null)
             ]);
+            if (ri?.ok) {
+              const ig = await ri.json().catch(() => null);
+              if (Array.isArray(ig)) {
+                holdIgnore = new Set(((ig[0]?.payload?.sids) || []).map((x) => String(x).toLowerCase()));
+                holdIgnoreLoaded = true;
+              }
+            }
             if (rm?.ok) {
               const mv = await rm.json().catch(() => null);
               if (Array.isArray(mv)) {
@@ -19077,7 +19086,7 @@ ${folderBtn}
       const holdMoney = (it) => Number(String(it?.paymentAmount || "").replace(/[^0-9]/g, "")) || 0;
       /** 돈을 받아 둔 보류 현장(쿠폰·0원·옮긴 것 제외), 촬영일 최근 순. */
       function holdMoneyRows() {
-        return onHoldPayments.filter((it) => it && it.paymentStatus === "입금완료" && !it.couponUsed && holdMoney(it) > 0 && !holdMoved.has(paySid(it)))
+        return onHoldPayments.filter((it) => it && it.paymentStatus === "입금완료" && !it.couponUsed && holdMoney(it) > 0 && !holdMoved.has(paySid(it)) && !holdIgnore.has(paySid(it)))
           .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
       }
       function holdCompLabel(it) {
@@ -19200,33 +19209,41 @@ ${folderBtn}
         renderPaymentList();
         queuePaymentsSync();
       }
-      function holdMoneyHtml(off) {
-        const rows = holdMoneyRows();
-        if (!rows.length && !holdAutoLog.length) return "";
-        const cut = new Date(Date.now() - 45 * 86400e3).toISOString().slice(0, 10);
-        const recent = rows.filter((it) => String(it.date || "") >= cut);
-        const shown = holdListAll ? rows : recent;
-        const total = rows.reduce((n, it) => n + holdMoney(it), 0);
+      /** 미입금 표 맨 아래 「보류 현장 받아 둔 돈」 칸 (위쪽 알림 칸에는 입금 알림만). */
+      function renderHoldMoneyBox() {
+        const box = document.getElementById("holdMoneyBox");
+        if (!box) return;
+        if (bankDepCanMatch && !aiLoadFailed && !tourLoadFailed && !bankDepBusy && holdIgnoreLoaded) holdAutoScan();
+        const rows = currentPaymentFilter === "unpaid" && holdIgnoreLoaded ? holdMoneyRows() : [];
+        if (currentPaymentFilter !== "unpaid" || (!rows.length && !holdAutoLog.length)) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+        const off = bankDepBusy ? " disabled" : "";
+        // 보류 현장에 따로 입금된 AI+ 금액(촬영비가 부가세 포함이면 AI+도 부가세 포함으로)
+        const aiPaid = (it) => {
+          const ap = payAiBySid.get(paySid(it))?.payload;
+          if (!ap?.paid || !ap.paid_at || aiInactive(ap)) return 0;
+          const m = holdMoney(it), vat = m % 10000 !== 0 && Math.round(m / 1.1) % 10000 === 0;
+          return Math.round(aiFee(ap) * (vat ? 1.1 : 1));
+        };
+        const total = rows.reduce((n, it) => n + holdMoney(it) + aiPaid(it), 0);
         const log = holdAutoLog.slice(-5).map((t) => /^자동 입금처리 ·/.test(t)
           ? `<div style="padding:4px 0;color:#116b3e;font-weight:700;">✓ ${escapeHtml(t)}</div>`
           : `<div style="padding:4px 0;color:#b42318;font-weight:700;">⚠ ${escapeHtml(t)}</div>`).join("");
-        const lines = shown.map((it) => {
-          const sid = paySid(it), ai = payAiBySid.get(sid)?.payload;
-          const aiTxt = ai?.paid_at && !aiInactive(ai) ? ` · AI+${ai.shorts ? "숏폼" : ""} 입금됨` : "";
-          return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid #f0e4b0;">
+        const lines = rows.map((it) => {
+          const sid = paySid(it), ai = payAiBySid.get(sid)?.payload, aiWon = aiPaid(it);
+          const aiTxt = aiWon ? ` · AI+${ai.shorts ? "숏폼" : ""} ${bankDepWon(aiWon)}(${bankDepMd(String(ai.paid_at).slice(5, 10))} 입금)` : "";
+          return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid #e5e7eb;">
             <strong>${escapeHtml(normalizeCompanyName(it.company || "-"))}</strong>
             <span>${escapeHtml(bankDepMd(it.date))} ${escapeHtml(String(it.place || "").replace(/현장\s*주소\s*\d*\s*[:：]/g, "").replace(/\s+/g, " ").trim().slice(0, 34))}</span>
             <span class="hint">${escapeHtml(holdCompLabel(it))}${escapeHtml(aiTxt)}</span>
-            <span style="color:#1d4ed8;font-weight:800;">받아 둔 돈 ${escapeHtml(bankDepWon(holdMoney(it)))}</span>
+            <span style="color:#1d4ed8;font-weight:800;">받아 둔 돈 ${escapeHtml(bankDepWon(holdMoney(it) + aiWon))}</span>
             <span class="hint">${escapeHtml(bankDepMd(it.paymentDate))} 입금${it.paymentPayer ? ` · ${escapeHtml(it.paymentPayer)}` : ""}</span>
             <button class="btn-sm" type="button" data-action="holdRefund" data-sid="${escapeHtml(sid)}"${off} style="margin-left:auto;">환불했어요</button>
           </div>`;
         }).join("");
-        const more = rows.length > recent.length ? `<button class="btn-sm" type="button" data-action="holdListToggle">${holdListAll ? "최근 45일만 보기" : `예전 것 ${rows.length - recent.length}건 더 보기`}</button>` : "";
-        return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;border-top:2px solid #f0dc8a;margin-top:4px;">
-            <strong style="color:#7a5b00;">보류 현장 받아 둔 돈 ${rows.length}건 · ${escapeHtml(bankDepWon(total))}</strong>
-            <span class="hint">같은 업체가 같은 주소로 다시 접수하면 자동으로 입금처리돼요</span>
-            <span style="margin-left:auto;">${more}</span></div>${log}${lines || `<div class="hint" style="padding:4px 0;">최근 45일 안의 보류 건은 없어요</div>`}`;
+        box.classList.remove("hidden");
+        box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 4px;">
+            <strong style="color:#475569;">보류 현장 받아 둔 돈 ${rows.length}건 · ${escapeHtml(bankDepWon(total))}</strong>
+            <span class="hint">같은 업체가 같은 주소로 다시 접수하면 자동으로 입금처리돼요</span></div>${log}${lines}`;
       }
       function bankDepPickHtml(depId, dep, g, off) {
         bankDepPickGroups.set(depId, g);
@@ -19255,8 +19272,8 @@ ${folderBtn}
         const fresh = bankDepRows.filter((r) => (r.payload.state || "new") === "new");
         bankDepPlans.clear();
         bankDepPickGroups.clear();
-        const holdShow = () => holdMoneyRows().length || holdAutoLog.length;
-        if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length && !holdShow())) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        renderHoldMoneyBox();
+        if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length)) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const ready = bankDepCanMatch && !aiLoadFailed && !tourLoadFailed;
         const groups = ready ? bankDepBuildGroups() : [];
         const hist = ready ? bankDepPayerHistory() : new Map();
@@ -19281,9 +19298,8 @@ ${folderBtn}
             if (!bankDepAutoDone.has(r.id)) { bankDepAutoDone.add(r.id); bankDepSetState(r, "done", note).catch(() => {}); }
           });
         }
-        if (ready && !bankDepBusy) holdAutoScan();
         const shown = fresh.filter((r) => (r.payload.state || "new") === "new");
-        if (!shown.length && !bankBalRows.length && !holdShow()) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        if (!shown.length && !bankBalRows.length) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const rows = shown.map((r) => {
           const dep = r.payload, k = bankDepKst(dep.at), id = escapeHtml(r.id);
           const when = `${k.getUTCMonth() + 1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2, "0")}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
@@ -19342,7 +19358,7 @@ ${folderBtn}
             <strong style="color:#7a5b00;">통장 입금 알림 ${shown.length}건</strong>
             <span class="hint">확인하고 「입금처리」를 눌러야 저장돼요</span>
             <button class="btn-sm" type="button" data-action="bankDepReload" style="margin-left:auto;">새로고침</button>
-          </div>${rows}` : "") + balHtml + holdMoneyHtml(off);
+          </div>${rows}` : "") + balHtml;
         bankDepBoxEl.classList.remove("hidden");
       }
       async function bankDepSetState(row, state, note) {
@@ -19484,11 +19500,10 @@ ${folderBtn}
         }
       }
       document.addEventListener("click", async (event) => {
-        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"],button[data-action="bankDepPickToggle"],button[data-action="bankDepPickApply"],button[data-action="bankBalClose"],button[data-action="holdRefund"],button[data-action="holdListToggle"]');
-        if (!b || b.disabled || !bankDepBoxEl?.contains(b)) return;
+        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"],button[data-action="bankDepPickToggle"],button[data-action="bankDepPickApply"],button[data-action="bankBalClose"],button[data-action="holdRefund"]');
+        if (!b || b.disabled || !(bankDepBoxEl?.contains(b) || document.getElementById("holdMoneyBox")?.contains(b))) return;
         if (b.dataset.action === "bankDepReload") { b.disabled = true; await loadBankDeps(true); return; }
         if (b.dataset.action === "bankDepApply") { await bankDepApply(b.dataset.id, Number(b.dataset.plan) || 0); return; }
-        if (b.dataset.action === "holdListToggle") { holdListAll = !holdListAll; renderBankDepBox(); return; }
         if (b.dataset.action === "holdRefund") { if (!bankDepBusy) holdRefundDone(b.dataset.sid); return; }
         if (b.dataset.action === "bankDepPickToggle") {
           const st = bankDepPick.get(b.dataset.id) || {};
