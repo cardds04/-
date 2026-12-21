@@ -19214,6 +19214,110 @@ ${folderBtn}
       /* 12-21 사장님 「앱으로 입금처리할까요 물어보고 해라 하면 하게」
          폰 「입금알림」 앱 알림의 「입금처리」 → 이 사이트 ?bankdep=<알림 id> 로 열림
          → 입금관리·미입금 탭을 열고, 「일치」면 바로 「입금처리할까요?」(확인 눌러야 저장), 아니면 그 알림 줄을 보여 줌. */
+      // 12-21 사장님 「촬영 스케줄을 앱에서도 수정(작가 탭별 시간표·작가/시간 바꾸기)」
+      // 폰 앱(입금알림)이 이 사이트를 안 보이게 열고(?app=sched) 아래 두 함수만 부른다.
+      // 저장은 사이트의 「작가 빠른 바꾸기」「시간저장」과 같은 길을 그대로 쓰고, 서버에 실제로 들어갔는지 읽어서 알려 준다.
+      (function schedAppMode() {
+        let on = false;
+        try { on = new URLSearchParams(location.search).get("app") === "sched" && !!window.BankApp; } catch (_) {}
+        if (!on) return;
+        const send = (o) => { try { window.BankApp.show(JSON.stringify(o)); } catch (_) {} };
+        const done = (ok, msg) => { try { window.BankApp.done(JSON.stringify({ ok, msg: String(msg || "") })); } catch (_) {} };
+        const NONE = "작가미정";
+        const started = Date.now();
+        const tick = () => {
+          const pulled = !!lastSchedulesPullSignature || (Date.now() - started > 20000 && data.length > 0);
+          if (pulled && photographers.length) { send({ type: "ready" }); return; }
+          if (Date.now() - started > 110000) { send({ type: "error", msg: "스케줄을 불러오지 못했어요.\n인터넷을 확인하고 다시 열어 주세요." }); return; }
+          setTimeout(tick, 600);
+        };
+        setTimeout(tick, 800);
+        window.schedAppList = (dateKey) => {
+          const d = String(dateKey || "").trim();
+          const ctx = { customerCompanies: readStorageArray(STORAGE_CUSTOMER_COMPANIES), customers: readStorageArray(STORAGE_CUSTOMERS) };
+          const safe = (fn) => { try { return String(fn() || "").trim(); } catch (_) { return ""; } };
+          const rows = data
+            .filter((it) => it && String(it.date || "").trim() === d && String(it.customerScheduleId || "").trim())
+            .slice()
+            .sort(compareScheduleDateTime)
+            .map((it) => ({
+              sid: String(it.customerScheduleId).trim(),
+              time: String(it.time || "09:00").trim(),
+              timeLabel: formatScheduleTimeWithPreference(it.time, it.timePreference),
+              writer: String(it.name || "").trim() || NONE,
+              company: String(it.company || "").trim(),
+              area: extractAreaLabel(it.place) || "",
+              place: String(it.place || "").trim(),
+              composition: String(it.composition || "").trim(),
+              pyeong: String(it.pyeong || "").trim(),
+              // 「상세」 버튼 — 사이트 상세보기와 같은 항목
+              phone: safe(() => getCompanyPhoneForDisplay(it.company, it)),
+              jointCode: String(it.jointCode || "").trim(),
+              doorCode: String(it.doorCode || "").trim(),
+              memo: safe(() => summarizeMemo(it.memo)),
+              defaultMemo: safe(() => getCompanyDefaultMemo(it.company, it.companyCode, ctx)),
+              coupon: !!it.couponUsed,
+              requested: safe(() => formatRequestedAtLabel(it.requestedAt))
+            }));
+          send({ type: "list", date: d, writers: [NONE, ...photographers], rows });
+        };
+        window.schedAppSave = async (sid, writer, time) => {
+          const fail = (m) => done(false, m);
+          try {
+            sid = String(sid || "").trim(); writer = String(writer || "").trim(); time = String(time || "").trim();
+            if (!/^\d{2}:\d{2}$/.test(time)) return fail("시간이 올바르지 않아요.");
+            if (writer !== NONE && !photographers.includes(writer)) return fail(`「${writer}」 작가를 찾지 못했어요.`);
+            const item = data.find((it) => String(it?.customerScheduleId || "").trim() === sid);
+            if (!item) return fail("이 촬영을 찾지 못했어요. 삭제됐거나 보류로 옮겨졌을 수 있어요.");
+            const hdr = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
+            const readRow = async () => {
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/schedules?id=eq.${encodeURIComponent(sid)}&select=writer_name,time_key,date_key,source`, { headers: hdr, cache: "no-store" });
+              if (!r.ok) throw new Error(`서버 읽기 실패(${r.status})`);
+              return (await r.json())[0] || null;
+            };
+            // 그 사이 사이트에서 누가 바꿨으면 덮어쓰지 않는다.
+            const before = await readRow();
+            if (!before) return fail("서버에서 이 촬영을 찾지 못했어요.");
+            const prevWriter = String(item.name || "").trim() || NONE;
+            const prevTime = String(item.time || "").trim();
+            if ((String(before.writer_name || "").trim() || NONE) !== prevWriter || String(before.time_key || "").trim() !== prevTime ||
+                String(before.date_key || "").trim() !== String(item.date || "").trim()) {
+              try { await pullSchedulesFromSupabaseAndApply(0, { force: true }); } catch (_) {}
+              return fail("방금 사이트에서 이 촬영이 바뀌었어요.\n목록을 다시 불러올 테니 확인하고 다시 해 주세요.");
+            }
+            if (writer === prevWriter && time === prevTime) return done(true, "바뀐 게 없어요.");
+            if (writer !== prevWriter) {
+              item.name = writer;
+              item.writerPhone = photographerPhones[writer] || "";
+              item.writerCarNumber = photographerCarNumbers[writer] || "";
+              recordWriterChangeReceipt(item, String(before.writer_name || "").trim());
+            }
+            if (time !== prevTime) { item.time = time; item.timePreference = "exact"; }
+            markScheduleRowDirty(item, "schedule_mutation");
+            syncCustomerScheduleFromAdminEdit(item, prevTime, String(item.date || ""));
+            try { localStorage.setItem(STORAGE_ADMIN_SCHEDULES, JSON.stringify(data)); } catch (_) {}
+            ensureScheduleUuid(item);
+            syncWriterSchedulesStorage();
+            queueSchedulesSyncWithRetry(true);
+            try { renderList(); } catch (_) {}
+            await directPatchScheduleFields(item);
+            for (let i = 0; i < 40; i += 1) {
+              const now = await readRow().catch(() => null);
+              if (now && (String(now.writer_name || "").trim() || NONE) === writer && String(now.time_key || "").trim() === time) {
+                const lines = [];
+                if (writer !== prevWriter) lines.push(`작가: ${prevWriter} → ${writer}`);
+                if (time !== prevTime) lines.push(`시간: ${prevTime} → ${time}`);
+                return done(true, `${item.company || ""} ${extractAreaLabel(item.place) || ""}\n${lines.join("\n")}\n서버에 저장된 것까지 확인했어요.`);
+              }
+              await new Promise((r) => setTimeout(r, 1500));
+            }
+            fail("서버에 저장된 것을 확인하지 못했어요.\n사이트에서 한 번 확인해 주세요.");
+          } catch (e) {
+            fail(`저장 중 문제가 생겼어요.\n${e?.message || e}`);
+          }
+        };
+      })();
+
       (function bankDepOpenFromPhone() {
         let want = "";
         try { want = String(new URLSearchParams(location.search).get("bankdep") || "").trim(); } catch (_) {}
