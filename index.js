@@ -19219,6 +19219,15 @@ ${folderBtn}
         try { want = String(new URLSearchParams(location.search).get("bankdep") || "").trim(); } catch (_) {}
         if (!/^bankdep_[0-9]{14}_[0-9a-f]{6}$/.test(want)) return;
         const clearUrl = () => { try { history.replaceState(null, "", location.pathname); } catch (_) {} };
+        const appMode = new URLSearchParams(location.search).get("app") === "1" && !!window.BankApp;
+        const appSend = (o) => { try { window.BankApp.show(JSON.stringify(o)); } catch (_) {} };
+        const appDone = (ok, msg) => { try { window.BankApp.done(JSON.stringify({ ok, msg: String(msg || "") })); } catch (_) {} };
+        if (appMode && want === "bankdep_00000000000000_000000") {
+          appSend({ state: "new", payer: "(주)시험디자인", won: "275,000원", mode: "sure", why: null,
+            options: [{ company: "(주)시험디자인", site: "12/24 시험마을5단지", items: "사진", calc: "촬영비 250,000원\n합계 250,000원 + 부가세 25,000원 = 275,000원", ok: true, left: "" }] });
+          window.bankDepAppApply = () => appDone(true, "시험이라 실제로 저장하지는 않았어요.");
+          return;
+        }
         if (want === "bankdep_00000000000000_000000") { // 앱 「연결 시험」 알림
           clearUrl();
           setTimeout(() => { try { tabPaymentEl.click(); } catch (_) {} alert("시험 알림이 잘 왔어요!\n실제 입금이 들어오면 이렇게 열리면서 「입금처리할까요?」를 바로 물어봐요."); }, 1500);
@@ -19227,7 +19236,10 @@ ${folderBtn}
         const started = Date.now();
         let opened = false;
         const tick = () => {
-          if (Date.now() - started > 180000) { clearUrl(); alert("입금 알림을 찾지 못했어요. 입금관리 탭에서 직접 확인해 주세요."); return; }
+          if (Date.now() - started > 180000) {
+            if (appMode) { appSend({ state: "error", msg: "입금 알림을 찾지 못했어요. 사이트에서 확인해 주세요." }); return; }
+            clearUrl(); alert("입금 알림을 찾지 못했어요. 입금관리 탭에서 직접 확인해 주세요."); return;
+          }
           if (!opened) {
             if (typeof tabPaymentEl === "undefined" || !tabPaymentEl || !paymentFilterTabsEl) { setTimeout(tick, 500); return; }
             tabPaymentEl.click();
@@ -19236,16 +19248,153 @@ ${folderBtn}
           }
           const row = bankDepRows.find((r) => r.id === want);
           const lv = bankDepLevels.get(want);
-          if (!row || !lv || bankDepBusy) { if (!row && Date.now() - bankDepLoadedAt > 5000) loadBankDeps(true); setTimeout(tick, 700); return; }
+          if (!row || !lv || bankDepBusy || (appMode && (!payTour3dLoadedAt || !data.length))) { if (!row && Date.now() - bankDepLoadedAt > 5000) loadBankDeps(true); setTimeout(tick, 700); return; }
+          if (appMode) { bankDepAppStart(want, row, appSend, appDone); return; }
           clearUrl();
           if ((row.payload.state || "new") !== "new") { alert("이 입금은 이미 처리됐어요."); return; }
           bankDepBoxEl?.scrollIntoView({ block: "start" });
-          if (lv === "sure" && (bankDepPlans.get(want) || []).length) { bankDepApply(want, 0); return; }
           const dep = row.payload;
-          alert(`${dep.payer} ${bankDepWon(dep.amount)}\n딱 맞는 현장을 찾지 못했어요. 「통장 입금 알림」 칸에서 직접 골라 주세요.`);
+          const plan = lv === "sure" ? (bankDepPlans.get(want) || [])[0] : null;
+          if (plan && !plan.leftover) {
+            bankDepBigAsk(`${escapeHtml(dep.payer)} ${escapeHtml(bankDepWon(dep.amount))}`,
+              `${escapeHtml(bankDepPlanText(plan))}<br><br><b>입금처리를 실행할까요?</b>`,
+              [["예", "#116b3e", () => bankDepApply(want, 0, null, true)], ["아니요", "#64748b", null]]);
+            return;
+          }
+          bankDepBigAsk(`${escapeHtml(dep.payer)} ${escapeHtml(bankDepWon(dep.amount))}`,
+            "딱 맞는 현장을 찾지 못했어요.<br>「통장 입금 알림」 칸에서 직접 골라 주세요.", [["확인", "#64748b", null]]);
         };
         setTimeout(tick, 1500);
       })();
+      /* 12-21 사장님 「알림 누르면 사이트 말고 자세히 설명하는 앱 화면 · 업체명 · 계산(25만에 부가세 더하면 일치) ·
+         이름이 다르면 왜 이 업체인지 · 헷갈리면 어떤 걸 할지 · 안 맞으면 강제 입금처리」
+         폰 앱이 이 사이트를 안 보이게 열어(?bankdep=<id>&app=1) 사이트 계산을 그대로 쓰고, 결과를 앱 화면에 보여 준다.
+         저장은 앱에서 「예」를 눌렀을 때만, 사이트의 bankDepApply 그대로. 끝나면 서버에 정말 저장됐는지 읽어서 확인. */
+      function bankDepAppBuild(want) {
+        const row = bankDepRows.find((r) => r.id === want);
+        if (!row) return { info: { state: "error", msg: "입금 알림을 찾지 못했어요." }, plans: [] };
+        const dep = row.payload, amount = Number(dep.amount) || 0;
+        const head = { payer: String(dep.payer || ""), won: bankDepWon(amount) };
+        if ((dep.state || "new") !== "new") return { info: { ...head, state: "done", msg: dep.state === "skip" ? "이 입금은 사이트에서 「빼기」로 내려 둔 거예요." : "이 입금은 이미 처리됐어요." }, plans: [] };
+        const groups = bankDepBuildGroups(), hist = bankDepPayerHistory();
+        const res = bankDepPlanFor(dep, groups, hist);
+        const h = hist.get(bankDepFlat(dep.payer));
+        const whyFor = (g) => {
+          if (!g || bankDepNameScore(dep.payer, g.name)) return null;
+          const paid = (h?.paid || []).filter((it) => bankDepFlat(normalizeCompanyName(it.company || "")) === bankDepFlat(g.name) || (it.companyCode && g.codes.has(String(it.companyCode))));
+          if (!paid.length) return null;
+          const days = [...new Set(paid.map((it) => String(it.paymentDate || "")).filter(Boolean))].sort().reverse().slice(0, 2).map(bankDepMd).filter(Boolean);
+          return `입금자 이름이 업체명과 달라요.\n전에 「${dep.payer}」 이름으로 ${g.name} 입금이 ${paid.length}번 있었어요${days.length ? ` (${days.join("·")}${paid.length > 2 ? " 등" : ""})` : ""}.`;
+        };
+        const label = (x) => (x.kind === "shoot" ? "촬영비" : x.kind === "tour" ? "360도" : x.kind === "ai" ? (x.amount === 150000 ? "AI+숏폼" : "AI+") : x.kind === "due" ? "지난번 덜 들어온 돈" : "먼저 받은 돈");
+        const option = (plan) => {
+          const sites = [...new Set(plan.parts.filter((x) => x.site).map((x) => x.site))];
+          const multi = sites.length > 1;
+          const sum = plan.parts.reduce((n, x) => n + x.amount, 0);
+          const target = plan.vat ? Math.round(sum * 1.1) : sum;
+          const lines = plan.parts.map((x) => `${multi && x.site ? bankDepMd(x.site.date) + " " : ""}${label(x)} ${bankDepWon(x.amount)}`);
+          if (plan.vat) lines.push(`합계 ${bankDepWon(sum)} + 부가세 ${bankDepWon(target - sum)} = ${bankDepWon(target)}`);
+          else if (plan.parts.length > 1) lines.push(`합계 ${bankDepWon(sum)}`);
+          if (plan.altPrice) lines.push("※ 신청 구성이 바뀐 것으로 보여요");
+          if (plan.note) lines.push(`※ ${plan.note}`);
+          const comp = [...new Set(sites.map((x) => String(x.item?.composition || "").trim()).filter(Boolean))];
+          const extra = [...new Set(plan.parts.filter((x) => x.kind !== "shoot").map(label))];
+          const left = plan.leftover;
+          return {
+            company: plan.group?.name || "", key: plan.parts.map((x) => `${x.kind}:${x.site?.sid || x.bal?.id || ""}:${x.amount}`).join("|"),
+            site: sites.map((x) => [bankDepMd(x.date), x.place].filter(Boolean).join(" ")).join(" / "),
+            items: [...comp, ...extra].join(" · ") || (sites.length ? "촬영" : ""),
+            calc: lines.join("\n"), ok: !left && target === amount,
+            left: left ? (left.kind === "due" ? `덜 들어온 ${bankDepWon(left.amount)}은 「받을 차액」으로 남겨요` : `더 들어온 ${bankDepWon(left.amount)}은 「먼저 받은 돈」으로 남겨요`) : ""
+          };
+        };
+        const forcePlan = (g, site) => {
+          const parts = [];
+          if (site.item && site.shoot > 0) parts.push({ kind: "shoot", site, amount: site.shoot });
+          if (site.tourRow) parts.push({ kind: "tour", site, amount: PAY_TOUR3D_PRICE });
+          if (site.ai) parts.push({ kind: "ai", site, amount: site.ai.amount });
+          if (!parts.length) return null;
+          const work = parts.reduce((n, x) => n + x.amount, 0);
+          const vat = Math.abs(amount - Math.round(work * 1.1)) < Math.abs(amount - work);
+          const workMoney = vat ? Math.round(work * 1.1) : work, diff = amount - workMoney;
+          return { group: g, parts, sum: work, vat, altPrice: false, pick: true, siteMoney: diff < 0 ? amount : workMoney,
+            leftover: diff ? { kind: diff < 0 ? "due" : "credit", amount: Math.abs(diff) } : null };
+        };
+        const paidAlready = bankDepPaidRows(dep, hist)[0];
+        if (paidAlready && res.level !== "sure") {
+          return { info: { ...head, state: "new", mode: "none", msg: `이미 입금처리된 것으로 보여요.\n(${normalizeCompanyName(paidAlready.company || "")} ${bankDepMd(paidAlready.date)})\n금액이 달라 사이트에 남겨 뒀어요.` }, plans: [] };
+        }
+        if (res.level === "sure") {
+          return { info: { ...head, state: "new", mode: "sure", why: whyFor(res.plans[0].group), options: [option(res.plans[0])] }, plans: [res.plans[0]] };
+        }
+        if (res.level === "guess" || res.level === "cands") {
+          const plans = res.plans.slice(0, 4);
+          const why = res.level === "guess" ? (whyFor(plans[0]?.group) || "") + (whyFor(plans[0]?.group) ? "\n" : "") + "예상 금액이 비어 있던 현장이라 금액을 맞춰 볼 수 없어요."
+            : "입금자 이름으로는 업체를 못 찾았어요.\n금액이 딱 맞는 현장만 보여 드려요.";
+          return { info: { ...head, state: "new", mode: "choose", why, options: plans.map(option) }, plans };
+        }
+        if (res.level === "nameonly" && res.group) {
+          const plans = res.group.sites.slice(0, 4).map((site) => forcePlan(res.group, site)).filter(Boolean);
+          if (plans.length) return { info: { ...head, state: "new", mode: "force", why: whyFor(res.group), options: plans.map(option) }, plans };
+        }
+        const names = (res.histNames || []).slice(0, 3).join(", ");
+        return { info: { ...head, state: "new", mode: "none", msg: `입금자 이름과 금액에 맞는 현장을 못 찾았어요.${names ? `\n(전에 이 이름으로 입금한 업체: ${names})` : ""}\n사이트에서 직접 골라 주세요.` }, plans: [] };
+      }
+      function bankDepAppStart(want, row, appSend, appDone) {
+        let shown = bankDepAppBuild(want);
+        appSend(shown.info);
+        window.bankDepAppApply = async (idx) => {
+          if (bankDepBusy) return appDone(false, "다른 처리가 진행 중이에요. 잠시 뒤 다시 눌러 주세요.");
+          await loadPayTour3dState(true).catch(() => {});
+          renderPaymentList();
+          const now = bankDepAppBuild(want);
+          const before = shown.info.options?.[idx], plan = now.plans[idx], after = now.info.options?.[idx];
+          if (!before || !plan || !after || before.key !== after.key || now.info.mode !== shown.info.mode) {
+            shown = now; appSend(now.info);
+            return appDone(false, "그 사이 내용이 바뀌었어요. 화면을 새로 보여 드렸으니 다시 확인해 주세요.");
+          }
+          const origAlert = window.alert;
+          let alertMsg = "";
+          window.alert = (m) => { alertMsg = String(m || ""); };
+          try { await bankDepApply(want, 0, plan, true); } catch (e) { alertMsg = alertMsg || String(e?.message || e); } finally { window.alert = origAlert; }
+          if (alertMsg) return appDone(false, alertMsg);
+          // 서버에 정말 저장됐는지 직접 읽어 확인(일정 저장은 조금 뒤에 나가므로 기다림).
+          const sids = [...new Set(plan.parts.filter((x) => x.kind === "shoot").map((x) => x.site.sid))];
+          const hdr = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
+          for (let t = 0; t < 40; t += 1) {
+            try {
+              const r1 = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(want)}&select=payload`, { headers: hdr, cache: "no-store" });
+              const st = r1.ok ? (await r1.json())[0]?.payload?.state : "";
+              let shootOk = true;
+              if (sids.length) {
+                const r2 = await fetch(`${SUPABASE_URL}/rest/v1/schedules?id=in.(${sids.map(encodeURIComponent).join(",")})&select=id,payment_status`, { headers: hdr, cache: "no-store" });
+                const rows = r2.ok ? await r2.json() : [];
+                shootOk = rows.length === sids.length && rows.every((x) => x.payment_status === "입금완료");
+              }
+              if (st === "done" && shootOk) return appDone(true, `${after.company} ${after.site}\n입금처리했어요.${after.left ? `\n${after.left}` : ""}`);
+            } catch (_) {}
+            await new Promise((ok) => setTimeout(ok, 1500));
+          }
+          appDone(false, "입금처리는 눌렀지만 서버 저장이 아직 확인되지 않았어요. 사이트에서 한 번 확인해 주세요.");
+        };
+      }
+      /** 폰에서 열었을 때 쓰는 큰 버튼 확인창 */
+      function bankDepBigAsk(title, html, buttons) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px;";
+        wrap.innerHTML = `<div style="background:#fff;border-radius:18px;max-width:440px;width:100%;padding:24px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3);">
+          <div style="font-size:1.35rem;font-weight:800;color:#1f2a44;margin-bottom:12px;">${title}</div>
+          <div style="font-size:1.1rem;line-height:1.55;color:#1f2a44;margin-bottom:20px;">${html}</div>
+          <div style="display:flex;gap:10px;">${buttons.map((b, i) => `<button type="button" data-i="${i}" style="flex:1;font-size:1.3rem;font-weight:800;padding:18px 0;border:0;border-radius:14px;color:#fff;background:${b[1]};">${b[0]}</button>`).join("")}</div></div>`;
+        wrap.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-i]");
+          if (!btn) return;
+          wrap.remove();
+          const fn = buttons[Number(btn.dataset.i)][2];
+          if (fn) fn();
+        });
+        document.body.appendChild(wrap);
+      }
       function renderHoldMoneyBox() {
         const box = document.getElementById("holdMoneyBox");
         if (!box) return;
@@ -19441,7 +19590,7 @@ ${folderBtn}
           siteMoney: Math.max(0, c.diff < 0 ? c.workMoney + c.diff : c.workMoney),
           leftover: c.diff ? { kind: c.diff < 0 ? "due" : "credit", amount: Math.abs(c.diff) } : null };
       }
-      async function bankDepApply(depId, planIdx, pickPlan = null) {
+      async function bankDepApply(depId, planIdx, pickPlan = null, preConfirmed = false) {
         const row = bankDepRows.find((r) => r.id === depId);
         const plan = pickPlan || (bankDepPlans.get(depId) || [])[planIdx];
         if (!row || !plan || bankDepBusy) return;
@@ -19451,7 +19600,7 @@ ${folderBtn}
         const left = plan.leftover;
         const leftText = left ? (left.kind === "due" ? `덜 들어온 ${bankDepWon(left.amount)} → 「받을 차액」으로 남김` : `더 들어온 ${bankDepWon(left.amount)} → 「먼저 받은 돈」으로 남김`) : "";
         const text = bankDepPlanText(plan) + (leftText ? ` · ${leftText}` : "");
-        if (!window.confirm(`${dep.payer} ${amount.toLocaleString("ko-KR")}원 (${md} 입금)\n→ ${bankDepPlanText(plan)}${leftText ? `\n\n${leftText}\n(같은 업체에서 이 금액이 들어오면 「일치」로 다시 물어봐요)` : ""}\n\n이 내용으로 입금처리할까요?`)) return;
+        if (!preConfirmed && !window.confirm(`${dep.payer} ${amount.toLocaleString("ko-KR")}원 (${md} 입금)\n→ ${bankDepPlanText(plan)}${leftText ? `\n\n${leftText}\n(같은 업체에서 이 금액이 들어오면 「일치」로 다시 물어봐요)` : ""}\n\n이 내용으로 입금처리할까요?`)) return;
         bankDepBusy = true;
         renderBankDepBox();
         let touched = false;
