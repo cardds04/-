@@ -13374,7 +13374,7 @@ ${folderBtn}
           alert("미입금 업체 탭에서만 복사할 수 있습니다.");
           return;
         }
-        if (latestUnpaidSummaryRows.length === 0 && !latestTour3dOnlyRows.length && !latestAiUnpaidRows.length) {
+        if (latestUnpaidSummaryRows.length === 0 && !latestTour3dOnlyRows.length && !latestAiUnpaidRows.length && !bankBalRows.length) {
           alert("복사할 미입금 내역이 없습니다.");
           return;
         }
@@ -13395,9 +13395,11 @@ ${folderBtn}
         };
         const companyGroups = new Map();
         const groupOf = (name) => {
-          if (!companyGroups.has(name)) companyGroups.set(name, { sites: [] });
+          if (!companyGroups.has(name)) companyGroups.set(name, { sites: [], bals: [] });
           return companyGroups.get(name);
         };
+        // 12-21 받을 차액(+)·먼저 받은 돈(−)도 업체 합계에 넣는다.
+        bankBalRows.forEach((b) => groupOf(normalizeCompanyName(b.payload.company || "") || "-").bals.push(b.payload));
         const siteBySid = new Map();
         latestUnpaidSummaryRows.forEach((item) => {
           const companyName =
@@ -13445,7 +13447,8 @@ ${folderBtn}
         };
         const blocks = [...companyGroups.entries()].map(([name, g]) => {
           g.sites.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-          return { name, sites: g.sites, sum: g.sites.reduce((n, x) => n + siteTotal(x), 0) };
+          const balSum = g.bals.reduce((n, b) => n + (b.kind === "due" ? 1 : -1) * (Number(b.amount) || 0), 0);
+          return { name, sites: g.sites, bals: g.bals, sum: g.sites.reduce((n, x) => n + siteTotal(x), 0) + balSum };
         }).sort((a, b) => b.sum - a.sum || a.name.localeCompare(b.name, "ko"));
         const total = blocks.reduce((n, g) => n + g.sum, 0);
         const lines = [
@@ -13458,6 +13461,7 @@ ${folderBtn}
           if (i) lines.push("");
           lines.push(`${g.name} ${g.sum ? won(g.sum) : "금액 미정"}`, "상세내역");
           g.sites.forEach((x) => lines.push(...siteLines(x)));
+          g.bals.forEach((b) => lines.push(b.kind === "due" ? `[지난 입금 차액] ${won(b.amount)} (${b.label || ""})` : `[먼저 받은 돈] -${won(b.amount)} (${b.label || ""})`));
         });
         const text = lines.join("\n");
         try {
@@ -15373,6 +15377,12 @@ ${folderBtn}
       let bankDepAutoPriceByRow = new WeakMap();
       const bankDepSettled = new Map(); // 이 화면에서 처리(입금처리·빼기)한 알림 id → payload. 서버에서 다시 읽어도 「새 알림」으로 되살아나지 않게.
       const bankDepAutoDone = new Set(); // 직접 입금체크한 것으로 보여 자동으로 내린 알림 id(저장 요청 한 번만)
+      // 12-21 사장님 「금액이 다르게 들어오면 차액을 적어 두고, 나중에 그 돈이 들어왔는지 되묻게 · 현장별로 골라 처리」
+      //   app_state paybal_* = 업체별 「받을 차액(due)」·「먼저 받은 돈(credit)」. state open → closed.
+      let bankBalRows = [];
+      const bankDepPick = new Map(); // 알림 id → { open, off:Set(끈 항목), vat:null|bool }
+      const bankDepPickGroups = new Map(); // 알림 id → 고르기 화면에 띄운 업체 묶음(처리 버튼이 씀)
+      const bankDepWon = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
       const bankDepFlat = (v) => String(v || "").toLowerCase().replace(/\s+/g, "");
       const bankDepMan = (n) => (n % 10000 === 0 ? `${n / 10000}만` : Number(n).toLocaleString("ko-KR"));
       const bankDepMd = (d) => { const m = String(d || "").match(/(\d{1,2})-(\d{1,2})$/); return m ? `${Number(m[1])}/${Number(m[2])}` : ""; };
@@ -18804,7 +18814,14 @@ ${folderBtn}
         if (!force && Date.now() - bankDepLoadedAt < 60000) return;
         bankDepLoading = (async () => {
           try {
-            const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.bankdep_%25&select=id,payload&order=id.desc&limit=60`, { headers: BANKDEP_HDR, cache: "no-store" });
+            const [r, rb] = await Promise.all([
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.bankdep_%25&select=id,payload&order=id.desc&limit=60`, { headers: BANKDEP_HDR, cache: "no-store" }),
+              fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=like.paybal_%25&payload->>state=eq.open&select=id,payload&order=id.asc&limit=200`, { headers: BANKDEP_HDR, cache: "no-store" }).catch(() => null)
+            ]);
+            if (rb?.ok) {
+              const bals = await rb.json().catch(() => null);
+              if (Array.isArray(bals)) bankBalRows = bals.filter((x) => x?.payload && Number(x.payload.amount) > 0);
+            }
             if (!r.ok) return;
             const rows = await r.json();
             if (Array.isArray(rows)) {
@@ -18857,11 +18874,20 @@ ${folderBtn}
         };
         latestTour3dOnlyRows.forEach((r) => extra(r, (site) => { site.tourRow = r.rowId || "pending"; }));
         latestAiUnpaidRows.forEach((r) => extra(r, (site) => { site.ai = { amount: Number(r.amount) || 0 }; }));
+        // 받을 차액·먼저 받은 돈(paybal_*)도 그 업체 묶음에 붙인다(미입금 건이 없어도 묶음을 만든다).
+        bankBalRows.forEach((b) => {
+          const name = normalizeCompanyName(b.payload.company || "") || "-";
+          const codes = (b.payload.codes || []).map(String);
+          const g = groups.get(name) || [...groups.values()].find((x) => codes.some((c) => x.codes.has(c))) || groupOf(name);
+          codes.forEach((c) => g.codes.add(c));
+          (g.bals || (g.bals = [])).push(b);
+        });
         const out = [];
         groups.forEach((g) => {
+          g.bals = g.bals || [];
           g.sites = g.sites.filter((x) => (x.date && x.date >= cutoff) || (x.req && x.req >= cutoff))
             .sort((a, b) => (a.req || a.date).localeCompare(b.req || b.date) || a.date.localeCompare(b.date));
-          if (g.sites.length) out.push(g);
+          if (g.sites.length || g.bals.length) out.push(g);
         });
         return out;
       }
@@ -18893,6 +18919,14 @@ ${folderBtn}
         };
         const sumOf = (parts) => parts.reduce((n, x) => n + x.amount, 0);
         const done = (parts, altPrice) => ({ group: g, parts, sum: sumOf(parts), vat: amount !== sumOf(parts), altPrice });
+        // 지난번에 덜 들어온 돈(받을 차액)과 딱 맞으면 그것부터(「그 돈이 들어왔나요?」)
+        const dues = (g.bals || []).filter((b) => b.payload.kind === "due");
+        for (const b of dues) {
+          if (Number(b.payload.amount) === amount) return { group: g, parts: [{ kind: "due", bal: b, amount }], sum: amount, vat: false, altPrice: false };
+        }
+        if (dues.length > 1 && dues.reduce((n, b) => n + Number(b.payload.amount), 0) === amount) {
+          return { group: g, parts: dues.map((b) => ({ kind: "due", bal: b, amount: Number(b.payload.amount) })), sum: amount, vat: false, altPrice: false };
+        }
         const variants = [[1, 1, 1], [1, 0, 0], [1, 1, 0], [1, 0, 1], [0, 1, 0], [0, 0, 1], [0, 1, 1]];
         for (const site of g.sites) {
           for (const shootVal of site.shootAlt ? [site.shoot, site.shootAlt] : [site.shoot]) {
@@ -18942,18 +18976,87 @@ ${folderBtn}
         return { level: cands.length ? "cands" : "none", plans: cands.slice(0, 4), histNames: h ? [...h.shown] : [] };
       }
       function bankDepPlanText(plan) {
-        const sites = [...new Set(plan.parts.map((x) => x.site))];
+        const sites = [...new Set(plan.parts.filter((x) => x.site).map((x) => x.site))];
         const label = (x) => (x.kind === "shoot" ? "촬영비" : x.kind === "tour" ? "360도" : x.amount === 150000 ? "AI+숏폼5편" : "AI+");
-        const body = sites.map((site) => `${[bankDepMd(site.date), site.place].filter(Boolean).join(" ") || "-"} (${plan.parts.filter((x) => x.site === site).map((x) => `${label(x)} ${bankDepMan(x.amount)}`).join(" + ")})`).join(" / ");
+        const body = sites.map((site) => `${[bankDepMd(site.date), site.place].filter(Boolean).join(" ") || "-"} (${plan.parts.filter((x) => x.site === site).map((x) => `${label(x)} ${bankDepMan(x.amount)}`).join(" + ")})`);
+        plan.parts.filter((x) => x.bal).forEach((x) => body.push(`${x.bal.payload.kind === "due" ? "지난번 덜 들어온 돈" : "먼저 받아 둔 돈"} ${bankDepWon(x.amount)}${x.bal.payload.label ? ` (${x.bal.payload.label})` : ""}`));
         const tags = [plan.vat && "부가세 포함", plan.altPrice && "구성이 바뀐 것으로 보임", plan.note].filter(Boolean).join(" · ");
-        return `${plan.group.name} · ${body}${tags ? ` · ${tags}` : ""}`;
+        return `${plan.group.name} · ${body.join(" / ") || "고른 항목 없음"}${tags ? ` · ${tags}` : ""}`;
+      }
+      /** 직접 고르기: 그 업체 미입금 항목(현장별 촬영비·360도·AI+)과 받을 차액·먼저 받은 돈. */
+      function bankDepPickItems(g) {
+        const items = [];
+        g.sites.forEach((site) => {
+          const where = [bankDepMd(site.date), site.place].filter(Boolean).join(" ") || "-";
+          if (site.item && site.shoot > 0) items.push({ key: `shoot:${site.sid}`, kind: "shoot", site, amount: site.shoot, text: `${where} 촬영비 ${bankDepMan(site.shoot)}` });
+          if (site.tourRow) items.push({ key: `tour:${site.sid}`, kind: "tour", site, amount: PAY_TOUR3D_PRICE, text: `${where} 360도 ${bankDepMan(PAY_TOUR3D_PRICE)}` });
+          if (site.ai) items.push({ key: `ai:${site.sid}`, kind: "ai", site, amount: site.ai.amount, text: `${where} ${site.ai.amount === 150000 ? "AI+숏폼5편" : "AI+"} ${bankDepMan(site.ai.amount)}` });
+        });
+        (g.bals || []).forEach((b) => {
+          const due = b.payload.kind === "due";
+          items.push({ key: `bal:${b.id}`, kind: "bal", bal: b, amount: Number(b.payload.amount) || 0,
+            text: `${due ? "지난번 덜 들어온 돈" : "먼저 받아 둔 돈"} ${bankDepWon(b.payload.amount)}${b.payload.label ? ` (${b.payload.label})` : ""}` });
+        });
+        return items;
+      }
+      /** 부가세 기본값: 입금액이 만원 단위가 아닌데 1.1로 나누면 만원 단위 → 부가세. 아니면 그 업체가 전에 낸 금액들로 판단. */
+      function bankDepGuessVat(dep, g) {
+        const amount = Number(dep.amount) || 0;
+        const vatLike = (n) => n > 0 && n % 10000 !== 0 && Math.round(n / 1.1) % 10000 === 0;
+        if (vatLike(amount)) return true;
+        if (amount % 10000 === 0 && amount > 0) {
+          let v = 0, p = 0;
+          data.forEach((it) => {
+            if (it?.paymentStatus !== "입금완료" || !it.companyCode || !g.codes.has(String(it.companyCode))) return;
+            const n = Number(String(it.paymentAmount || "").replace(/[^0-9]/g, "")) || 0;
+            if (vatLike(n)) v += 1; else if (n % 10000 === 0 && n) p += 1;
+          });
+          return v > p;
+        }
+        return false;
+      }
+      /** 고른 항목으로 계산: 맞춰야 할 돈과 차이(+ 더 들어옴 / − 덜 들어옴). */
+      function bankDepPickCalc(depId, dep, g) {
+        const st = bankDepPick.get(depId) || {};
+        const vat = typeof st.vat === "boolean" ? st.vat : bankDepGuessVat(dep, g);
+        const all = bankDepPickItems(g);
+        const on = all.filter((x) => !(st.off || new Set()).has(x.key));
+        const work = on.filter((x) => x.kind !== "bal").reduce((n, x) => n + x.amount, 0);
+        const workMoney = vat ? Math.round(work * 1.1) : work;
+        const dues = on.filter((x) => x.kind === "bal" && x.bal.payload.kind === "due").reduce((n, x) => n + x.amount, 0);
+        const credits = on.filter((x) => x.kind === "bal" && x.bal.payload.kind !== "due").reduce((n, x) => n + x.amount, 0);
+        const target = workMoney + dues - credits;
+        const amount = Number(dep.amount) || 0;
+        return { vat, all, on, work, workMoney, dues, credits, target, amount, diff: amount - target };
+      }
+      function bankDepPickHtml(depId, dep, g, off) {
+        bankDepPickGroups.set(depId, g);
+        const c = bankDepPickCalc(depId, dep, g);
+        const eid = escapeHtml(depId);
+        const offSet = bankDepPick.get(depId)?.off || new Set();
+        const pad = "flex-basis:100%;padding-left:12px;";
+        const lines = c.all.map((x) => `<label style="${pad}display:flex;gap:6px;align-items:center;cursor:pointer;">
+            <input type="checkbox" data-bankpick="${eid}" data-key="${escapeHtml(x.key)}"${offSet.has(x.key) ? "" : " checked"}${off}>
+            <span${x.kind === "bal" ? ` style="color:${x.bal.payload.kind === "due" ? "#b42318" : "#1d4ed8"};"` : ""}>${escapeHtml(x.text)}</span></label>`).join("");
+        const sumText = [`고른 항목 ${bankDepWon(c.work)}`, c.vat && c.work ? `부가세 포함 ${bankDepWon(c.workMoney)}` : "",
+          c.dues ? `+ 지난번 덜 들어온 돈 ${bankDepWon(c.dues)}` : "", c.credits ? `− 먼저 받아 둔 돈 ${bankDepWon(c.credits)}` : ""].filter(Boolean).join(" · ");
+        const verdict = c.diff === 0 ? `<b style="color:#116b3e;">딱 맞아요</b>`
+          : c.diff < 0 ? `<b style="color:#b42318;">${bankDepWon(-c.diff)} 덜 들어왔어요</b>` : `<b style="color:#1d4ed8;">${bankDepWon(c.diff)} 더 들어왔어요</b>`;
+        const btnText = c.diff === 0 ? "고른 것 입금처리" : c.diff < 0 ? `입금처리 · 덜 들어온 ${bankDepWon(-c.diff)}은 받을 차액으로 남기기` : `입금처리 · 더 들어온 ${bankDepWon(c.diff)}은 먼저 받은 돈으로 남기기`;
+        return `<div style="flex-basis:100%;margin-top:4px;padding:6px 8px;background:#fff;border:1px dashed #e0c860;border-radius:8px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">
+            <div style="flex-basis:100%;font-weight:700;">이 입금으로 처리할 항목을 골라 주세요 <span class="hint">(입금 안 된 현장은 체크를 빼면 미입금으로 남아요)</span></div>${lines || `<div style="${pad}" class="hint">미입금 항목이 없어요</div>`}
+            <label style="${pad}display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" data-bankpick-vat="${eid}"${c.vat ? " checked" : ""}${off}> 부가세 포함(10%)으로 계산</label>
+            <div style="${pad}">${escapeHtml(sumText)} → 들어온 돈 ${escapeHtml(bankDepWon(c.amount))} · ${verdict}</div>
+            <div style="${pad}padding-top:3px;"><button class="btn-sm primary" type="button" data-action="bankDepPickApply" data-id="${eid}"${c.on.length || c.diff > 0 ? off : " disabled"}>${escapeHtml(btnText)}</button></div>
+          </div>`;
       }
       function renderBankDepBox(canMatch) {
         if (!bankDepBoxEl) return;
         if (typeof canMatch === "boolean") bankDepCanMatch = canMatch;
         const fresh = bankDepRows.filter((r) => (r.payload.state || "new") === "new");
         bankDepPlans.clear();
-        if (currentPaymentFilter !== "unpaid" || !fresh.length) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        bankDepPickGroups.clear();
+        if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length)) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const ready = bankDepCanMatch && !aiLoadFailed && !tourLoadFailed;
         const groups = ready ? bankDepBuildGroups() : [];
         const hist = ready ? bankDepPayerHistory() : new Map();
@@ -18979,7 +19082,7 @@ ${folderBtn}
           });
         }
         const shown = fresh.filter((r) => (r.payload.state || "new") === "new");
-        if (!shown.length) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
+        if (!shown.length && !bankBalRows.length) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const rows = shown.map((r) => {
           const dep = r.payload, k = bankDepKst(dep.at), id = escapeHtml(r.id);
           const when = `${k.getUTCMonth() + 1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2, "0")}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
@@ -18996,14 +19099,20 @@ ${folderBtn}
               body = `<span class="hint">이미 입금처리된 것으로 보여요 (${escapeHtml(normalizeCompanyName(paidAlready.company || ""))} ${escapeHtml(bankDepMd(paidAlready.date))}) · 금액이 달라 남겨 뒀어요</span>`;
             } else if (res.level === "sure" || res.level === "guess") {
               const [lab, col] = res.level === "sure" ? ["일치", "#116b3e"] : ["추정", "#b45309"];
-              body = `<span style="color:${col};font-weight:800;">${lab}</span> <span>${escapeHtml(bankDepPlanText(res.plans[0]))}</span> ${btn(0, "입금처리")}`;
+              const g = res.plans[0].group;
+              const open = !!bankDepPick.get(r.id)?.open;
+              body = `<span style="color:${col};font-weight:800;">${lab}</span> <span>${escapeHtml(bankDepPlanText(res.plans[0]))}</span> ${btn(0, "입금처리")}` +
+                ` <button class="btn-sm" type="button" data-action="bankDepPickToggle" data-id="${id}"${off}>${open ? "고르기 닫기" : "직접 고르기"}</button>` +
+                (open ? bankDepPickHtml(r.id, dep, g, off) : "");
             } else if (res.level === "cands") {
               body = `<span style="color:#b45309;font-weight:800;">이름으로는 못 찾음 · 금액이 맞는 건</span>` +
                 res.plans.map((plan, i) => `<div style="flex-basis:100%;padding-left:12px;">${escapeHtml(bankDepPlanText(plan))} ${btn(i, "이 건으로 입금처리")}</div>`).join("");
             } else if (paidAlready) {
               body = `<span class="hint">이미 입금처리된 것으로 보여요 (${escapeHtml(normalizeCompanyName(paidAlready.company || ""))} ${escapeHtml(bankDepMd(paidAlready.date))})</span>`;
             } else if (res.level === "nameonly") {
-              body = `<span style="color:#b45309;font-weight:800;">확인 필요</span> <span>${escapeHtml(res.group.name)}(으)로 보이지만 금액이 맞는 미입금 건이 없어요</span>`;
+              // 업체는 찾았는데 금액이 딱 맞는 조합이 없음 → 항목을 골라 처리하고, 차액은 받을 돈/먼저 받은 돈으로 남긴다.
+              body = `<span style="color:#b45309;font-weight:800;">금액 다름</span> <span>${escapeHtml(res.group.name)} 입금으로 보여요 · 미입금 금액과 딱 맞지 않아요</span>` +
+                bankDepPickHtml(r.id, dep, res.group, off);
             } else {
               body = `<span style="color:#b45309;font-weight:800;">확인 필요</span> <span>맞는 미입금 건을 찾지 못했어요${res.histNames?.length ? ` (전에 ${escapeHtml(res.histNames.slice(0, 2).join("·"))} 입금에 쓰인 이름)` : ""}</span>`;
             }
@@ -19014,11 +19123,25 @@ ${folderBtn}
             <button class="btn-sm" type="button" data-action="bankDepSkip" data-id="${id}"${off} style="margin-left:auto;">목록에서 빼기</button>
           </div>`;
         }).join("");
-        bankDepBoxEl.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:6px;">
+        const balHtml = bankBalRows.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;border-top:2px solid #f0dc8a;margin-top:4px;">
+            <strong style="color:#7a5b00;">받을 차액 · 먼저 받은 돈 ${bankBalRows.length}건</strong>
+            <span class="hint">같은 업체에서 이 금액이 들어오면 위에서 「일치」로 물어봐요</span></div>` +
+          bankBalRows.map((b) => {
+            const p = b.payload, due = p.kind === "due", bid = escapeHtml(b.id);
+            return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid #f0e4b0;">
+              <strong>${escapeHtml(p.company || "-")}</strong>
+              <span style="color:${due ? "#b42318" : "#1d4ed8"};font-weight:800;">${due ? "받을 차액" : "먼저 받은 돈"} ${escapeHtml(bankDepWon(p.amount))}</span>
+              <span class="hint">${escapeHtml(p.label || "")}</span>
+              <span style="margin-left:auto;display:flex;gap:6px;">
+                ${due ? `<button class="btn-sm" type="button" data-action="bankBalClose" data-id="${bid}" data-how="got"${off}>받았어요</button>` : ""}
+                <button class="btn-sm" type="button" data-action="bankBalClose" data-id="${bid}" data-how="drop"${off}>지우기</button>
+              </span></div>`;
+          }).join("") : "";
+        bankDepBoxEl.innerHTML = (shown.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:6px;">
             <strong style="color:#7a5b00;">통장 입금 알림 ${shown.length}건</strong>
             <span class="hint">확인하고 「입금처리」를 눌러야 저장돼요</span>
             <button class="btn-sm" type="button" data-action="bankDepReload" style="margin-left:auto;">새로고침</button>
-          </div>${rows}`;
+          </div>${rows}` : "") + balHtml;
         bankDepBoxEl.classList.remove("hidden");
       }
       async function bankDepSetState(row, state, note) {
@@ -19038,14 +19161,42 @@ ${folderBtn}
         const payDate = `${String(k.getUTCMonth() + 1).padStart(2, "0")}-${String(k.getUTCDate()).padStart(2, "0")}`;
         return (hist.get(bankDepFlat(dep.payer))?.paid || []).filter((it) => String(it.paymentDate || "") === payDate);
       }
-      async function bankDepApply(depId, planIdx) {
+      /** 받을 차액·먼저 받은 돈 줄 저장(새로 만들기 / 닫기). */
+      async function bankBalSave(id, payload, create) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}${create ? "" : `?id=eq.${encodeURIComponent(id)}`}`, {
+          method: create ? "POST" : "PATCH",
+          headers: { ...BANKDEP_HDR, "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify(create ? [{ id, payload }] : { payload })
+        });
+        if (!r.ok || !(await r.json()).length) throw new Error("차액 기록을 저장하지 못했습니다.");
+      }
+      async function bankBalIsOpen(id) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_STATE_TABLE}?id=eq.${encodeURIComponent(id)}&select=payload`, { headers: BANKDEP_HDR, cache: "no-store" });
+        const rows = r.ok ? await r.json() : [];
+        return rows[0]?.payload?.state === "open";
+      }
+      /** 직접 고른 항목으로 처리 계획을 만든다(차액은 leftover). */
+      function bankDepPickPlan(depId) {
         const row = bankDepRows.find((r) => r.id === depId);
-        const plan = (bankDepPlans.get(depId) || [])[planIdx];
+        const g = bankDepPickGroups.get(depId);
+        if (!row || !g) return null;
+        const c = bankDepPickCalc(depId, row.payload, g);
+        const parts = c.on.map((x) => (x.kind === "bal" ? { kind: x.bal.payload.kind === "due" ? "due" : "credit", bal: x.bal, amount: x.amount } : { kind: x.kind, site: x.site, amount: x.amount }));
+        return { group: g, parts, sum: c.work, vat: c.vat && c.work > 0, altPrice: false, pick: true,
+          siteMoney: Math.max(0, c.diff < 0 ? c.workMoney + c.diff : c.workMoney),
+          leftover: c.diff ? { kind: c.diff < 0 ? "due" : "credit", amount: Math.abs(c.diff) } : null };
+      }
+      async function bankDepApply(depId, planIdx, pickPlan = null) {
+        const row = bankDepRows.find((r) => r.id === depId);
+        const plan = pickPlan || (bankDepPlans.get(depId) || [])[planIdx];
         if (!row || !plan || bankDepBusy) return;
         const dep = row.payload, amount = Number(dep.amount) || 0, k = bankDepKst(dep.at);
         const payDate = `${String(k.getUTCMonth() + 1).padStart(2, "0")}-${String(k.getUTCDate()).padStart(2, "0")}`;
-        const text = bankDepPlanText(plan);
-        if (!window.confirm(`${dep.payer} ${amount.toLocaleString("ko-KR")}원 (${Number(payDate.slice(0, 2))}/${Number(payDate.slice(3))} 입금)\n→ ${text}\n\n이 내용으로 입금처리할까요?`)) return;
+        const md = `${Number(payDate.slice(0, 2))}/${Number(payDate.slice(3))}`;
+        const left = plan.leftover;
+        const leftText = left ? (left.kind === "due" ? `덜 들어온 ${bankDepWon(left.amount)} → 「받을 차액」으로 남김` : `더 들어온 ${bankDepWon(left.amount)} → 「먼저 받은 돈」으로 남김`) : "";
+        const text = bankDepPlanText(plan) + (leftText ? ` · ${leftText}` : "");
+        if (!window.confirm(`${dep.payer} ${amount.toLocaleString("ko-KR")}원 (${md} 입금)\n→ ${bankDepPlanText(plan)}${leftText ? `\n\n${leftText}\n(같은 업체에서 이 금액이 들어오면 「일치」로 다시 물어봐요)` : ""}\n\n이 내용으로 입금처리할까요?`)) return;
         bankDepBusy = true;
         renderBankDepBox();
         let touched = false;
@@ -19060,6 +19211,7 @@ ${folderBtn}
               const o = payAiBySid.get(x.site.sid);
               if (!o || o._pending || !o.payload?.paid || o.payload.paid_at || aiInactive(o.payload)) throw new Error("AI+ 입금 상태가 바뀌었습니다.");
             }
+            if (x.bal && !(await bankBalIsOpen(x.bal.id))) throw new Error("차액 기록이 이미 처리됐습니다. 새로고침해 주세요.");
           }
           for (const x of plan.parts) {
             if (x.kind === "tour") {
@@ -19072,16 +19224,21 @@ ${folderBtn}
               const o = payAiBySid.get(x.site.sid);
               await saveProductionPayload(o.id, o.payload, { ...o.payload, paid_at: dep.at, updated_at: new Date().toISOString() });
               touched = true;
+            } else if (x.bal) {
+              await bankBalSave(x.bal.id, { ...x.bal.payload, state: "closed", closedAt: new Date().toISOString(), closedNote: `${md} ${dep.payer} ${bankDepWon(amount)} 입금으로 처리`, closedBy: row.id }, false);
+              touched = true;
             }
           }
           // 촬영비: 통장 금액을 현장별로 나눠 적는다(추가금이 같이 들어온 현장은 합쳐서 그 현장에 — 지금까지 적던 방식).
           const siteSum = new Map();
-          plan.parts.forEach((x) => siteSum.set(x.site, (siteSum.get(x.site) || 0) + x.amount));
-          const total = [...siteSum.values()].reduce((n, v) => n + v, 0) || amount;
-          let left = amount;
+          plan.parts.forEach((x) => { if (x.site) siteSum.set(x.site, (siteSum.get(x.site) || 0) + x.amount); });
+          const money = plan.pick ? plan.siteMoney : amount;
+          const total = [...siteSum.values()].reduce((n, v) => n + v, 0) || money;
+          let rest = money;
           [...siteSum.entries()].forEach(([site, sum], i, arr) => {
-            const share = i === arr.length - 1 ? left : Math.round((amount * sum) / total);
-            left -= share;
+            // 직접 고른 경우: 앞 현장들은 제 금액(부가세 포함이면 ×1.1) 그대로, 남은 돈은 마지막 현장에(덜 들어온 차액은 따로 기록).
+            const share = i === arr.length - 1 ? rest : plan.pick ? Math.round(sum * (plan.vat ? 1.1 : 1)) : Math.round((money * sum) / total);
+            rest -= share;
             const item = site.item;
             if (!item || !plan.parts.some((x) => x.kind === "shoot" && x.site === site)) return;
             item.paymentUndo = {
@@ -19098,9 +19255,20 @@ ${folderBtn}
             markScheduleRowDirty(item, "payment_mutation");
             touched = true;
           });
+          if (left) {
+            const stamp = bankDepKst(new Date().toISOString()).toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+            const bid = `paybal_${stamp}_${Math.random().toString(16).slice(2, 8)}`;
+            await bankBalSave(bid, {
+              company: plan.group.name, codes: [...plan.group.codes], kind: left.kind, amount: left.amount,
+              label: `${md} ${bankDepWon(amount)} 입금 때 ${left.kind === "due" ? "덜 들어옴" : "더 들어옴"}`,
+              detail: String(text).slice(0, 300), depId: row.id, state: "open", createdAt: new Date().toISOString()
+            }, true);
+            touched = true;
+          }
           editingPaymentIndex = null;
           const before = row.payload;
           bankDepMarkLocal(row.id, { ...before, state: "done", note: String(text).slice(0, 200), stateAt: new Date().toISOString() });
+          bankDepPick.delete(row.id);
           renderList();
           queuePaymentsSync();
           try { await bankDepSetState({ id: row.id, payload: before }, "done", text); }
@@ -19110,18 +19278,54 @@ ${folderBtn}
         } finally {
           bankDepBusy = false;
           await refreshProductionPayments().catch(() => {});
+          await loadBankDeps(true).catch(() => {});
           renderBankDepBox();
         }
       }
       document.addEventListener("click", async (event) => {
-        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"]');
+        const b = event.target.closest('button[data-action="bankDepApply"],button[data-action="bankDepSkip"],button[data-action="bankDepReload"],button[data-action="bankDepPickToggle"],button[data-action="bankDepPickApply"],button[data-action="bankBalClose"]');
         if (!b || b.disabled || !bankDepBoxEl?.contains(b)) return;
         if (b.dataset.action === "bankDepReload") { b.disabled = true; await loadBankDeps(true); return; }
         if (b.dataset.action === "bankDepApply") { await bankDepApply(b.dataset.id, Number(b.dataset.plan) || 0); return; }
+        if (b.dataset.action === "bankDepPickToggle") {
+          const st = bankDepPick.get(b.dataset.id) || {};
+          bankDepPick.set(b.dataset.id, { ...st, open: !st.open });
+          renderBankDepBox();
+          return;
+        }
+        if (b.dataset.action === "bankDepPickApply") {
+          const plan = bankDepPickPlan(b.dataset.id);
+          if (plan) await bankDepApply(b.dataset.id, 0, plan);
+          return;
+        }
+        if (b.dataset.action === "bankBalClose") {
+          const bal = bankBalRows.find((x) => x.id === b.dataset.id);
+          if (!bal || bankDepBusy) return;
+          const p = bal.payload, got = b.dataset.how === "got";
+          const q = got ? `${p.company} 받을 차액 ${bankDepWon(p.amount)}을 받으셨나요?\n(통장 알림 없이 받은 경우 · 목록에서 내려요)`
+            : `${p.company} ${p.kind === "due" ? "받을 차액" : "먼저 받은 돈"} ${bankDepWon(p.amount)} 기록을 지울까요?`;
+          if (!window.confirm(q)) return;
+          try {
+            await bankBalSave(bal.id, { ...p, state: "closed", closedAt: new Date().toISOString(), closedNote: got ? "직접 받음 확인" : "지움" }, false);
+            bankBalRows = bankBalRows.filter((x) => x.id !== bal.id);
+          } catch (e) { alert(e?.message || "저장하지 못했습니다."); }
+          renderBankDepBox();
+          return;
+        }
         const row = bankDepRows.find((r) => r.id === b.dataset.id);
         if (!row || bankDepBusy) return;
         if (!window.confirm(`${row.payload.payer} ${(Number(row.payload.amount) || 0).toLocaleString("ko-KR")}원 알림을 목록에서 뺄까요?\n(입금처리는 하지 않습니다)`)) return;
         try { await bankDepSetState(row, "skip", ""); } catch (e) { alert(e?.message || "저장하지 못했습니다."); }
+        renderBankDepBox();
+      });
+      document.addEventListener("change", (event) => {
+        const el = event.target;
+        if (!el?.matches?.("input[data-bankpick],input[data-bankpick-vat]") || !bankDepBoxEl?.contains(el)) return;
+        const id = el.dataset.bankpick || el.dataset.bankpickVat;
+        const st = bankDepPick.get(id) || {};
+        const offSet = new Set(st.off || []);
+        if (el.dataset.bankpickVat) bankDepPick.set(id, { ...st, vat: el.checked });
+        else { if (el.checked) offSet.delete(el.dataset.key); else offSet.add(el.dataset.key); bankDepPick.set(id, { ...st, off: offSet }); }
         renderBankDepBox();
       });
       document.addEventListener("click", async event => {
