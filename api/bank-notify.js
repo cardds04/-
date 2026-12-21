@@ -67,6 +67,19 @@ module.exports = async (req, res) => {
   if (!token || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(TOKEN_SHA256))) {
     res.status(401).json({ ok: false, message: "unauthorized" }); return;
   }
+  // 12-21 사장님 「업데이트는 여기서 하고 폰에서는 업데이트 버튼만」 — 앱 새 버전(앱 열쇠로 잠근 묶음)을 앱에만 건넨다.
+  if (body.update === "check" || body.update === "get") {
+    try {
+      const { url, h } = sb();
+      const r = await fetch(`${url}/rest/v1/app_state?id=eq.bankapp_update&select=payload`, { headers: h });
+      const row = r.ok ? (await r.json())[0] : null;
+      const u = row && row.payload;
+      if (!u || !u.version) { res.status(200).json({ ok: true, status: "update", version: 0 }); return; }
+      if (body.update === "check") { res.status(200).json({ ok: true, status: "update", version: u.version, note: u.note || "" }); return; }
+      res.status(200).json({ ok: true, status: "update", version: u.version, iv: u.iv, data: u.data, sha256: u.sha256 });
+    } catch (e) { res.status(500).json({ ok: false, message: "update read failed" }); }
+    return;
+  }
   const src = body.src === "noti" ? "noti" : "sms";
   // 알림 제목에 섞여 오는 안 보이는 글자(방향 표시 등)를 걷어 낸다 — 12-18 첫 실제 알림에서 입금자명 앞에 붙어 옴
   const raw = [body.title, body.text].filter(Boolean).join(" ").replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "").slice(0, 500);
