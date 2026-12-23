@@ -19605,6 +19605,12 @@ ${folderBtn}
         return select + bankDepPickHtml(depId, dep, g, off, note);
       }
 
+      // 단일 촬영비를 합의한 금액으로 정산할 때만 사용. 옵션·이전 차액은 조정하지 않는다.
+      function bankDepCanSettle(c) {
+        return c.on.length === 1 && c.on[0].kind === "shoot" && c.diff !== 0 &&
+          Number.isSafeInteger(c.amount) && c.amount > 0 && c.work > 0;
+      }
+
       function bankDepPickHtml(depId, dep, g, off, note = "") {
         bankDepPickGroups.set(depId, g);
         const c = bankDepPickCalc(depId, dep, g);
@@ -19623,7 +19629,9 @@ ${folderBtn}
             <div style="flex-basis:100%;font-weight:700;">${g.manual ? escapeHtml(g.name) + " · 입금처리할 항목을 확인해 주세요" : "이 입금으로 처리할 항목을 골라 주세요"} <span class="hint">${escapeHtml(note || (g.manual ? "체크를 뺀 항목은 미입금으로 남아요." : "(입금 안 된 현장은 체크를 빼면 미입금으로 남아요)"))}</span></div>${lines || `<div style="${pad}" class="hint">미입금 항목이 없어요</div>`}
             <label style="${pad}display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" data-bankpick-vat="${eid}"${c.vat ? " checked" : ""}${off}> 부가세 포함(10%)으로 계산</label>
             <div style="${pad}">${escapeHtml(sumText)} → 들어온 돈 ${escapeHtml(bankDepWon(c.amount))} · ${verdict}</div>
-            <div style="${pad}padding-top:3px;"><button class="btn-sm primary" type="button" data-action="bankDepPickApply" data-id="${eid}"${c.on.length || (!g.manual && c.diff > 0) ? off : " disabled"}>${escapeHtml(btnText)}</button></div>
+            <div style="${pad}padding-top:3px;display:flex;gap:6px;flex-wrap:wrap;">
+              ${bankDepCanSettle(c) ? `<button class="btn-sm" style="background:#e9f8ef;color:#09603e;border:1px solid #8bceb0;font-weight:800;" type="button" data-action="bankDepPickApply" data-settle="yes" data-id="${eid}"${off}>${bankDepWon(c.amount)}으로 최종 정산 · 차액 없음</button>` : ""}
+              <button class="btn-sm primary" type="button" data-action="bankDepPickApply" data-id="${eid}"${c.on.length || (!g.manual && c.diff > 0) ? off : " disabled"}>${escapeHtml(btnText)}</button></div>
           </div>`;
       }
       function renderBankDepBox(canMatch) {
@@ -19762,12 +19770,19 @@ ${folderBtn}
         return rows[0]?.payload?.state === "open";
       }
       /** 직접 고른 항목으로 처리 계획을 만든다(차액은 leftover). */
-      function bankDepPickPlan(depId) {
+      function bankDepPickPlan(depId, settle = false) {
         const row = bankDepRows.find((r) => r.id === depId);
         const g = bankDepPickGroups.get(depId);
         if (!row || !g) return null;
         const c = bankDepPickCalc(depId, row.payload, g);
         if (g.manual && (!c.on.length || c.amount <= 0 || (row.payload.state || "new") !== "new")) return null;
+        if (settle) {
+          if (!bankDepCanSettle(c) || (row.payload.state || "new") !== "new") return null;
+          const site = c.on[0].site;
+          const note = `촬영비${c.vat ? " (부가세 포함)" : ""} ${bankDepWon(c.workMoney)} → ${bankDepWon(c.amount)}으로 최종 정산 · 차액 없음`;
+          return { group: g, parts: [{ kind: "shoot", site, amount: c.amount }],
+            sum: c.amount, siteMoney: c.amount, vat: false, pick: true, note, leftover: null };
+        }
         const parts = c.on.map((x) => (x.kind === "bal" ? { kind: x.bal.payload.kind === "due" ? "due" : "credit", bal: x.bal, amount: x.amount } : { kind: x.kind, site: x.site, amount: x.amount }));
         return { group: g, parts, sum: c.work, vat: c.vat && c.work > 0, altPrice: false, pick: true,
           siteMoney: Math.max(0, c.diff < 0 ? c.workMoney + c.diff : c.workMoney),
@@ -19882,7 +19897,7 @@ ${folderBtn}
           return;
         }
         if (b.dataset.action === "bankDepPickApply") {
-          const plan = bankDepPickPlan(b.dataset.id);
+          const plan = bankDepPickPlan(b.dataset.id, b.dataset.settle === "yes");
           if (plan) await bankDepApply(b.dataset.id, 0, plan);
           return;
         }
