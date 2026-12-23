@@ -15390,6 +15390,9 @@ ${folderBtn}
       let bankBalRows = [];
       const bankDepPick = new Map(); // 알림 id → { open, off:Set(끈 항목), vat:null|bool }
       const bankDepPickGroups = new Map();
+      const bankDepManualChoices = new Map(); // 화면에 표시한 선택지. 실제 저장은 기존 확인 절차에서만 한다.
+      const bankDepLocalKeys = new WeakMap();
+      let bankDepNextKey = 0;
       const bankDepLevels = new Map(); // 알림 id → sure/guess/nameonly/cands/none/paid (폰 알림 「입금처리」 버튼용) // 알림 id → 고르기 화면에 띄운 업체 묶음(처리 버튼이 씀)
       const bankDepWon = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
       // 12-21 사장님 「보류 현장은 따로 적어 뒀다가 다시 신청하면 자동으로 입금처리 · 환불해 주면 환불로 해서 지우게」
@@ -18874,8 +18877,8 @@ ${folderBtn}
         try { await bankDepLoading; } finally { bankDepLoading = null; }
         renderBankDepBox();
       }
-      /** 지금 미입금 목록(촬영비·360도·AI+)을 업체 → 현장으로 묶는다. 최근 1개월 것만, 오래된 접수부터. */
-      function bankDepBuildGroups() {
+      /** 지금 미입금 목록(촬영비·360도·AI+)을 업체 → 현장으로 묶는다. 자동 추천은 최근 35일, 수동 선택은 전체 기간. */
+      function bankDepBuildGroups(allDates = false) {
         const ctx = { customerCompanies: readStorageArray(STORAGE_CUSTOMER_COMPANIES), customers: readStorageArray(STORAGE_CUSTOMERS) };
         const cutoff = new Date(Date.now() - 35 * 86400e3).toISOString().slice(0, 10);
         const placeOf = (raw) => { const t = formatReceivedAddressSnippetForUnpaidSummary(String(raw || "").trim()); return t && t !== "-" ? t : ""; };
@@ -18921,7 +18924,7 @@ ${folderBtn}
         const out = [];
         groups.forEach((g) => {
           g.bals = g.bals || [];
-          g.sites = g.sites.filter((x) => (x.date && x.date >= cutoff) || (x.req && x.req >= cutoff))
+          g.sites = g.sites.filter((x) => allDates || (x.date && x.date >= cutoff) || (x.req && x.req >= cutoff))
             .sort((a, b) => (a.req || a.date).localeCompare(b.req || b.date) || a.date.localeCompare(b.date));
           if (g.sites.length || g.bals.length) out.push(g);
         });
@@ -19560,7 +19563,49 @@ ${folderBtn}
             <strong style="color:#475569;">보류 현장 받아 둔 돈 ${rows.length}건 · ${escapeHtml(bankDepWon(total))}</strong>
             <span class="hint">같은 업체가 같은 주소로 다시 접수하면 자동으로 입금처리돼요</span></div>${log}${lines}`;
       }
-      function bankDepPickHtml(depId, dep, g, off) {
+      // 자동 추천과 달리 수동 선택에는 날짜 제한이 없다. 한 현장에 속한 항목만 고른다.
+      function bankDepManualSites() {
+        const choices = [];
+        for (const group of bankDepBuildGroups(true)) {
+          for (const site of group.sites) {
+            const item = site.item;
+            if (item && (item.paymentStatus === "입금완료" || !data.includes(item))) continue;
+            if (!site.sid && !item) continue;
+            // 일정 ID가 없는 수기 접수는 같은 업체·같은 날이라도 서로 다른 건이다.
+            if (!site.sid && !bankDepLocalKeys.has(item)) bankDepLocalKeys.set(item, ++bankDepNextKey);
+            const id = site.sid || "local:" + bankDepLocalKeys.get(item);
+            const fees = [];
+            if (item) fees.push(site.shoot ? "촬영 " + bankDepWon(site.shoot) : "촬영비 미입력");
+            if (site.tourRow) fees.push("360도 " + bankDepWon(PAY_TOUR3D_PRICE));
+            if (site.ai) fees.push("AI+ " + bankDepWon(site.ai.amount));
+            const label = [group.name, site.date, item?.time, site.place, ...fees].filter(Boolean).join(" · ");
+            const key = JSON.stringify([id, label, site.tourRow]);
+            choices.push({ key, label, site, group });
+          }
+        }
+        return choices.sort((a,b) => a.site.date.localeCompare(b.site.date) || a.group.name.localeCompare(b.group.name,"ko"));
+      }
+
+      function bankDepManualHtml(depId, dep, choices, off) {
+        const st = bankDepPick.get(depId);
+        const chosen = choices.find(x => x.key === st?.manual);
+        if (st && !chosen) bankDepPick.delete(depId);
+        bankDepManualChoices.set(depId, choices);
+        const opts = choices.map((x,i) =>
+          `<option value="${i}"${x === chosen ? " selected" : ""}>${escapeHtml(x.label)}</option>`).join("");
+        const select = `<select aria-label="미입금 업체 및 현장 선택" data-bank-manual="${escapeHtml(depId)}"
+          style="flex:0 1 auto;min-width:0;max-width:100%;width:${chosen ? "32rem" : "16rem"};height:34px;padding:4px 8px;border:1px solid #90aadb;border-radius:7px;background:#fff;color:#163774;font:inherit;font-weight:700;"
+          ${choices.length ? off : " disabled"}><option value="">${choices.length ? "미입금 업체 선택 (" + choices.length + "건)" : "선택할 미입금 건이 없어요"}</option>${opts}</select>`;
+        if (!chosen) return select;
+        const { group, site } = chosen;
+        const blank = site.item && !site.shoot;
+        const picked = blank ? { ...site, shoot: Number(dep.amount) || 0 } : site;
+        const g = { ...group, sites: [picked], bals: [], manual: true };
+        const note = blank ? "촬영비 미입력 건으로 입금액을 촬영비로 표시했습니다." : "";
+        return select + bankDepPickHtml(depId, dep, g, off, note);
+      }
+
+      function bankDepPickHtml(depId, dep, g, off, note = "") {
         bankDepPickGroups.set(depId, g);
         const c = bankDepPickCalc(depId, dep, g);
         const eid = escapeHtml(depId);
@@ -19575,10 +19620,10 @@ ${folderBtn}
           : c.diff < 0 ? `<b style="color:#b42318;">${bankDepWon(-c.diff)} 덜 들어왔어요</b>` : `<b style="color:#1d4ed8;">${bankDepWon(c.diff)} 더 들어왔어요</b>`;
         const btnText = c.diff === 0 ? "고른 것 입금처리" : c.diff < 0 ? `입금처리 · 덜 들어온 ${bankDepWon(-c.diff)}은 받을 차액으로 남기기` : `입금처리 · 더 들어온 ${bankDepWon(c.diff)}은 먼저 받은 돈으로 남기기`;
         return `<div style="flex-basis:100%;margin-top:4px;padding:6px 8px;background:#fff;border:1px dashed #e0c860;border-radius:8px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">
-            <div style="flex-basis:100%;font-weight:700;">이 입금으로 처리할 항목을 골라 주세요 <span class="hint">(입금 안 된 현장은 체크를 빼면 미입금으로 남아요)</span></div>${lines || `<div style="${pad}" class="hint">미입금 항목이 없어요</div>`}
+            <div style="flex-basis:100%;font-weight:700;">${g.manual ? escapeHtml(g.name) + " · 입금처리할 항목을 확인해 주세요" : "이 입금으로 처리할 항목을 골라 주세요"} <span class="hint">${escapeHtml(note || (g.manual ? "체크를 뺀 항목은 미입금으로 남아요." : "(입금 안 된 현장은 체크를 빼면 미입금으로 남아요)"))}</span></div>${lines || `<div style="${pad}" class="hint">미입금 항목이 없어요</div>`}
             <label style="${pad}display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" data-bankpick-vat="${eid}"${c.vat ? " checked" : ""}${off}> 부가세 포함(10%)으로 계산</label>
             <div style="${pad}">${escapeHtml(sumText)} → 들어온 돈 ${escapeHtml(bankDepWon(c.amount))} · ${verdict}</div>
-            <div style="${pad}padding-top:3px;"><button class="btn-sm primary" type="button" data-action="bankDepPickApply" data-id="${eid}"${c.on.length || c.diff > 0 ? off : " disabled"}>${escapeHtml(btnText)}</button></div>
+            <div style="${pad}padding-top:3px;"><button class="btn-sm primary" type="button" data-action="bankDepPickApply" data-id="${eid}"${c.on.length || (!g.manual && c.diff > 0) ? off : " disabled"}>${escapeHtml(btnText)}</button></div>
           </div>`;
       }
       function renderBankDepBox(canMatch) {
@@ -19587,6 +19632,10 @@ ${folderBtn}
         const fresh = bankDepRows.filter((r) => (r.payload.state || "new") === "new");
         bankDepPlans.clear();
         bankDepPickGroups.clear();
+        bankDepManualChoices.clear();
+        let manualSites;
+        const pendingIds = new Set(fresh.map(r => r.id));
+        for (const id of bankDepPick.keys()) if (!pendingIds.has(id)) bankDepPick.delete(id);
         renderHoldMoneyBox();
         if (currentPaymentFilter !== "unpaid" || (!fresh.length && !bankBalRows.length)) { bankDepBoxEl.classList.add("hidden"); bankDepBoxEl.innerHTML = ""; return; }
         const ready = bankDepCanMatch && !aiLoadFailed && !tourLoadFailed;
@@ -19626,6 +19675,7 @@ ${folderBtn}
             bankDepLevels.set(r.id, res.level);
             const btn = (i, text) => `<button class="btn-sm primary" type="button" data-action="bankDepApply" data-id="${id}" data-plan="${i}"${off}>${text}</button>`;
             const paidAlready = bankDepPaidRows(dep, hist)[0];
+            if (bankDepPick.get(r.id)?.manual && (paidAlready || res.level !== "none")) bankDepPick.delete(r.id);
             if (paidAlready && res.level !== "sure") {
               // 같은 이름·같은 날로 이미 처리한 건이 있으면 금액만 맞는 다른 업체를 후보로 내밀지 않는다(잘못 누를 위험).
               bankDepPlans.set(r.id, []);
@@ -19649,6 +19699,8 @@ ${folderBtn}
                 bankDepPickHtml(r.id, dep, res.group, off);
             } else {
               body = `<span style="color:#b45309;font-weight:800;">확인 필요</span> <span>맞는 미입금 건을 찾지 못했어요${res.histNames?.length ? ` (전에 ${escapeHtml(res.histNames.slice(0, 2).join("·"))} 입금에 쓰인 이름)` : ""}</span>`;
+              manualSites ??= bankDepManualSites();
+              body += bankDepManualHtml(r.id, dep, manualSites, off);
             }
           }
           return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid #f0e4b0;">
@@ -19715,6 +19767,7 @@ ${folderBtn}
         const g = bankDepPickGroups.get(depId);
         if (!row || !g) return null;
         const c = bankDepPickCalc(depId, row.payload, g);
+        if (g.manual && (!c.on.length || c.amount <= 0 || (row.payload.state || "new") !== "new")) return null;
         const parts = c.on.map((x) => (x.kind === "bal" ? { kind: x.bal.payload.kind === "due" ? "due" : "credit", bal: x.bal, amount: x.amount } : { kind: x.kind, site: x.site, amount: x.amount }));
         return { group: g, parts, sum: c.work, vat: c.vat && c.work > 0, altPrice: false, pick: true,
           siteMoney: Math.max(0, c.diff < 0 ? c.workMoney + c.diff : c.workMoney),
@@ -19855,6 +19908,24 @@ ${folderBtn}
       });
       document.addEventListener("change", (event) => {
         const el = event.target;
+        if (el?.matches?.("select[data-bank-manual]") && bankDepBoxEl?.contains(el)) {
+          if (bankDepBusy || el.disabled) return;
+          const id = el.dataset.bankManual;
+          const choice = el.value === "" ? null : bankDepManualChoices.get(id)?.[Number(el.value)];
+          if (!choice) bankDepPick.delete(id);
+          else {
+            const { site, key } = choice;
+            // 촬영비 외에 별도로 청구한 옵션은 사용자가 직접 선택한다.
+            const off = new Set();
+            if (site.item || (site.tourRow && site.ai)) {
+              if (site.tourRow) off.add("tour:" + site.sid);
+              if (site.ai) off.add("ai:" + site.sid);
+            }
+            bankDepPick.set(id, { manual: key, off, vat: false });
+          }
+          renderBankDepBox();
+          return;
+        }
         if (!el?.matches?.("input[data-bankpick],input[data-bankpick-vat]") || !bankDepBoxEl?.contains(el)) return;
         const id = el.dataset.bankpick || el.dataset.bankpickVat;
         const st = bankDepPick.get(id) || {};
