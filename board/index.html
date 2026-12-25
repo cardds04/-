@@ -57,6 +57,13 @@
   .dash-select { font: inherit; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 8px; padding: 4px 8px; }
   #site-bar { display: flex; gap: 12px; align-items: center; justify-content: flex-end; font-size: 12px; color: var(--color-fg-muted); margin-bottom: 8px; flex-wrap: wrap; }
   #site-bar button { font: inherit; color: inherit; background: none; border: 1px solid var(--color-border-line); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+  #board-tabs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
+  #board-tabs button { font: 700 17px/1.2 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; letter-spacing: -.3px; padding: 10px 20px; border-radius: 10px; border: 1px solid #c9d3e0; background: #fff; color: #1a304a; cursor: pointer; }
+  #board-tabs button[aria-selected=true] { background: #132941; border-color: #132941; color: #fff; }
+  #board-tabs button:focus-visible { outline: 2px solid #3279f7; outline-offset: 2px; }
+  #board-tabs-note { font-size: 13px; color: var(--color-fg-muted, #60728a); }
+  #publish-grid[hidden], #kite-board[hidden] { display: none !important; }
+  @media (max-width: 560px) { #board-tabs button { flex: 1; padding: 12px 8px; } #board-tabs-note { flex-basis: 100%; } }
   #login { position: fixed; inset: 0; display: grid; place-items: center; background: var(--color-bg); z-index: 1000; padding: 16px; }
   #login[hidden] { display: none; }
   #login form { width: min(360px, 100%); display: grid; gap: 12px; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 14px; padding: 24px; }
@@ -160,7 +167,23 @@ window.dash = (() => {
 </div>
 <div id="dash-root">
 <div id="site-bar"><span id="site-stamp">불러오는 중…</span><button type="button" id="site-reload">새로고침</button><button type="button" id="site-logout">나가기</button></div>
-<div id="kite-board"></div><script defer src="/board/kites.js"></script><div id="publish-grid"></div><script defer src="/board/order.js"></script><script defer src="/board/queue.js"></script>
+<!-- 🆕12-25 16시 사장님 「게시판을 바꾸기 전의 게시판이 게시현황판이 되게 하고 지금 추세가 들어간 게시판은 게시현황판과 연동되어 있게」
+     → 원래 현황판(칸·시각·순서를 정하는 판 = 계획표)이 먼저, 추세판은 옆 탭. 두 판은 같은 판 자료를 읽는다. -->
+<div id="board-tabs" role="tablist" aria-label="게시현황판과 추세판">
+  <button type="button" role="tab" data-bt="grid" aria-selected="true">게시현황판</button>
+  <button type="button" role="tab" data-bt="kite" aria-selected="false">추세판</button>
+  <span id="board-tabs-note">게시현황판 = 올릴 순서와 시각을 정하는 판 · 추세판 = 그 편들이 실제로 오르는 모습(같은 판 자료)</span>
+</div>
+<div id="publish-grid"></div><script defer src="/board/order.js"></script><script defer src="/board/queue.js"></script>
+<div id="kite-board" hidden></div><script defer src="/board/kites.js"></script>
+<script>
+(()=>{const bar=document.getElementById('board-tabs'),grid=document.getElementById('publish-grid'),kite=document.getElementById('kite-board')
+ const show=t=>{const k=t==='kite';grid.hidden=k;kite.hidden=!k;bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===(k?'kite':'grid'))));try{localStorage.setItem('board_tab',k?'kite':'grid')}catch(e){}}
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b)show(b.dataset.bt)})
+ window.boardTab=show      // 두 판이 서로 넘어갈 때 씀(예: 추세판의 대기 편 → 현황판의 그 칸)
+ let t='grid';try{t=localStorage.getItem('board_tab')||'grid'}catch(e){}
+ if(location.hash==='#kite')t='kite';show(t)})()
+</script>
 <style>
   .gb { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; }
   .gb-head { display: grid; gap: var(--cds-gap-xs); }
