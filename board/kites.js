@@ -212,35 +212,56 @@ function hoursBlock(p, key) {
     out.push(`<tr${r.part ? ' class="now"' : ''}><td>${r.part ? '지금 ' + hmOf(r.t) : `<span class="mu">${day}</span>${p2(hOf(r.t))}:00`}</td><td>${r.v == null ? '<span class="mu">기록 없음</span>' : num(r.v) + '회'}</td><td>${r.d == null ? '<span class="mu">—</span>' : '+' + num(r.d) + (r.part ? ` <span class="mu">(${r.min}분째)</span>` : '')}</td><td${ch ? '' : ' class="mu"'}>${ch || '—'}</td></tr>`)
   }
   return `<div class="hours"><div class="hh"><b>1시간 단위 조회수</b>${word}${turn}<span>${sub}</span></div>
-<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:var(--color-ok,#2f7d4f)"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b"></i>앞 시간보다 덜 오름</span><span><i style="background:#8a8880;opacity:.5"></i>지금(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span></div></div>
+<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:#1f1e1d;opacity:.78;width:20px;height:4px;border-radius:2px;vertical-align:3px"></i>굵은 선 = 최근 3시간 평균(추세) · 끝의 ▲▼ = 바로 앞 시간보다 올랐나 내렸나</span><span><i style="background:var(--color-ok,#2f7d4f);border-radius:50%"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b;border-radius:50%"></i>앞 시간보다 덜 오름</span><span><i style="background:#fff;border:2px solid #8a8880;border-radius:50%;box-sizing:border-box"></i>지금 속도(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span></div></div>
 <div class="htab"><table><thead><tr><th>시각</th><th>그때 조회수</th><th>앞 1시간 동안</th><th>증가 폭 변화</th></tr></thead><tbody>${out.join('')}</tbody></table></div></div></div>`
 }
-function hbars(p, W, Hh) {      // 막대 하나 = 그 1시간 동안 오른 조회수. 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
+function hbars(p, W, Hh) {      // 🆕12-25 15시 사장님 「막대 말고 선그래프로 바꿔 줘, 추세도」 → 점 하나 = 그 1시간 동안 오른 조회수(선으로 이음) · 굵은 선 = 최근 3시간 평균(추세). 점 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
   const H = hoursOf(p); if (!H) return ''
-  let bars = H.rows.slice(1).map((r, i) => ({ t: r.t, d: r.d, v: r.v, prev: H.rows[i].d }))
-  if (H.part) bars.push({ t: H.part.t, d: H.part.d, v: H.part.v, part: true, min: H.part.min, prev: null })
-  bars = bars.slice(-(W < 420 ? 24 : 48)); if (!bars.length) return '<div class="none">아직 1시간이 안 지났습니다</div>'
-  const L = 4, R = 8, T = 24, B = 27, n = bars.length, bw = (W - L - R) / n, w = Math.max(3, Math.min(28, bw - 2))
-  const ymax = Math.max(4, ...bars.map(b => b.d || 0)) * 1.2, y = v => T + (Hh - T - B) * (1 - Math.max(0, v) / ymax), y0 = y(0)
+  let pts = H.rows.slice(1).map((r, i) => ({ t: r.t, d: r.d, v: r.v, prev: H.rows[i].d }))
+  if (H.part) pts.push({ t: H.part.t, d: H.part.d, v: H.part.v, part: true, min: H.part.min, prev: null })
+  pts = pts.slice(-(W < 420 ? 24 : 48)); if (!pts.length) return '<div class="none">아직 1시간이 안 지났습니다</div>'
+  const L = 8, R = W < 420 ? 62 : 74, T = 26, B = 27, n = pts.length, bw = (W - L - R) / n, cx = i => L + bw * (i + .5)
+  const rate = b => b.d == null ? null : b.part ? (b.min >= 15 ? b.d * 60 / b.min : null) : b.d      // 덜 찬 시간은 「지금 속도로 1시간이면」으로 고쳐 그린다(15분 넘게 쌓였을 때만 — 몇 분치는 들쭉날쭉해서 뺌)
+  const done = pts.filter(b => !b.part && b.d != null), lastD = done[done.length - 1], maxD = done.reduce((m, b) => !m || b.d > m.d ? b : m, null)
+  const ma = new Map(); done.forEach((b, i) => { const w = done.slice(Math.max(0, i - 2), i + 1); ma.set(b, w.reduce((s, x) => s + x.d, 0) / w.length) })      // 추세 = 최근 3시간 평균(앞쪽은 있는 만큼)
+  const ymax = Math.max(4, ...pts.map(b => rate(b) || 0)) * 1.24, y = v => T + (Hh - T - B) * (1 - Math.max(0, v) / ymax), y0 = y(0)
   const start = b => b.part ? b.t - b.min * 60000 : b.t - 3600e3, night = b => { const h = hOf(start(b)); return h >= 22 || h < 8 }
-  const done = bars.filter(b => !b.part && b.d != null), lastD = done[done.length - 1], maxD = done.reduce((m, b) => !m || b.d > m.d ? b : m, null)
-  const step = n > 30 ? 6 : n > 14 ? 3 : n > 8 ? 2 : 1
-  let g = ''
-  bars.forEach((b, i) => {
-    const x = L + bw * i + (bw - w) / 2, sh = hOf(start(b))
-    if (night(b)) g += `<rect x="${(L + bw * i).toFixed(1)}" y="${T - 6}" width="${bw.toFixed(1)}" height="${(y0 - T + 6).toFixed(1)}" fill="rgba(31,30,29,.055)"/>`
-    if (sh === 0 && !b.part) g += `<line x1="${(L + bw * i).toFixed(1)}" x2="${(L + bw * i).toFixed(1)}" y1="${T - 6}" y2="${y0}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${(L + bw * i + 4).toFixed(1)}" y="${T - 10}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">${mdOf(start(b))}</text>`
-    if (b.d != null && b.d > 0) {
-      const top = y(b.d), r = Math.min(4, w / 2, y0 - top)
-      const ink = b.part ? '#8a8880' : b.prev == null || b.d === b.prev ? '#8a8880' : b.d > b.prev ? 'var(--color-ok,#2f7d4f)' : '#d98a2b'
-      g += `<path d="M${x.toFixed(1)} ${y0}V${(top + r).toFixed(1)}Q${x.toFixed(1)} ${top.toFixed(1)} ${(x + r).toFixed(1)} ${top.toFixed(1)}H${(x + w - r).toFixed(1)}Q${(x + w).toFixed(1)} ${top.toFixed(1)} ${(x + w).toFixed(1)} ${(top + r).toFixed(1)}V${y0}Z" fill="${ink}"${b.part ? ' opacity=".5"' : ''}/>`
-      if (b === lastD || b === maxD || b.part) g += `<text x="${Math.min(W - R - 2, Math.max(L + 14, x + w / 2)).toFixed(1)}" y="${(top - 5).toFixed(1)}" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--color-fg,#1f1e1d)">+${short(b.d)}</text>`
+  const step = n > 30 ? 6 : n > 14 ? 3 : n > 8 ? 2 : 1, rr = n > 30 ? 3 : n > 16 ? 3.6 : 4.4
+  let bg = '', raw = '', tr = '', dash = '', dots = '', labs = '', hits = '', pen = false, tpen = false, lastXY = null, nowY = null
+  pts.forEach((b, i) => {
+    const sh = hOf(start(b)), X = cx(i), x0 = L + bw * i, r = rate(b)
+    if (night(b)) bg += `<rect x="${x0.toFixed(1)}" y="${T - 6}" width="${bw.toFixed(1)}" height="${(y0 - T + 6).toFixed(1)}" fill="rgba(31,30,29,.055)"/>`
+    if (sh === 0 && !b.part) bg += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${T - 6}" y2="${y0}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${(x0 + 4).toFixed(1)}" y="${T - 10}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">${mdOf(start(b))}</text>`
+    if (!b.part && (sh % step === 0)) bg += `<text x="${X.toFixed(1)}" y="${Hh - 8}" font-size="12.5" text-anchor="middle" fill="var(--color-fg-muted,#73726c)">${sh}시</text>`
+    if (!b.part) {
+      if (b.d == null) { pen = false; tpen = false } else {
+        const Y = y(b.d), ink = b.prev == null || b.d === b.prev ? '#8a8880' : b.d > b.prev ? 'var(--color-ok,#2f7d4f)' : '#d98a2b'
+        raw += (pen ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1); pen = true; lastXY = [X, Y]
+        tr += (tpen ? 'L' : 'M') + X.toFixed(1) + ' ' + y(ma.get(b)).toFixed(1); tpen = true
+        dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${rr}" fill="${ink}" stroke="#fff" stroke-width="1.6"/>`
+        if (b === lastD || b === maxD) {
+          const nx = pts[i + 1], nr = nx && nx.part ? rate(nx) : null, under = b === lastD && b !== maxD && nr != null && nr >= b.d && Y + 20 < y0 - 2      // 「지금」 점이 더 높이 있으면 글자는 점 아래로
+          labs += `<text x="${Math.min(W - R - 2, Math.max(L + 16, X)).toFixed(1)}" y="${(under ? Y + 17 : Math.max(13, Y - 9)).toFixed(1)}" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--color-fg,#1f1e1d)" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">+${short(b.d)}</text>`
+        }
+      }
+    } else if (r != null) {      // 지금(덜 찬 시간): 빈 점 + 점선
+      const Y = y(r); if (lastXY) dash = `<path d="M${lastXY[0].toFixed(1)} ${lastXY[1].toFixed(1)}L${X.toFixed(1)} ${Y.toFixed(1)}" fill="none" stroke="#8a8880" stroke-width="2" stroke-dasharray="3 4"/>`
+      dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${rr}" fill="#fff" stroke="#8a8880" stroke-width="2"/>`
+      nowY = Math.max(13, Y - 10)
+      labs += `<text x="${Math.min(W - 34, X).toFixed(1)}" y="${nowY.toFixed(1)}" font-size="12" text-anchor="middle" fill="var(--color-fg-muted,#73726c)" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">지금 +${short(Math.round(r))}</text>`
     }
-    if (!b.part && (sh % step === 0)) g += `<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 8}" font-size="12.5" text-anchor="middle" fill="var(--color-fg-muted,#73726c)">${sh}시</text>`
-    const tip = b.d == null ? `${mdOf(start(b))} ${sh}시~ · 기록 없음` : b.part ? `지금 ${hmOf(b.t)} · ${b.min}분 동안 +${num(b.d)} · ${num(b.v)}회` : `${mdOf(start(b))} ${sh}~${(sh + 1) % 24}시 · +${num(b.d)} · ${num(b.v)}회 도달`
-    g += `<rect x="${(L + bw * i).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${Hh}" fill="transparent" data-tip="${esc(tip)}"/>`
+    const tip = b.d == null ? `${mdOf(start(b))} ${sh}시~ · 기록 없음` : b.part ? `지금 ${hmOf(b.t)} · ${b.min}분 동안 +${num(b.d)}${r != null ? ` (1시간으로 치면 +${num(Math.round(r))})` : ''} · ${num(b.v)}회` : `${mdOf(start(b))} ${sh}~${(sh + 1) % 24}시 · +${num(b.d)} · ${num(b.v)}회 도달 · 3시간 평균 +${num(Math.round(ma.get(b)))}`
+    hits += `<rect x="${x0.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${Hh}" fill="transparent" data-tip="${esc(tip)}"/>`
   })
-  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 막대 그래프">${g}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/></svg>`
+  let tlab = ''
+  if (done.length >= 2) {      // 추세선 끝에 방향과 값
+    const e = ma.get(lastD), pv = ma.get(done[done.length - 2]), dir = e > pv * 1.05 + 1 ? 'up' : e < pv * 0.95 - 1 ? 'dn' : 'eq'      // 끝의 ▲▼ = 굵은 선의 마지막 한 칸이 향하는 쪽(눈에 보이는 그대로 · 5% 안쪽은 ■)
+    const ink = dir === 'up' ? 'var(--color-ok,#2f7d4f)' : dir === 'dn' ? '#d98a2b' : '#8a8880', ty0 = Math.min(y0 - 20, Math.max(T + 4, y(e) + 5)), ty = nowY != null && Math.abs(ty0 - nowY) < 20 ? Math.min(y0 - 20, nowY + 22) : ty0
+    tlab = `<text x="${W - R + 8}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="var(--color-fg,#1f1e1d)"><tspan fill="${ink}">${dir === 'up' ? '▲' : dir === 'dn' ? '▼' : '■'}</tspan> 추세</text><text x="${W - R + 8}" y="${(ty + 16).toFixed(1)}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">+${short(Math.round(e))}/시간</text>`
+  }
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 선그래프와 최근 3시간 평균 추세선">${bg}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
+${tr ? `<path d="${tr}" fill="none" stroke="var(--color-fg,#1f1e1d)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity=".78"/>` : ''}
+${raw ? `<path d="${raw}" fill="none" stroke="#8a8880" stroke-width="2" stroke-linejoin="round"/>` : ''}${dash}${dots}${labs}${tlab}${hits}</svg>`
 }
 
 function seq(c, kind) {      // 한 줄의 차례: 올린 편(오래된 것 → 최근) · 현재(가장 최근에 올린 편) · 대기(다음 → 그다음)
@@ -331,10 +352,10 @@ function mount(keep) {
     const [ck, kd] = el.dataset.plot.split('|'), tb = data.channels.find(c => c.key === ck)?.[kd]?.base
     el.innerHTML = chart(p, data.cap, el.dataset.plot, W, W < 320 ? 132 : W < 700 ? 158 : 176, tb && tb.test)
   })
-  root.querySelectorAll('[data-hbar]').forEach(el => {      // 시간당 증가 막대도 그 칸 너비 그대로
+  root.querySelectorAll('[data-hbar]').forEach(el => {      // 시간당 증가 선그래프도 그 칸 너비 그대로
     const p = posted(el.dataset.hbar, el.dataset.id); if (!p) return
     const W = Math.max(240, Math.floor(el.clientWidth))
-    el.innerHTML = hbars(p, W, W < 420 ? 172 : 204) + '<div class="tip"></div>'
+    el.innerHTML = hbars(p, W, W < 420 ? 184 : 216) + '<div class="tip"></div>'
   })
 }
 function posted(key, id) {
@@ -364,7 +385,7 @@ root.addEventListener('click', e => {
 })
 function hover(e) {
   const hit = e.target.closest?.('[data-hit]'); const all = root.querySelectorAll('.tip,.cross'), bt = e.target.closest?.('[data-tip]')
-  if (bt) {      // 시간당 증가 막대
+  if (bt) {      // 시간당 증가 선그래프
     all.forEach(n => n.style.display = 'none'); const box = bt.closest('.hbar'), tip = box?.querySelector('.tip'); if (!tip) return
     const r = box.getBoundingClientRect(), br = bt.getBoundingClientRect(); tip.textContent = bt.dataset.tip; tip.style.top = '0px'
     tip.style.left = Math.max(96, Math.min(r.width - 96, br.left + br.width / 2 - r.left)) + 'px'; tip.style.display = 'block'; return
