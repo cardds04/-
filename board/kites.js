@@ -118,13 +118,14 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 .hours{grid-column:1/-1;border-top:1px dashed rgba(31,30,29,.18);padding-top:13px;min-width:0}
 .hours .hh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px;font-size:15px;color:var(--color-text-secondary,#5e5d59);word-break:keep-all}
 .hours .hh b{font-size:16.5px;color:var(--color-fg,#1f1e1d)}
-.vd{display:inline-flex;gap:5px;align-items:center;font-weight:700;color:var(--color-fg,#1f1e1d);white-space:nowrap}
+.vd{display:inline-flex;gap:5px;align-items:baseline;font-weight:700;color:var(--color-fg,#1f1e1d);min-width:0;word-break:keep-all}
 .vd i{font-style:normal}.vd.up i{color:var(--color-ok,#2f7d4f)}.vd.dn i{color:#d98a2b}.vd.eq i{color:#8a8880}
-.hgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
-.hbar{position:relative;min-width:0}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.hbar{position:relative;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:3px}
+.hbar svg{max-width:none;height:auto;flex:none}
 .hleg{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:13.5px;color:var(--color-fg-muted,#73726c);margin-top:5px}
 .hleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.htab{max-height:276px;overflow:auto;border-radius:9px;border:1px solid rgba(31,30,29,.12);background:#fff}
+.htab{max-height:248px;overflow:auto;border-radius:9px;border:1px solid rgba(31,30,29,.12);background:#fff}
 .htab table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
 .htab th{position:sticky;top:0;background:#f4f3ee;text-align:right;font-weight:700;padding:6px 10px;font-size:13.5px;color:var(--color-text-secondary,#5e5d59);white-space:nowrap}
 .htab td{padding:5px 10px;text-align:right;border-top:1px solid rgba(31,30,29,.07);white-space:nowrap}
@@ -214,59 +215,65 @@ function hoursBlock(p, key) {
     out.push(`<tr${r.part ? ' class="now"' : ''}><td>${r.part ? '지금 ' + hmOf(r.t) : `<span class="mu">${day}</span>${p2(hOf(r.t))}:00`}</td><td>${r.v == null ? '<span class="mu">기록 없음</span>' : num(r.v) + '회'}</td><td>${r.d == null ? '<span class="mu">—</span>' : '+' + num(r.d) + (r.part ? ` <span class="mu">(${r.min}분째)</span>` : '')}</td><td${ch ? '' : ' class="mu"'}>${ch || '—'}</td></tr>`)
   }
   return `<div class="hours"><div class="hh"><b>1시간 단위 조회수</b>${word}${turn}${zz}<span>${sub}</span></div>
-<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:#1f1e1d;opacity:.78;width:20px;height:4px;border-radius:2px;vertical-align:3px"></i>굵은 선 = 최근 3시간 평균(추세) · 끝의 ▲▼ = 바로 앞 시간보다 올랐나 내렸나</span><span><i style="background:var(--color-ok,#2f7d4f);border-radius:50%"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b;border-radius:50%"></i>앞 시간보다 덜 오름</span><span><i style="background:#fff;border:2px solid #8a8880;border-radius:50%;box-sizing:border-box"></i>지금 속도(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span>${z ? '<span><i style="background:none;border-top:2px dashed #b26b00;width:20px;height:0;border-radius:0;vertical-align:4px"></i>주황 점선 = 0 근처 기준</span>' : ''}</div></div>
+<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:#1f1e1d;opacity:.78;width:20px;height:4px;border-radius:2px;vertical-align:3px"></i>굵은 선 = 최근 3시간 평균(추세) · 끝의 ▲▼ = 바로 앞 시간보다 올랐나 내렸나</span><span><i style="background:var(--color-ok,#2f7d4f);border-radius:50%"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b;border-radius:50%"></i>앞 시간보다 덜 오름</span><span><i style="background:#fff;border:2px solid #8a8880;border-radius:50%;box-sizing:border-box"></i>지금 속도(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span><span>점 위 숫자 = 그 1시간 동안 오른 조회수 · 아래 = 시각(14시 = 14~15시 사이)</span><span>← 옆으로 밀면 앞 시간</span>${z ? '<span><i style="background:none;border-top:2px dashed #b26b00;width:20px;height:0;border-radius:0;vertical-align:4px"></i>주황 점선 = 0 근처 기준</span>' : ''}</div></div>
 <div class="htab"><table><thead><tr><th>시각</th><th>그때 조회수</th><th>앞 1시간 동안</th><th>증가 폭 변화</th></tr></thead><tbody>${out.join('')}</tbody></table></div></div></div>`
 }
-function hbars(p, W, Hh) {      // 🆕12-25 15시 사장님 「막대 말고 선그래프로 바꿔 줘, 추세도」 → 점 하나 = 그 1시간 동안 오른 조회수(선으로 이음) · 굵은 선 = 최근 3시간 평균(추세). 점 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
+function hbars(p, W, Hh) {      // 선그래프: 점 하나 = 그 1시간 동안 오른 조회수(선으로 이음) · 굵은 선 = 최근 3시간 평균(추세) · 점 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
+  // 🆕12-25 사장님 「막대 말고 선그래프로, 추세도」「시간이 0 3 6 9 이렇게 되어 있는데 시간별로 다 적어 줘」「오른 숫자도 시간과 시간 사이별로 그래프에 적어 줘」
+  //   → 한 시간에 칸 하나(너비 고정)로 그려 칸마다 시각과 오른 수를 적는다. 칸이 화면보다 많으면 옆으로 밀어 본다(처음엔 가장 최근 쪽이 보임).
   const H = hoursOf(p); if (!H) return ''
   let pts = H.rows.slice(1).map((r, i) => ({ t: r.t, d: r.d, v: r.v, prev: H.rows[i].d }))
   if (H.part) pts.push({ t: H.part.t, d: H.part.d, v: H.part.v, part: true, min: H.part.min, prev: null })
-  pts = pts.slice(-(W < 420 ? 24 : 48)); if (!pts.length) return '<div class="none">아직 1시간이 안 지났습니다</div>'
-  const L = 8, R = W < 420 ? 62 : 74, T = 26, B = 27, n = pts.length, bw = (W - L - R) / n, cx = i => L + bw * (i + .5)
+  pts = pts.slice(-48); if (!pts.length) return '<div class="none">아직 1시간이 안 지났습니다</div>'
+  const L = 10, R = W < 420 ? 66 : 78, T = 30, B = 27, PW = W < 420 ? 36 : 42
+  const n = pts.length, Wt = Math.max(W, Math.ceil(L + R + n * PW)), bw = (Wt - L - R) / n, cx = i => L + bw * (i + .5)
   const rate = b => b.d == null ? null : b.part ? (b.min >= 15 ? b.d * 60 / b.min : null) : b.d      // 덜 찬 시간은 「지금 속도로 1시간이면」으로 고쳐 그린다(15분 넘게 쌓였을 때만 — 몇 분치는 들쭉날쭉해서 뺌)
   const done = pts.filter(b => !b.part && b.d != null), lastD = done[done.length - 1], maxD = done.reduce((m, b) => !m || b.d > m.d ? b : m, null)
   const ma = new Map(); done.forEach((b, i) => { const w = done.slice(Math.max(0, i - 2), i + 1); ma.set(b, w.reduce((s, x) => s + x.d, 0) / w.length) })      // 추세 = 최근 3시간 평균(앞쪽은 있는 만큼)
   const ymax = Math.max(4, ...pts.map(b => rate(b) || 0)) * 1.24, y = v => T + (Hh - T - B) * (1 - Math.max(0, v) / ymax), y0 = y(0)
   const start = b => b.part ? b.t - b.min * 60000 : b.t - 3600e3, night = b => { const h = hOf(start(b)); return h >= 22 || h < 8 }
-  const step = n > 30 ? 6 : n > 14 ? 3 : n > 8 ? 2 : 1, rr = n > 30 ? 3 : n > 16 ? 3.6 : 4.4
+  const lab = d => d >= 10000 ? short(d) : num(d), halo = 'stroke="var(--kite-card,#faf9f5)" stroke-width="3.2" paint-order="stroke"'
   let bg = '', raw = '', tr = '', dash = '', dots = '', labs = '', hits = '', pen = false, tpen = false, lastXY = null, nowY = null
   pts.forEach((b, i) => {
     const sh = hOf(start(b)), X = cx(i), x0 = L + bw * i, r = rate(b)
-    if (night(b)) bg += `<rect x="${x0.toFixed(1)}" y="${T - 6}" width="${bw.toFixed(1)}" height="${(y0 - T + 6).toFixed(1)}" fill="rgba(31,30,29,.055)"/>`
-    if (sh === 0 && !b.part) bg += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${T - 6}" y2="${y0}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${(x0 + 4).toFixed(1)}" y="${T - 10}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">${mdOf(start(b))}</text>`
-    if (!b.part && (sh % step === 0)) bg += `<text x="${X.toFixed(1)}" y="${Hh - 8}" font-size="12.5" text-anchor="middle" fill="var(--color-fg-muted,#73726c)">${sh}시</text>`
+    if (night(b)) bg += `<rect x="${x0.toFixed(1)}" y="${T - 8}" width="${bw.toFixed(1)}" height="${(y0 - T + 8).toFixed(1)}" fill="rgba(31,30,29,.055)"/>`
+    if (sh === 0 && !b.part) bg += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${T - 8}" y2="${y0}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${(x0 + 4).toFixed(1)}" y="${T - 14}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">${mdOf(start(b))}</text>`
+    if (!b.part) bg += `<text x="${X.toFixed(1)}" y="${Hh - 8}" font-size="12.5" text-anchor="middle" fill="${sh % 3 === 0 ? 'var(--color-fg,#1f1e1d)' : 'var(--color-fg-muted,#73726c)'}"${sh % 3 === 0 ? ' font-weight="700"' : ''}>${sh}시</text>`      // 매 시간 다 적음(0·3·6…은 굵게) — 14시 = 14시~15시 사이
     if (!b.part) {
       if (b.d == null) { pen = false; tpen = false } else {
         const Y = y(b.d), ink = b.prev == null || b.d === b.prev ? '#8a8880' : b.d > b.prev ? 'var(--color-ok,#2f7d4f)' : '#d98a2b'
         raw += (pen ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1); pen = true; lastXY = [X, Y]
         tr += (tpen ? 'L' : 'M') + X.toFixed(1) + ' ' + y(ma.get(b)).toFixed(1); tpen = true
-        dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${rr}" fill="${ink}" stroke="#fff" stroke-width="1.6"/>`
-        if (b === lastD || b === maxD) {
-          const nx = pts[i + 1], nr = nx && nx.part ? rate(nx) : null, under = b === lastD && b !== maxD && nr != null && nr >= b.d && Y + 20 < y0 - 2      // 「지금」 점이 더 높이 있으면 글자는 점 아래로
-          labs += `<text x="${Math.min(W - R - 2, Math.max(L + 16, X)).toFixed(1)}" y="${(under ? Y + 17 : Math.max(13, Y - 9)).toFixed(1)}" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--color-fg,#1f1e1d)" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">+${short(b.d)}</text>`
-        }
+        dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.2" fill="${ink}" stroke="#fff" stroke-width="1.6"/>`
+        const pv = pts[i - 1], nx = pts[i + 1], pd = pv && !pv.part ? pv.d : null, nd = nx ? rate(nx) : null
+        const under = pd != null && nd != null && pd > b.d && nd > b.d && y0 - Y > 24      // 골짜기(앞뒤가 다 높음)는 숫자를 점 아래에 — 올라가는 선과 겹치지 않게
+        const key = b === lastD || b === maxD
+        labs += `<text x="${X.toFixed(1)}" y="${(under ? Y + 17 : Math.max(13, Y - 9)).toFixed(1)}" font-size="${key ? 12.5 : 11.5}"${key ? ' font-weight="700"' : ''} text-anchor="middle" fill="var(--color-fg,#1f1e1d)" ${halo}>+${lab(b.d)}</text>`      // 그 1시간 동안 오른 수(칸마다)
       }
     } else if (r != null) {      // 지금(덜 찬 시간): 빈 점 + 점선
       const Y = y(r); if (lastXY) dash = `<path d="M${lastXY[0].toFixed(1)} ${lastXY[1].toFixed(1)}L${X.toFixed(1)} ${Y.toFixed(1)}" fill="none" stroke="#8a8880" stroke-width="2" stroke-dasharray="3 4"/>`
-      dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${rr}" fill="#fff" stroke="#8a8880" stroke-width="2"/>`
+      dots += `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="4.2" fill="#fff" stroke="#8a8880" stroke-width="2"/>`
       nowY = Math.max(13, Y - 10)
-      labs += `<text x="${Math.min(W - 34, X).toFixed(1)}" y="${nowY.toFixed(1)}" font-size="12" text-anchor="middle" fill="var(--color-fg-muted,#73726c)" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">지금 +${short(Math.round(r))}</text>`
+      labs += `<text x="${X.toFixed(1)}" y="${nowY.toFixed(1)}" font-size="11.5" text-anchor="middle" fill="var(--color-fg-muted,#73726c)" ${halo}>지금 +${lab(Math.round(r))}</text>`
+      bg += `<text x="${X.toFixed(1)}" y="${Hh - 8}" font-size="12" text-anchor="middle" fill="var(--color-fg-muted,#73726c)">지금</text>`
     }
     const tip = b.d == null ? `${mdOf(start(b))} ${sh}시~ · 기록 없음` : b.part ? `지금 ${hmOf(b.t)} · ${b.min}분 동안 +${num(b.d)}${r != null ? ` (1시간으로 치면 +${num(Math.round(r))})` : ''} · ${num(b.v)}회` : `${mdOf(start(b))} ${sh}~${(sh + 1) % 24}시 · +${num(b.d)} · ${num(b.v)}회 도달 · 3시간 평균 +${num(Math.round(ma.get(b)))}`
     hits += `<rect x="${x0.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${Hh}" fill="transparent" data-tip="${esc(tip)}"/>`
   })
-  let zl = ''      // 🆕12-25 사장님 「추세선이 거의 제로에 근접하면 다음 걸 올려 버릴까」「비수익화 계정은 그렇게 가자」 → 그 줄의 「0 근처」 기준선(굵은 선이 이 아래로 내려오면 다음 편)
+  let zl = '', zly = null      // 비수익화 숏폼 줄의 「0 근처」 기준선(굵은 선이 이 아래로 내려오면 다음 편) — 12-25 사장님 「추세선이 거의 제로에 근접하면 다음 걸 올려 버릴까」「비수익화 계정은 그렇게 가자」
   if (p.z && p.z.th != null) {
     const zy = y(p.z.th)
-    if (zy > T + 8 && y0 - zy >= 5) zl = `<line x1="${L}" x2="${W - R}" y1="${zy.toFixed(1)}" y2="${zy.toFixed(1)}" stroke="#b26b00" stroke-width="1.4" stroke-dasharray="5 4" opacity=".85"/><text x="${L + 3}" y="${(zy - 5).toFixed(1)}" font-size="12" font-weight="700" fill="#8a5300" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">0 근처 +${short(Math.round(p.z.th))} ↓ 다음 편</text>`
+    if (zy > T + 8 && y0 - zy >= 5) { zly = zy + 4; zl = `<line x1="${L}" x2="${Wt - R}" y1="${zy.toFixed(1)}" y2="${zy.toFixed(1)}" stroke="#b26b00" stroke-width="1.4" stroke-dasharray="5 4" opacity=".85"/><text x="${Wt - R + 6}" y="${zly.toFixed(1)}" font-size="12" font-weight="700" fill="#8a5300">0 근처 +${short(Math.round(p.z.th))}</text>` }
   }
   let tlab = ''
   if (done.length >= 2) {      // 추세선 끝에 방향과 값
     const e = ma.get(lastD), pv = ma.get(done[done.length - 2]), dir = e > pv * 1.05 + 1 ? 'up' : e < pv * 0.95 - 1 ? 'dn' : 'eq'      // 끝의 ▲▼ = 굵은 선의 마지막 한 칸이 향하는 쪽(눈에 보이는 그대로 · 5% 안쪽은 ■)
-    const ink = dir === 'up' ? 'var(--color-ok,#2f7d4f)' : dir === 'dn' ? '#d98a2b' : '#8a8880', ty0 = Math.min(y0 - 20, Math.max(T + 4, y(e) + 5)), ty = nowY != null && Math.abs(ty0 - nowY) < 20 ? Math.min(y0 - 20, nowY + 22) : ty0
-    tlab = `<text x="${W - R + 8}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="var(--color-fg,#1f1e1d)"><tspan fill="${ink}">${dir === 'up' ? '▲' : dir === 'dn' ? '▼' : '■'}</tspan> 추세</text><text x="${W - R + 8}" y="${(ty + 16).toFixed(1)}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">+${short(Math.round(e))}/시간</text>`
+    const ink = dir === 'up' ? 'var(--color-ok,#2f7d4f)' : dir === 'dn' ? '#d98a2b' : '#8a8880'
+    let ty = Math.min(y0 - 20, Math.max(T + 4, y(e) + 5))
+    if (zly != null && ty + 16 > zly - 14) ty = Math.max(T + 4, zly - 32)      // 「0 근처」 글자와 겹치면 그 위로
+    tlab = `<text x="${Wt - R + 6}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="var(--color-fg,#1f1e1d)"><tspan fill="${ink}">${dir === 'up' ? '▲' : dir === 'dn' ? '▼' : '■'}</tspan> 추세</text><text x="${Wt - R + 6}" y="${(ty + 16).toFixed(1)}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">+${short(Math.round(e))}/시간</text>`
   }
-  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 선그래프와 최근 3시간 평균 추세선">${bg}${zl}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
+  return `<svg viewBox="0 0 ${Wt} ${Hh}" width="${Wt}" height="${Hh}" style="display:block" role="img" aria-label="1시간마다 오른 조회수 선그래프와 최근 3시간 평균 추세선">${bg}${zl}<line x1="${L}" x2="${Wt - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
 ${tr ? `<path d="${tr}" fill="none" stroke="var(--color-fg,#1f1e1d)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity=".78"/>` : ''}
 ${raw ? `<path d="${raw}" fill="none" stroke="#8a8880" stroke-width="2" stroke-linejoin="round"/>` : ''}${dash}${dots}${labs}${tlab}${hits}</svg>`
 }
@@ -361,10 +368,12 @@ function mount(keep) {
   })
   root.querySelectorAll('[data-hbar]').forEach(el => {      // 시간당 증가 선그래프도 그 칸 너비 그대로
     const p = posted(el.dataset.hbar, el.dataset.id); if (!p) return
-    const W = Math.max(240, Math.floor(el.clientWidth))
-    el.innerHTML = hbars(p, W, W < 420 ? 184 : 216) + '<div class="tip"></div>'
+    const W = Math.max(240, Math.floor(el.clientWidth)), hk = el.dataset.hbar + '|' + el.dataset.id
+    el.innerHTML = hbars(p, W, W < 420 ? 196 : 226) + '<div class="tip"></div>'
+    el.scrollLeft = hkeep[hk] != null ? hkeep[hk] : el.scrollWidth      // 처음엔 가장 최근 쪽 · 사장님이 옆으로 밀어 둔 자리는 다시 그려도 그대로
   })
 }
+let hkeep = {}
 function posted(key, id) {
   const [ck, kind] = key.split('|'), c = data.channels.find(c => c.key === ck)
   return (c?.[kind]?.posted || []).find(p => p.id === id)
@@ -373,6 +382,7 @@ function posted(key, id) {
 function render(fresh) {
   if (!data) return
   const keep = {}; if (!fresh) root.querySelectorAll('.strip').forEach(s => keep[s.dataset.strip] = s.scrollLeft)
+  hkeep = {}; root.querySelectorAll('[data-hbar]').forEach(e => { if (e.scrollWidth - e.clientWidth - e.scrollLeft > 6) hkeep[e.dataset.hbar + '|' + e.dataset.id] = e.scrollLeft })
   const groups = ['전체', ...new Set(data.channels.map(c => c.group))], cs = data.channels.filter(c => group === '전체' || c.group === group)
   const at = (data.updated_at || '').slice(11, 16), openN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'open').length, 0), waitN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'wait').length, 0)
   const money = g => g === '수익화' ? ' money' : ''
@@ -395,7 +405,7 @@ function hover(e) {
   if (bt) {      // 시간당 증가 선그래프
     all.forEach(n => n.style.display = 'none'); const box = bt.closest('.hbar'), tip = box?.querySelector('.tip'); if (!tip) return
     const r = box.getBoundingClientRect(), br = bt.getBoundingClientRect(); tip.textContent = bt.dataset.tip; tip.style.top = '0px'
-    tip.style.left = Math.max(96, Math.min(r.width - 96, br.left + br.width / 2 - r.left)) + 'px'; tip.style.display = 'block'; return
+    tip.style.left = (box.scrollLeft + Math.max(96, Math.min(r.width - 96, br.left + br.width / 2 - r.left))) + 'px'; tip.style.display = 'block'; return
   }
   if (!hit) { all.forEach(n => n.style.display = 'none'); return }
   const svg = hit.ownerSVGElement, box = svg.getBoundingClientRect(), { L, R, W, xmax } = JSON.parse(hit.dataset.hit)
