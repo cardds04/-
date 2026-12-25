@@ -109,6 +109,30 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 .memo dd{margin:0;font-size:15.5px;line-height:1.6;word-break:keep-all}
 .memo.all{margin:0 0 18px;background:#eef3fa}
 .err{font-size:14.5px;color:var(--color-fg-muted,#73726c)}
+.gate .pl{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:5px;font-size:14.5px;color:var(--color-fg,#1f1e1d)}
+.gate .pl em{font-style:normal;font-weight:700;min-width:46px}
+.gate .plh{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(31,30,29,.2)}
+.pi{background:#fff;border-radius:6px;padding:1px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pi.dn,.pi.mu{background:transparent;color:var(--color-fg-muted,#73726c);padding:1px 2px}
+.pi.ing{outline:1.5px solid var(--color-ok,#2f7d4f)}.pi.hd{outline:1.5px solid var(--color-warn,#b26b00)}
+.hours{grid-column:1/-1;border-top:1px dashed rgba(31,30,29,.18);padding-top:13px;min-width:0}
+.hours .hh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px;font-size:15px;color:var(--color-text-secondary,#5e5d59);word-break:keep-all}
+.hours .hh b{font-size:16.5px;color:var(--color-fg,#1f1e1d)}
+.vd{display:inline-flex;gap:5px;align-items:center;font-weight:700;color:var(--color-fg,#1f1e1d);white-space:nowrap}
+.vd i{font-style:normal}.vd.up i{color:var(--color-ok,#2f7d4f)}.vd.dn i{color:#d98a2b}.vd.eq i{color:#8a8880}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.hbar{position:relative;min-width:0}
+.hleg{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:13.5px;color:var(--color-fg-muted,#73726c);margin-top:5px}
+.hleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.htab{max-height:276px;overflow:auto;border-radius:9px;border:1px solid rgba(31,30,29,.12);background:#fff}
+.htab table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+.htab th{position:sticky;top:0;background:#f4f3ee;text-align:right;font-weight:700;padding:6px 10px;font-size:13.5px;color:var(--color-text-secondary,#5e5d59);white-space:nowrap}
+.htab td{padding:5px 10px;text-align:right;border-top:1px solid rgba(31,30,29,.07);white-space:nowrap}
+.htab th:first-child,.htab td:first-child{text-align:left}
+.htab tr.now td{font-weight:700;background:#f6f5ef}
+.htab td i{font-style:normal;margin-right:3px}.htab td i.up{color:var(--color-ok,#2f7d4f)}.htab td i.dn{color:#d98a2b}
+.htab td.mu{color:var(--color-fg-muted,#73726c)}
+@container card (max-width:760px){.hgrid{grid-template-columns:minmax(0,1fr)}}
 @container card (max-width:1100px){
 .tile{width:168px;height:94px}.tile.v{width:84px;height:149px}.tile.cur{width:196px;height:110px}.tile.v.cur{width:98px;height:174px}
 .cover{width:208px;height:117px}.cover.v{width:99px;height:176px}
@@ -155,6 +179,70 @@ ${tailLine ? `<path d="${tailLine}" fill="none" stroke="${ink}" stroke-width="3.
 const gly = p => p.s === '오르는 중' ? '▲' : p.s === '멈춤' ? '■' : '…'
 const tagrow = a => a && a.length ? `<div class="tags">${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''
 
+const kst = ms => new Date(ms + 9 * 3600e3)
+const hOf = ms => kst(ms).getUTCHours(), p2 = n => String(n).padStart(2, '0')
+const mdOf = ms => { const d = kst(ms); return p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) }
+const hmOf = ms => { const d = kst(ms); return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) }
+
+function hoursOf(p) {      // 정시마다 { t: 그 정시, v: 그때까지 조회수, d: 그 앞 1시간 동안 오른 수 } + 지금(덜 찬 시간) — 12-25 사장님 「1시간 단위로 … 시간별로 적어 줄 수 있어? 그래프로도」
+  const h = p.hr; if (!h || !h.v || !h.v.length) return null
+  const rows = h.v.map((v, i) => ({ t: (h.t + i * 3600) * 1000, v, d: i && v != null && h.v[i - 1] != null ? v - h.v[i - 1] : null }))
+  const last = rows[rows.length - 1], nt = ((h.now || [])[0] || 0) * 1000, nv = (h.now || [])[1]
+  const part = nt && last.v != null && nt - last.t >= 5 * 60000 ? { t: nt, v: nv, d: nv - last.v, min: Math.round((nt - last.t) / 60000), part: true } : null
+  return { rows, part }
+}
+function verdict(H) {      // 시간당 증가가 커지는 중인지 줄어드는 중인지 — 최근 3시간 평균과 그 앞 3시간 평균을 견줌(+ 어제 같은 시간대)
+  const r = H.rows.filter(x => x.d != null); if (r.length < 4) return null
+  const n = Math.min(3, Math.floor(r.length / 2)), avg = a => a.reduce((x, y) => x + y.d, 0) / a.length
+  const a = avg(r.slice(-n)), b = avg(r.slice(-2 * n, -n)), t1 = r[r.length - 1].t
+  const yy = H.rows.filter(x => x.d != null && x.t <= t1 - 24 * 3600e3 && x.t > t1 - 24 * 3600e3 - n * 3600e3)
+  const l3 = r.slice(-3).map(x => x.d), run = l3.length < 3 ? '' : l3[2] < l3[1] && l3[1] < l3[0] ? 'dn' : l3[2] > l3[1] && l3[1] > l3[0] ? 'up' : ''      // 최근 2시간 연속으로 줄었나·늘었나(꺾이는 낌새)
+  return { dir: a > b * 1.15 + 1 ? 'up' : a < b * 0.85 - 1 ? 'dn' : 'eq', a: Math.round(a), b: Math.round(b), n, y: yy.length === n ? Math.round(avg(yy)) : null, run, l3 }
+}
+function hoursBlock(p, key) {
+  const H = hoursOf(p); if (!H || H.rows.length + (H.part ? 1 : 0) < 2) return ''
+  const V = verdict(H)
+  const word = !V ? '<span class="vd eq"><i>…</i>기록이 4시간 넘게 쌓이면 판정</span>' : V.dir === 'up' ? '<span class="vd up"><i>▲</i>시간당 증가가 커지는 중</span>' : V.dir === 'dn' ? '<span class="vd dn"><i>▼</i>시간당 증가가 줄어드는 중</span>' : '<span class="vd eq"><i>■</i>시간당 증가가 비슷하게 이어짐</span>'
+  const turn = !V || !V.run || V.run === V.dir ? '' : `<span class="vd ${V.run}"><i>${V.run === 'dn' ? '▼' : '▲'}</i>다만 최근 2시간은 연속으로 ${V.run === 'dn' ? '조금씩 줄어듦' : '다시 늘어남'}(+${V.l3.map(num).join(' → +')})</span>`
+  const sub = V ? `최근 ${V.n}시간 평균 +${num(V.a)}/시간 · 그 앞 ${V.n}시간 +${num(V.b)}/시간${V.y != null ? ` · 어제 같은 시간대 +${num(V.y)}/시간` : ''}` : ''
+  const all = H.part ? [...H.rows, H.part] : H.rows, out = []
+  for (let i = all.length - 1; i >= 0; i--) {
+    const r = all[i], prev = all[i - 1], day = i === all.length - 1 || mdOf(r.t) !== mdOf(all[i + 1].t) ? mdOf(r.t) + ' ' : ''
+    const ch = r.part || r.d == null || !prev || prev.d == null ? '' : r.d > prev.d ? `<i class="up">▲</i>${num(r.d - prev.d)}` : r.d < prev.d ? `<i class="dn">▼</i>${num(prev.d - r.d)}` : '같음'
+    out.push(`<tr${r.part ? ' class="now"' : ''}><td>${r.part ? '지금 ' + hmOf(r.t) : `<span class="mu">${day}</span>${p2(hOf(r.t))}:00`}</td><td>${r.v == null ? '<span class="mu">기록 없음</span>' : num(r.v) + '회'}</td><td>${r.d == null ? '<span class="mu">—</span>' : '+' + num(r.d) + (r.part ? ` <span class="mu">(${r.min}분째)</span>` : '')}</td><td${ch ? '' : ' class="mu"'}>${ch || '—'}</td></tr>`)
+  }
+  return `<div class="hours"><div class="hh"><b>1시간 단위 조회수</b>${word}${turn}<span>${sub}</span></div>
+<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:var(--color-ok,#2f7d4f)"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b"></i>앞 시간보다 덜 오름</span><span><i style="background:#8a8880;opacity:.5"></i>지금(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span></div></div>
+<div class="htab"><table><thead><tr><th>시각</th><th>그때 조회수</th><th>앞 1시간 동안</th><th>증가 폭 변화</th></tr></thead><tbody>${out.join('')}</tbody></table></div></div></div>`
+}
+function hbars(p, W, Hh) {      // 막대 하나 = 그 1시간 동안 오른 조회수. 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
+  const H = hoursOf(p); if (!H) return ''
+  let bars = H.rows.slice(1).map((r, i) => ({ t: r.t, d: r.d, v: r.v, prev: H.rows[i].d }))
+  if (H.part) bars.push({ t: H.part.t, d: H.part.d, v: H.part.v, part: true, min: H.part.min, prev: null })
+  bars = bars.slice(-(W < 420 ? 24 : 48)); if (!bars.length) return '<div class="none">아직 1시간이 안 지났습니다</div>'
+  const L = 4, R = 8, T = 24, B = 27, n = bars.length, bw = (W - L - R) / n, w = Math.max(3, Math.min(28, bw - 2))
+  const ymax = Math.max(4, ...bars.map(b => b.d || 0)) * 1.2, y = v => T + (Hh - T - B) * (1 - Math.max(0, v) / ymax), y0 = y(0)
+  const start = b => b.part ? b.t - b.min * 60000 : b.t - 3600e3, night = b => { const h = hOf(start(b)); return h >= 22 || h < 8 }
+  const done = bars.filter(b => !b.part && b.d != null), lastD = done[done.length - 1], maxD = done.reduce((m, b) => !m || b.d > m.d ? b : m, null)
+  const step = n > 30 ? 6 : n > 14 ? 3 : n > 8 ? 2 : 1
+  let g = ''
+  bars.forEach((b, i) => {
+    const x = L + bw * i + (bw - w) / 2, sh = hOf(start(b))
+    if (night(b)) g += `<rect x="${(L + bw * i).toFixed(1)}" y="${T - 6}" width="${bw.toFixed(1)}" height="${(y0 - T + 6).toFixed(1)}" fill="rgba(31,30,29,.055)"/>`
+    if (sh === 0 && !b.part) g += `<line x1="${(L + bw * i).toFixed(1)}" x2="${(L + bw * i).toFixed(1)}" y1="${T - 6}" y2="${y0}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${(L + bw * i + 4).toFixed(1)}" y="${T - 10}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">${mdOf(start(b))}</text>`
+    if (b.d != null && b.d > 0) {
+      const top = y(b.d), r = Math.min(4, w / 2, y0 - top)
+      const ink = b.part ? '#8a8880' : b.prev == null || b.d === b.prev ? '#8a8880' : b.d > b.prev ? 'var(--color-ok,#2f7d4f)' : '#d98a2b'
+      g += `<path d="M${x.toFixed(1)} ${y0}V${(top + r).toFixed(1)}Q${x.toFixed(1)} ${top.toFixed(1)} ${(x + r).toFixed(1)} ${top.toFixed(1)}H${(x + w - r).toFixed(1)}Q${(x + w).toFixed(1)} ${top.toFixed(1)} ${(x + w).toFixed(1)} ${(top + r).toFixed(1)}V${y0}Z" fill="${ink}"${b.part ? ' opacity=".5"' : ''}/>`
+      if (b === lastD || b === maxD || b.part) g += `<text x="${Math.min(W - R - 2, Math.max(L + 14, x + w / 2)).toFixed(1)}" y="${(top - 5).toFixed(1)}" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--color-fg,#1f1e1d)">+${short(b.d)}</text>`
+    }
+    if (!b.part && (sh % step === 0)) g += `<text x="${(x + w / 2).toFixed(1)}" y="${Hh - 8}" font-size="12.5" text-anchor="middle" fill="var(--color-fg-muted,#73726c)">${sh}시</text>`
+    const tip = b.d == null ? `${mdOf(start(b))} ${sh}시~ · 기록 없음` : b.part ? `지금 ${hmOf(b.t)} · ${b.min}분 동안 +${num(b.d)} · ${num(b.v)}회` : `${mdOf(start(b))} ${sh}~${(sh + 1) % 24}시 · +${num(b.d)} · ${num(b.v)}회 도달`
+    g += `<rect x="${(L + bw * i).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${Hh}" fill="transparent" data-tip="${esc(tip)}"/>`
+  })
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 막대 그래프">${g}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/></svg>`
+}
+
 function seq(c, kind) {      // 한 줄의 차례: 올린 편(오래된 것 → 최근) · 현재(가장 최근에 올린 편) · 대기(다음 → 그다음)
   const t = c[kind]; if (!t) return null
   const posted = [...(t.posted || [])].sort((a, b) => b.age - a.age)
@@ -174,8 +262,8 @@ function tiles(kind, s, key, id) {
     return `<button class="tile posted${v}${isCur ? ' cur' + cls : ''}" data-sel="${esc(key)}" data-id="p:${esc(p.id)}" aria-pressed="${id === 'p:' + p.id}" title="${esc(p.title)}"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""><span class="bd${isCur ? ' now' : ''}">${isCur ? '현재' : esc(p.at.slice(0, 5))}</span><span class="bv">${gly(p)} ${short(p.views)}</span></button>`
   }).join('')
   const wt = s.wait.slice(0, SHOWN).map((w, i) => {
-    const first = i === 0, go = first && (ready || w.going), sn = first && !go && soon, lab = first ? (w.going ? '올리는 중' : ready ? '올릴 예정' : sn ? '예정(예상)' : '대기 중') : (i + 1) + '번째'
-    const at = go && !w.going ? (g.time || w.time || '') : sn ? g.eta + '쯤' : ''
+    const first = i === 0, held = w.st === '보류', go = first && !held && (ready || w.going), sn = first && !go && !held && soon, lab = held ? '보류' : first ? (w.going ? '올리는 중' : ready ? '올릴 예정' : sn ? '예정(예상)' : '대기 중') : (i + 1) + '번째'
+    const at = go && !w.going ? (g.time || w.time || '') : sn ? g.eta + '쯤' : w.going || held ? '' : (w.when || '')      // 대기 카드마다 올릴 시각(계획) — 12-25 사장님 「언제 올리는지 시간 계획도 적어 줘」
     return `<button class="tile wait${v}${go ? ' go' : sn ? ' soon' : ''}" data-sel="${esc(key)}" data-id="w:${esc(w.id)}" aria-pressed="${id === 'w:' + w.id}" title="${esc(w.title)}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : `<span class="noimg">${esc(w.title)}</span>`}<span class="bd${first ? (go ? ' go' : sn ? ' soon' : ' hold') : ''}">${lab}</span>${at ? `<span class="bv">${esc(at)}</span>` : ''}</button>`
   }).join('')
   const rest = s.t.wait_n > SHOWN ? `<span class="tile rest${v}">+${s.t.wait_n - SHOWN}편<br>대기</span>` : ''
@@ -191,9 +279,10 @@ function reason(t) {      // 올리는 까닭 / 안 올리는 까닭
   const eta = !g.eta ? '' : g.eta_kind === 'est'
     ? `<span class="eta">예상 — <u>${esc(g.eta)}쯤</u> 다음 편을 올릴 듯 · ${esc(g.eta_note || '')} · 추세가 다시 살아나면 미뤄지고, 꺾인 것이 확인돼야 올립니다</span>`
     : `<span class="eta">예상 — 아직 못 잡음 · ${esc(g.eta_note || '')}${g.eta_min ? ` · 빠르면 ${esc(g.eta_min)}(내일 아침 판정 뒤)` : ''} · 늦어도 <u>${esc(g.eta)}</u> 에는 열림(2일 한도)</span>`
-  if (g.st === 'open') return `<div class="gate open"><b>올림</b>${g.time ? `다음 편을 <u>${esc(g.time)}</u> 에 올림` : esc(g.say || g.text || '')}<span class="why">올리는 까닭 — ${esc(g.why || '앞 편이 꺾였거나 올린 지 2일이 지남')}</span>${avg}</div>`
-  if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until && !g.eta ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${eta}${avg}</div>`
-  return `<div class="gate"><b>쉼</b>${esc(g.text || '')}${avg}</div>`
+  const plan = (t.plan || []).length ? `<span class="avg plh">시간 계획 — ${t.old ? '올라가는 대로 「앞 편 뒤 1시간 반」에 맞춰 조금씩 달라집니다' : '앞 편의 추세가 꺾여야 올라가므로 시각은 미뤄질 수 있습니다'}</span>` + t.plan.map(d => `<span class="avg pl"><em>${esc(d.day)}</em>${d.items.length ? d.items.map(([tm, st]) => `<span class="pi${st === '올림' ? ' dn' : st === '보류' ? ' hd' : st ? ' ing' : ''}">${esc(tm)}${st ? ' ' + esc(st) : ''}</span>`).join('') : '<span class="pi mu">올릴 편 없음</span>'}${d.empty ? `<span class="pi mu">빈칸 ${d.empty}</span>` : ''}</span>`).join('') : ''
+  if (g.st === 'open') return `<div class="gate open"><b>올림</b>${g.time ? `다음 편을 <u>${esc(g.time)}</u> 에 올림` : esc(g.say || g.text || '')}<span class="why">올리는 까닭 — ${esc(g.why || '앞 편이 꺾였거나 올린 지 2일이 지남')}</span>${avg}${plan}</div>`
+  if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until && !g.eta ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${eta}${avg}${plan}</div>`
+  return `<div class="gate"><b>쉼</b>${esc(g.text || '')}${avg}${plan}</div>`
 }
 
 function info(kind, s, key, id) {
@@ -205,13 +294,13 @@ function info(kind, s, key, id) {
     const tb = s.t.base, more = (p.g != null ? ` · 지난 3시간 +${num(p.g)}` : '') + (p.a != null ? ` · 각도 ${p.a}도` : '') + (p.sec ? ` · 길이 ${dur(p.sec)}` : '') + (tb && tb.test ? (p.views >= tb.test * 1.5 ? ` · 시험선(${num(tb.test)}회)의 ${(p.views / tb.test).toFixed(1)}배` : p.views >= tb.test * 0.6 ? ' · 시험선 언저리(계정 버프만 받은 크기)' : ' · 시험선에 못 미침') : '')
     return `<div class="info"><a class="cover${v}" href="https://youtu.be/${esc(p.id)}" target="_blank" rel="noopener" title="유튜브에서 열기"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""></a>
 <div class="txt"><span class="kick${isCur ? ' now' : ''}">${isCur ? '현재 올려놓은 편' : '앞서 올린 편'} · ${esc(p.at)} 올림</span><div class="t">${esc(p.title || '(제목 없음)')}</div>${tagrow(p.tags)}<div class="m"><b>${num(p.views)}회</b>${st}${more}</div></div>
-<div class="chart"><div class="plot" data-plot="${esc(key)}" data-id="${esc(p.id)}"></div></div></div>`
+<div class="chart"><div class="plot" data-plot="${esc(key)}" data-id="${esc(p.id)}"></div></div>${hoursBlock(p, key)}</div>`
   }
   const i = s.wait.findIndex(x => 'w:' + x.id === id), w = s.wait[i]; if (!w) return ''
   const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
   const sn = i === 0 && !go && g.eta_kind === 'est'
-  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : '다음 차례 · 대기 중') : `대기 ${i + 1}번째`
-  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
+  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + ' 예정' : ''}`
+  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : s.t.old ? `앞 차례 ${i}편이 먼저 올라갑니다(숏폼은 1시간 반 간격 · 하루 8편까지)` : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
 <div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div></div></div>`
 }
@@ -242,6 +331,11 @@ function mount(keep) {
     const [ck, kd] = el.dataset.plot.split('|'), tb = data.channels.find(c => c.key === ck)?.[kd]?.base
     el.innerHTML = chart(p, data.cap, el.dataset.plot, W, W < 320 ? 132 : W < 700 ? 158 : 176, tb && tb.test)
   })
+  root.querySelectorAll('[data-hbar]').forEach(el => {      // 시간당 증가 막대도 그 칸 너비 그대로
+    const p = posted(el.dataset.hbar, el.dataset.id); if (!p) return
+    const W = Math.max(240, Math.floor(el.clientWidth))
+    el.innerHTML = hbars(p, W, W < 420 ? 172 : 204) + '<div class="tip"></div>'
+  })
 }
 function posted(key, id) {
   const [ck, kind] = key.split('|'), c = data.channels.find(c => c.key === ck)
@@ -254,7 +348,7 @@ function render(fresh) {
   const groups = ['전체', ...new Set(data.channels.map(c => c.group))], cs = data.channels.filter(c => group === '전체' || c.group === group)
   const at = (data.updated_at || '').slice(11, 16), openN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'open').length, 0), waitN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'wait').length, 0)
   const money = g => g === '수익화' ? ' money' : ''
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편 · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">${data.mode ? esc(data.mode) : `줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편`} · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
 <button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump title="아래 게시 대기열(시간표)로 내려가기">게시 대기열 ↓</button><div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
 ${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="s"></i>주황 점선 = 예상 시각이 잡힌 편</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span></div>
 ${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
@@ -269,7 +363,13 @@ root.addEventListener('click', e => {
   if (f) { open = !open; localStorage.setItem('kite_open', open ? '1' : '0'); render(true) }
 })
 function hover(e) {
-  const hit = e.target.closest?.('[data-hit]'); const all = root.querySelectorAll('.tip,.cross'); if (!hit) { all.forEach(n => n.style.display = 'none'); return }
+  const hit = e.target.closest?.('[data-hit]'); const all = root.querySelectorAll('.tip,.cross'), bt = e.target.closest?.('[data-tip]')
+  if (bt) {      // 시간당 증가 막대
+    all.forEach(n => n.style.display = 'none'); const box = bt.closest('.hbar'), tip = box?.querySelector('.tip'); if (!tip) return
+    const r = box.getBoundingClientRect(), br = bt.getBoundingClientRect(); tip.textContent = bt.dataset.tip; tip.style.top = '0px'
+    tip.style.left = Math.max(96, Math.min(r.width - 96, br.left + br.width / 2 - r.left)) + 'px'; tip.style.display = 'block'; return
+  }
+  if (!hit) { all.forEach(n => n.style.display = 'none'); return }
   const svg = hit.ownerSVGElement, box = svg.getBoundingClientRect(), { L, R, W, xmax } = JSON.parse(hit.dataset.hit)
   const cur = posted(svg.dataset.chart, svg.parentNode.dataset.id)
   if (!cur) return
