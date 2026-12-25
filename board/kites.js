@@ -92,6 +92,12 @@ button{font:inherit;cursor:pointer}
 .plot{position:relative}
 svg{display:block;max-width:100%;height:auto;overflow:visible}
 .tip{position:absolute;pointer-events:none;top:16px;background:#1f1e1d;color:#fff;font-size:13.5px;padding:5px 9px;border-radius:6px;white-space:nowrap;transform:translateX(-50%);display:none;z-index:2;font-variant-numeric:tabular-nums}
+.gate .eta{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(31,30,29,.2);color:var(--color-fg,#1f1e1d)}
+.gate .eta u{background:#fff;border-radius:5px;padding:0 6px}
+.tile.wait.soon img{filter:grayscale(.5);opacity:.75}
+.tile.wait.soon{outline:3px dashed var(--color-warn,#b26b00);outline-offset:3px}
+.tile .bd.soon,.kick.soon{background:var(--color-warn,#b26b00)}
+.legend i.s{background:#fff;outline:2px dashed var(--color-warn,#b26b00);outline-offset:1px}
 .memo{margin:0 0 14px;border-radius:12px;background:#f3f6fb;border:1px solid #d5deec;border-left:5px solid #3d6aa8;padding:13px 16px 12px}
 .memo .mh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
 .memo .mh b{font-size:16px}
@@ -118,7 +124,7 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 @media (max-width:560px){.memo.all dl{grid-template-columns:minmax(0,1fr);gap:2px}.memo.all dt{margin-top:7px}h2{font-size:22px}.sub{font-size:13.5px}.chips{margin-left:0}.chip{font-size:14.5px;padding:6px 14px}.ch{padding:14px 13px 2px}.ch>header b{font-size:20px}}
 `
 
-function chart(p, cap, key, W, H) {
+function chart(p, cap, key, W, H, base) {
   const pts = (p.pts || []).map(([m, v]) => [m / 60, v])
   if (pts.length < 2) return '<div class="none">추세 기록이 아직 없습니다</div>'
   const L = 6, R = 58, T = 12, B = 25
@@ -131,10 +137,11 @@ function chart(p, cap, key, W, H) {
   const tailLine = tail.length > 1 ? tail.map(([h, v], i) => (i ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(v).toFixed(1)).join('') : ''
   const [eh, ev] = pts[pts.length - 1]
   const ticks = [0, 24, 48, 72, 96].filter(h => h <= xmax)
+  const bl = base && base <= ymax && y(0) - y(base) >= 18 ? `<line x1="${L}" x2="${W - R}" y1="${y(base)}" y2="${y(base)}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2" stroke-dasharray="2 5"/><text x="${W - R - 4}" y="${y(base) + 15}" font-size="12.5" text-anchor="end" fill="var(--color-fg-muted,#73726c)">시험선 ${short(base)} — 여기까지 계정 버프</text>` : ''      // 12-25 사장님 「어디까지가 계정 버프고 어디까지가 재미 버프인지」 → 그 줄에서 시험만 받고 끝난 편의 가운데값
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-chart="${esc(key)}" role="img" aria-label="올린 뒤 시간에 따른 조회수 추세선">
 <line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
 ${ticks.map(h => `<line x1="${x(h)}" x2="${x(h)}" y1="${y(0)}" y2="${y(0) + 5}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/><text x="${x(h)}" y="${H - 4}" font-size="13" text-anchor="${h ? 'middle' : 'start'}" fill="var(--color-fg-muted,#73726c)">${h ? h / 24 + '일' : '올림'}</text>`).join('')}
-${cap <= xmax ? `<line x1="${x(cap)}" x2="${x(cap)}" y1="${T}" y2="${y(0)}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/>` : ''}
+${cap <= xmax ? `<line x1="${x(cap)}" x2="${x(cap)}" y1="${T}" y2="${y(0)}" stroke="var(--cds-chart-reference,#b0aea5)" stroke-width="1.2" stroke-dasharray="4 4"/>` : ''}${bl}
 <path d="${line}L${x(eh).toFixed(1)} ${y(0)}L${x(pts[0][0]).toFixed(1)} ${y(0)}Z" fill="${ink}" opacity=".1"/>
 <path d="${line}" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="${tailLine ? .55 : 1}"/>
 ${tailLine ? `<path d="${tailLine}" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
@@ -161,15 +168,15 @@ function chosen(key, s) {
 }
 
 function tiles(kind, s, key, id) {
-  const g = s.t.gate || {}, v = kind === 'S' ? ' v' : '', ready = g.st === 'open'
+  const g = s.t.gate || {}, v = kind === 'S' ? ' v' : '', ready = g.st === 'open', soon = !ready && g.eta_kind === 'est'
   const pt = s.posted.map(p => {
     const isCur = p === s.cur, cls = p.s === '오르는 중' ? ' up' : p.s === '멈춤' ? ' flat' : ''
     return `<button class="tile posted${v}${isCur ? ' cur' + cls : ''}" data-sel="${esc(key)}" data-id="p:${esc(p.id)}" aria-pressed="${id === 'p:' + p.id}" title="${esc(p.title)}"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""><span class="bd${isCur ? ' now' : ''}">${isCur ? '현재' : esc(p.at.slice(0, 5))}</span><span class="bv">${gly(p)} ${short(p.views)}</span></button>`
   }).join('')
   const wt = s.wait.slice(0, SHOWN).map((w, i) => {
-    const first = i === 0, go = first && (ready || w.going), lab = first ? (w.going ? '올리는 중' : ready ? '올릴 예정' : '대기 중') : (i + 1) + '번째'
-    const at = go && !w.going ? (g.time || w.time || '') : ''
-    return `<button class="tile wait${v}${go ? ' go' : ''}" data-sel="${esc(key)}" data-id="w:${esc(w.id)}" aria-pressed="${id === 'w:' + w.id}" title="${esc(w.title)}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : `<span class="noimg">${esc(w.title)}</span>`}<span class="bd${first ? (go ? ' go' : ' hold') : ''}">${lab}</span>${at ? `<span class="bv">${esc(at)}</span>` : ''}</button>`
+    const first = i === 0, go = first && (ready || w.going), sn = first && !go && soon, lab = first ? (w.going ? '올리는 중' : ready ? '올릴 예정' : sn ? '예정(예상)' : '대기 중') : (i + 1) + '번째'
+    const at = go && !w.going ? (g.time || w.time || '') : sn ? g.eta + '쯤' : ''
+    return `<button class="tile wait${v}${go ? ' go' : sn ? ' soon' : ''}" data-sel="${esc(key)}" data-id="w:${esc(w.id)}" aria-pressed="${id === 'w:' + w.id}" title="${esc(w.title)}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : `<span class="noimg">${esc(w.title)}</span>`}<span class="bd${first ? (go ? ' go' : sn ? ' soon' : ' hold') : ''}">${lab}</span>${at ? `<span class="bv">${esc(at)}</span>` : ''}</button>`
   }).join('')
   const rest = s.t.wait_n > SHOWN ? `<span class="tile rest${v}">+${s.t.wait_n - SHOWN}편<br>대기</span>` : ''
   const none = s.wait.length ? '' : `<span class="tile rest${v}">대기<br>없음</span>`
@@ -178,9 +185,14 @@ function tiles(kind, s, key, id) {
 
 function reason(t) {      // 올리는 까닭 / 안 올리는 까닭
   const g = t.gate || {}, n = (t.wait || []).length
-  const avg = t.avg7 ? `<span class="avg">이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? ' · 하루 1편 줄(추세를 기다리지 않음)' : ''}</span>` : ''
+  const b = t.base
+  const avg = (t.avg7 ? `<span class="avg">이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? ' · 하루 1편 줄(추세를 기다리지 않음)' : ''}</span>` : '')
+    + (b ? `<span class="avg">계정 버프(시험만 받고 끝난 편) 약 ${num(b.test)}회 · 최근 2주 ${b.n}편 중 2천 넘은 편 ${b.passn}편${b.passmed ? `(가운데값 ${num(b.passmed)}회)` : ''}${b.none ? ` · 시험도 못 받은 편 ${b.none}편` : ''}</span>` : '')
+  const eta = !g.eta ? '' : g.eta_kind === 'est'
+    ? `<span class="eta">예상 — <u>${esc(g.eta)}쯤</u> 다음 편을 올릴 듯 · ${esc(g.eta_note || '')} · 추세가 다시 살아나면 미뤄지고, 꺾인 것이 확인돼야 올립니다</span>`
+    : `<span class="eta">예상 — 아직 못 잡음 · ${esc(g.eta_note || '')}${g.eta_min ? ` · 빠르면 ${esc(g.eta_min)}(내일 아침 판정 뒤)` : ''} · 늦어도 <u>${esc(g.eta)}</u> 에는 열림(2일 한도)</span>`
   if (g.st === 'open') return `<div class="gate open"><b>올림</b>${g.time ? `다음 편을 <u>${esc(g.time)}</u> 에 올림` : esc(g.say || g.text || '')}<span class="why">올리는 까닭 — ${esc(g.why || '앞 편이 꺾였거나 올린 지 2일이 지남')}</span>${avg}</div>`
-  if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${avg}</div>`
+  if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until && !g.eta ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${eta}${avg}</div>`
   return `<div class="gate"><b>쉼</b>${esc(g.text || '')}${avg}</div>`
 }
 
@@ -190,17 +202,18 @@ function info(kind, s, key, id) {
     const p = s.posted.find(x => 'p:' + x.id === id); if (!p) return ''
     const isCur = p === s.cur
     const st = p.s === '오르는 중' ? '<span class="st up"><i>▲</i>오르는 중</span>' : p.s === '멈춤' ? '<span class="st flat"><i>■</i>꺾임</span>' : `<span class="st pre"><i>…</i>${p.s === '기록만' ? '지난 기록' : '판정 전(3시간 지켜보는 중)'}</span>`
-    const more = (p.g != null ? ` · 지난 3시간 +${num(p.g)}` : '') + (p.a != null ? ` · 각도 ${p.a}도` : '') + (p.sec ? ` · 길이 ${dur(p.sec)}` : '')
+    const tb = s.t.base, more = (p.g != null ? ` · 지난 3시간 +${num(p.g)}` : '') + (p.a != null ? ` · 각도 ${p.a}도` : '') + (p.sec ? ` · 길이 ${dur(p.sec)}` : '') + (tb && tb.test ? (p.views >= tb.test * 1.5 ? ` · 시험선(${num(tb.test)}회)의 ${(p.views / tb.test).toFixed(1)}배` : p.views >= tb.test * 0.6 ? ' · 시험선 언저리(계정 버프만 받은 크기)' : ' · 시험선에 못 미침') : '')
     return `<div class="info"><a class="cover${v}" href="https://youtu.be/${esc(p.id)}" target="_blank" rel="noopener" title="유튜브에서 열기"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""></a>
 <div class="txt"><span class="kick${isCur ? ' now' : ''}">${isCur ? '현재 올려놓은 편' : '앞서 올린 편'} · ${esc(p.at)} 올림</span><div class="t">${esc(p.title || '(제목 없음)')}</div>${tagrow(p.tags)}<div class="m"><b>${num(p.views)}회</b>${st}${more}</div></div>
 <div class="chart"><div class="plot" data-plot="${esc(key)}" data-id="${esc(p.id)}"></div></div></div>`
   }
   const i = s.wait.findIndex(x => 'w:' + x.id === id), w = s.wait[i]; if (!w) return ''
   const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
-  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : '다음 차례 · 대기 중') : `대기 ${i + 1}번째`
-  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
+  const sn = i === 0 && !go && g.eta_kind === 'est'
+  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : '다음 차례 · 대기 중') : `대기 ${i + 1}번째`
+  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
-<div class="txt"><span class="kick${go ? ' go' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div></div></div>`
+<div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div></div></div>`
 }
 
 function memo(m, title) {      // Claude 코멘트(가설과 맞는 점·다른 점·제안) — 확정이 아니라 사장님과 같이 보는 분석
@@ -226,7 +239,8 @@ function mount(keep) {
   root.querySelectorAll('[data-plot]').forEach(el => {      // 그래프는 자리가 잡힌 뒤 그 칸 너비 그대로 그린다(글자가 줄어들지 않게)
     const p = posted(el.dataset.plot, el.dataset.id); if (!p) return
     const W = Math.max(210, Math.floor(el.clientWidth))
-    el.innerHTML = chart(p, data.cap, el.dataset.plot, W, W < 320 ? 132 : W < 700 ? 158 : 176)
+    const [ck, kd] = el.dataset.plot.split('|'), tb = data.channels.find(c => c.key === ck)?.[kd]?.base
+    el.innerHTML = chart(p, data.cap, el.dataset.plot, W, W < 320 ? 132 : W < 700 ? 158 : 176, tb && tb.test)
   })
 }
 function posted(key, id) {
@@ -242,7 +256,7 @@ function render(fresh) {
   const money = g => g === '수익화' ? ' money' : ''
   root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편 · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
 <button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump title="아래 게시 대기열(시간표)로 내려가기">게시 대기열 ↓</button><div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
-${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span></div>
+${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="s"></i>주황 점선 = 예상 시각이 잡힌 편</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span></div>
 ${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
   mount(fresh ? null : keep)
 }
