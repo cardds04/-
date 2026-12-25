@@ -1,14 +1,19 @@
-/* 추세판 — 12-25 사장님 「추세선을 올려놓은 게시물 옆에 그래프로 · 아래에는 대기하고 있는 영상들 · 왼쪽은 롱폼 게시됨 추세선 / 숏폼 추세선 / 하단 대기 영상」
-   채널마다 롱폼 줄·숏폼 줄: 올려놓은 편과 그 옆 추세선(올린 뒤 시간 → 조회수), 그 줄이 열렸는지(다음 편을 올리는지), 아래에는 기다리는 영상.
-   자료 = app_state board_ds_kites(10분마다) · board_ds_kitewait(대기 영상 표지) — 제작맥 ~/tools/kite_board.py 가 올림. 이 파일은 읽기만 한다. */
+/* 추세판 — 12-25 사장님
+   11시 「추세선을 올려놓은 게시물 옆에 그래프로 · 아래에는 대기하고 있는 영상들 · 왼쪽은 롱폼 게시됨 추세선 / 숏폼 추세선 / 하단 대기 영상」
+   12시 「슬라이드쇼처럼 이어 봐 — 현재 올린 것 · 다음에 올릴 것 · 그다음 · 그다음. 현재 거는 활성화된 느낌, 올린 거는 왼쪽으로, 안 올린 건 오른쪽에 대기(비활성화).
+          다음 거는 대기 중인지 올릴 예정인지 적어 주고, 하단에 정보 표시(제목·해시태그) — 클릭하면 정보가 바뀌게, 다음 것들 미리 볼 수 있게」
+        「올리는 이유와 올리지 않고 있는 이유도 적어 주면 좋겠어」 「한 줄에 하나씩 보여 줘 · 내리면서 차근차근 보게」 「너무 작다 더 크게」
+   채널마다(한 줄에 한 채널) 롱폼 줄·숏폼 줄: 올린 편(왼쪽) → 현재(굵은 테) → 대기(오른쪽 · 흐림) 띠, 그 아래 올리는/안 올리는 까닭, 누른 편의 정보(제목·해시태그·추세선).
+   자료 = app_state board_ds_kites(10분마다) · board_ds_kitewait(대기 영상 표지 · 바뀔 때만) — 제작맥 ~/tools/kite_board.py 가 올림. 이 파일은 읽기만 한다. */
 (() => {
 const host = document.querySelector('#kite-board'); if (!host) return
 const root = host.attachShadow({ mode: 'open' })
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const num = n => Number(n || 0).toLocaleString('ko-KR')
 const short = n => n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + '천' : String(Math.round(n))
-const KN = { L: '롱폼', S: '숏폼' }
-let data = null, thumbs = {}, pick = {}, group = localStorage.getItem('kite_group') || '전체', open = localStorage.getItem('kite_open') !== '0'
+const dur = s => { s = Math.round(Number(s) || 0); return s ? (s >= 60 ? Math.floor(s / 60) + '분' : '') + (s % 60 ? (s >= 60 ? ' ' : '') + s % 60 + '초' : '') : '' }
+const KN = { L: '롱폼', S: '숏폼' }, SHOWN = 6
+let data = null, thumbs = {}, thumbRev = '', sel = {}, group = localStorage.getItem('kite_group') || '전체', open = localStorage.getItem('kite_open') !== '0'
 
 const css = `
 :host{display:block;margin:0 0 28px;font-family:var(--font-anthropic-sans,-apple-system,"Apple SD Gothic Neo",sans-serif);color:var(--color-fg,#1f1e1d);font-size:15px}
@@ -25,63 +30,91 @@ button{font:inherit;cursor:pointer}
 .chip.money[aria-pressed=true]{background:linear-gradient(110deg,#ffe58f,#ffc02e);color:#4a3300;border-color:#e0a012;box-shadow:0 0 0 3px rgba(255,197,61,.4),0 0 16px rgba(255,186,30,.85)}
 .chip.money[aria-pressed=true]::before{background:#fff;box-shadow:0 0 7px 2px #fff}
 .fold{border:0;background:none;padding:0 2px;font-size:14.5px;color:var(--color-fg-muted,#73726c);text-decoration:underline}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,640px),1fr));gap:16px}
-.ch{container:card/inline-size;background:var(--color-panel,#fff);border:1px solid var(--color-border-line,rgba(31,30,29,.13));border-radius:14px;padding:18px 18px 15px;min-width:0}
-.ch>header{display:flex;align-items:center;gap:10px;margin:0 0 11px}
-.ch>header b{font-size:22px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;font-size:14px;color:var(--color-text-secondary,#5e5d59)}
+.legend i{display:inline-block;width:22px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:#cfcdc4}
+.legend i.c{background:#fff;box-shadow:0 0 0 3px var(--color-ok,#2f7d4f)}.legend i.g{background:#fff;outline:2px dashed var(--color-ok,#2f7d4f);outline-offset:1px}.legend i.w{opacity:.5}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.ch{container:card/inline-size;background:var(--color-panel,#fff);border:1px solid var(--color-border-line,rgba(31,30,29,.13));border-radius:14px;padding:18px 20px 6px;min-width:0}
+.ch>header{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.ch>header b{font-size:23px}
 .tag{font-size:13.5px;font-weight:600;color:var(--color-fg-muted,#73726c);background:none;border:1px solid var(--color-border-line,rgba(31,30,29,.2));border-radius:7px;padding:3px 9px;white-space:nowrap}
 .tag.money{border-color:transparent;background:linear-gradient(110deg,#ffe58f,#ffc02e);color:#5a3d00;font-weight:800;box-shadow:inset 0 0 0 1px #e2b54f,0 0 12px rgba(255,190,40,.75)}
-.track{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;padding:15px 0 14px;border-top:1px solid var(--cds-chart-grid,#e8e6dc)}
-.lab{font-size:17.5px;font-weight:700;padding-top:1px}
-.lab small{display:block;font-weight:400;font-size:13px;color:var(--color-fg-muted,#73726c);margin-top:3px;white-space:nowrap}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:start}
-.post{display:flex;gap:13px;min-width:0;text-decoration:none;color:inherit}
-.post img{flex:none;width:144px;height:81px;object-fit:cover;border-radius:8px;background:#eceae2}
-.post img.v{width:70px;height:124px}
-.post .t{font-size:16.5px;line-height:1.42;font-weight:500;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
-.post .m{font-size:14.5px;color:var(--color-fg-muted,#73726c);margin-top:6px;font-variant-numeric:tabular-nums}
-.post .m b{color:var(--color-fg,#1f1e1d);font-weight:700;font-size:18px;white-space:nowrap}
+.track{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;padding:16px 0 18px;border-top:1px solid var(--cds-chart-grid,#e8e6dc)}
+.lab{font-size:18.5px;font-weight:700;padding-top:10px}
+.lab small{display:block;font-weight:400;font-size:13px;color:var(--color-fg-muted,#73726c);margin-top:5px;line-height:1.4}
+.body{min-width:0}
+.strip{position:relative;display:flex;align-items:center;gap:12px;overflow-x:auto;padding:10px 6px 20px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.tile{position:relative;flex:none;width:208px;height:117px;border-radius:11px;background:#eceae2;border:0;padding:0;cursor:pointer;scroll-snap-align:center;color:inherit}
+.tile.v{width:104px;height:185px}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;border-radius:11px}
+.tile .bd,.tile .bv{position:absolute;left:6px;background:rgba(31,30,29,.84);color:#fff;border-radius:6px;font-size:13px;font-weight:700;padding:2px 8px;line-height:19px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile .bd{top:6px}.tile .bv{bottom:6px}
+.tile.posted{opacity:.9}
+.tile.cur{opacity:1;width:240px;height:135px;--ring:#8a8880;box-shadow:0 0 0 5px var(--ring),0 8px 22px rgba(31,30,29,.3);margin:0 6px}
+.tile.v.cur{width:120px;height:213px}
+.tile.cur.up{--ring:var(--color-ok,#2f7d4f)}.tile.cur.flat{--ring:var(--color-warn,#b26b00)}
+.tile .bd.now{background:var(--ring);font-size:14px;padding:3px 10px}
+.tile.wait img{filter:grayscale(1);opacity:.45}
+.tile.wait.go img{filter:none;opacity:.95}
+.tile.wait.go{outline:3px dashed var(--color-ok,#2f7d4f);outline-offset:3px}
+.tile .bd.go{background:var(--color-ok,#2f7d4f)}.tile .bd.hold{background:#6f6e68}
+.tile[aria-pressed=true]:not(.cur){outline:3px solid #1f1e1d;outline-offset:3px}
+.tile[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:-19px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#1f1e1d}
+.tile .noimg{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:22px 8px 6px;font-size:12.5px;line-height:1.35;color:var(--color-text-secondary,#5e5d59);text-align:center;word-break:keep-all;overflow:hidden}
+.sep{flex:none;color:#8a8880;font-size:20px;padding:0 2px}
+.tile.rest{display:flex;align-items:center;justify-content:center;background:none;border:1px dashed var(--color-border-line,rgba(31,30,29,.3));font-size:15.5px;font-weight:600;color:var(--color-text-secondary,#5e5d59);width:76px;cursor:default;text-align:center;line-height:1.35}
+.gate{margin-top:6px;font-size:15.5px;line-height:1.55;border-radius:10px;padding:10px 14px;background:#f4f3ee;color:var(--color-text-secondary,#5e5d59);word-break:keep-all}
+.gate b{display:inline-block;font-weight:700;color:#fff;background:#6f6e68;border-radius:6px;padding:0 9px;margin-right:8px}
+.gate u{text-decoration:none;font-weight:700;color:var(--color-fg,#1f1e1d)}
+.gate .why{display:block;margin-top:4px;color:var(--color-fg,#1f1e1d)}
+.gate .avg{display:block;margin-top:3px;font-size:14px;color:var(--color-fg-muted,#73726c)}
+.gate.open{background:#e8f3ec}.gate.open b{background:var(--color-ok,#2f7d4f)}
+.gate.wait{background:#fbf1df}.gate.wait b{background:var(--color-warn,#b26b00)}
+.info{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start;margin-top:12px;background:#faf9f5;border:1px solid var(--color-border-line,rgba(31,30,29,.13));border-radius:12px;padding:16px}
+.info.w{grid-template-columns:auto minmax(0,1fr)}
+.cover{display:block;width:240px;height:135px;border-radius:10px;overflow:hidden;background:#eceae2}
+.cover.v{width:112px;height:199px}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.kick{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:#6f6e68;border-radius:6px;padding:1px 9px;margin-bottom:8px}
+.kick.now{background:#1f1e1d}.kick.go{background:var(--color-ok,#2f7d4f)}
+.t{font-size:19px;line-height:1.42;font-weight:600;word-break:keep-all}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tags span{font-size:14px;color:var(--color-text-secondary,#5e5d59);background:#efeee8;border-radius:6px;padding:2px 9px}
+.d{font-size:15px;line-height:1.55;color:var(--color-text-secondary,#5e5d59);margin-top:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.m{font-size:15px;color:var(--color-fg-muted,#73726c);margin-top:10px;line-height:1.55;font-variant-numeric:tabular-nums;word-break:keep-all}
+.m b{color:var(--color-fg,#1f1e1d);font-weight:700;font-size:21px;margin-right:6px;white-space:nowrap}
+.m .why{color:var(--color-fg,#1f1e1d)}
+.st{display:inline-flex;gap:5px;align-items:center;font-weight:700;color:var(--color-text-secondary,#5e5d59);white-space:nowrap}
+.st i{font-style:normal}
+.st.up i{color:var(--color-ok,#2f7d4f)}.st.flat i{color:var(--color-warn,#b26b00)}.st.pre i{color:#8a8880}
 .none{font-size:14.5px;color:var(--color-fg-muted,#73726c);padding:6px 0}
 .chart{position:relative;min-width:0}
 .plot{position:relative}
 svg{display:block;max-width:100%;height:auto;overflow:visible}
-.st{font-size:15.5px;font-weight:600;margin:0 0 5px;display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums;color:var(--color-text-secondary,#5e5d59);white-space:nowrap}
-.st i{font-style:normal;font-weight:700}
-.st.up i{color:var(--color-ok,#2f7d4f)} .st.flat i{color:var(--color-warn,#b26b00)} .st.pre i{color:#8a8880}
 .tip{position:absolute;pointer-events:none;top:16px;background:#1f1e1d;color:#fff;font-size:13.5px;padding:5px 9px;border-radius:6px;white-space:nowrap;transform:translateX(-50%);display:none;z-index:2;font-variant-numeric:tabular-nums}
-.gate{margin-top:11px;font-size:15.5px;line-height:1.5;border-radius:9px;padding:9px 13px;background:#f4f3ee;color:var(--color-text-secondary,#5e5d59);word-break:keep-all}
-.gate b{font-weight:700;color:var(--color-fg,#1f1e1d)}
-.gate span{color:var(--color-fg-muted,#73726c)}
-.gate.open{background:#e8f3ec}.gate.open b{color:var(--color-ok,#2f7d4f)}
-.gate.wait{background:#fbf1df}.gate.wait b{color:var(--color-warn,#b26b00)}
-.more{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
-.more button{border:1px solid var(--color-border-line,rgba(31,30,29,.2));background:#fff;border-radius:7px;padding:4px 10px;font-size:14px;color:var(--color-text-secondary,#5e5d59);font-variant-numeric:tabular-nums}
-.more button[aria-pressed=true]{border-color:#1f1e1d;border-width:2px;padding:3px 9px;color:#1f1e1d;font-weight:700}
-.more span{font-size:14px;color:var(--color-fg-muted,#73726c);align-self:center}
-.waitbox{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;border-top:1px solid var(--cds-chart-grid,#e8e6dc);padding-top:14px}
-.wcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 20px}
-.wl{font-size:15px;color:var(--color-fg-muted,#73726c);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wl b{color:var(--color-fg,#1f1e1d);font-weight:700}
-.ws{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;scrollbar-width:none}
-.w{flex:none;position:relative;width:124px;height:70px;border-radius:7px;overflow:hidden;background:#eceae2}
-.w.s{width:60px;height:107px}
-.w img{width:100%;height:100%;object-fit:cover;display:block}
-.w .n{position:absolute;left:4px;top:4px;background:rgba(31,30,29,.8);color:#fff;border-radius:5px;font-size:12.5px;font-weight:600;padding:1px 6px;line-height:18px}
-.w.first{outline:3px solid #1f1e1d;outline-offset:-3px}
-.w.rest{display:flex;align-items:center;justify-content:center;background:none;border:1px dashed var(--color-border-line,rgba(31,30,29,.3));font-size:15.5px;font-weight:600;color:var(--color-text-secondary,#5e5d59);width:62px}
+.memo{margin:0 0 14px;border-radius:12px;background:#f3f6fb;border:1px solid #d5deec;border-left:5px solid #3d6aa8;padding:13px 16px 12px}
+.memo .mh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.memo .mh b{font-size:16px}
+.memo .mh span{font-size:13.5px;color:var(--color-fg-muted,#73726c)}
+.memo dl{margin:0;display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 12px}
+.memo dt{font-size:14px;font-weight:700;color:#2f558c;padding-top:1px;white-space:nowrap}
+.memo dd{margin:0;font-size:15.5px;line-height:1.6;word-break:keep-all}
+.memo.all{margin:0 0 18px;background:#eef3fa}
 .err{font-size:14.5px;color:var(--color-fg-muted,#73726c)}
-@container card (max-width:780px){.post{flex-direction:column;gap:9px}}
-@container card (max-width:520px){
-.track,.waitbox{grid-template-columns:minmax(0,1fr);gap:9px}
-.lab{display:flex;align-items:baseline;gap:8px;font-size:17px}.lab small{display:inline;margin:0}
-.row{grid-template-columns:minmax(0,1fr);gap:12px}
-.post{flex-direction:row;gap:12px}.post img{width:128px;height:72px}.post img.v{width:62px;height:110px}
-.post .t{font-size:16px}.post .m b{display:block;margin-top:2px}
-.wcols{grid-template-columns:minmax(0,1fr)}
-.w{width:112px;height:63px}.w.s{width:54px;height:96px}
-.st{white-space:normal}
+@container card (max-width:1100px){
+.tile{width:168px;height:94px}.tile.v{width:84px;height:149px}.tile.cur{width:196px;height:110px}.tile.v.cur{width:98px;height:174px}
+.cover{width:208px;height:117px}.cover.v{width:99px;height:176px}
+.info{grid-template-columns:auto minmax(0,1fr)}.info .chart{grid-column:1/-1}
 }
-@media (max-width:560px){h2{font-size:22px}.sub{font-size:13.5px}.chips{margin-left:0}.chip{font-size:14.5px;padding:6px 14px}.ch{padding:14px 13px 13px}.ch>header b{font-size:20px}}
+@container card (max-width:520px){
+.track{grid-template-columns:minmax(0,1fr);gap:6px}
+.lab{display:flex;align-items:baseline;gap:8px;font-size:18px;padding-top:0}.lab small{display:inline;margin:0}
+.tile{width:140px;height:79px}.tile.v{width:76px;height:135px}.tile.cur{width:160px;height:90px;margin:0 4px}.tile.v.cur{width:88px;height:156px}
+.cover{width:112px;height:63px}.cover.v{width:72px;height:128px}
+.info{padding:12px;gap:12px}.t{font-size:17px}
+.memo dl{grid-template-columns:minmax(0,1fr);gap:2px}.memo dt{margin-top:7px}
+}
+@media (max-width:560px){.memo.all dl{grid-template-columns:minmax(0,1fr);gap:2px}.memo.all dt{margin-top:7px}h2{font-size:22px}.sub{font-size:13.5px}.chips{margin-left:0}.chip{font-size:14.5px;padding:6px 14px}.ch{padding:14px 13px 2px}.ch>header b{font-size:20px}}
 `
 
 function chart(p, cap, key, W, H) {
@@ -96,7 +129,7 @@ function chart(p, cap, key, W, H) {
   const lastH = pts[pts.length - 1][0], tail = pts.filter(([h]) => h >= lastH - 3)
   const tailLine = tail.length > 1 ? tail.map(([h, v], i) => (i ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(v).toFixed(1)).join('') : ''
   const [eh, ev] = pts[pts.length - 1]
-  const ticks = [0, 24, 48, 72].filter(h => h <= xmax)
+  const ticks = [0, 24, 48, 72, 96].filter(h => h <= xmax)
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-chart="${esc(key)}" role="img" aria-label="올린 뒤 시간에 따른 조회수 추세선">
 <line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
 ${ticks.map(h => `<line x1="${x(h)}" x2="${x(h)}" y1="${y(0)}" y2="${y(0) + 5}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/><text x="${x(h)}" y="${H - 4}" font-size="13" text-anchor="${h ? 'middle' : 'start'}" fill="var(--color-fg-muted,#73726c)">${h ? h / 24 + '일' : '올림'}</text>`).join('')}
@@ -111,73 +144,119 @@ ${tailLine ? `<path d="${tailLine}" fill="none" stroke="${ink}" stroke-width="3.
 </svg><div class="tip"></div>`
 }
 
-function status(p, narrow) {
-  const g = p.g != null ? ` · ${narrow ? '' : '3시간 '}+${num(p.g)}` : '', a = p.a != null ? ` · ${p.a}도` : ''
-  if (p.s === '오르는 중') return `<div class="st up" title="지난 3시간 동안 늘어난 조회수 · 추세선 각도"><i>▲</i>오르는 중${g}${a}</div>`
-  if (p.s === '멈춤') return `<div class="st flat" title="지난 3시간 동안 늘어난 조회수 · 추세선 각도"><i>■</i>꺾임${g}${a}</div>`
-  return `<div class="st pre"><i>…</i>${p.s === '기록만' ? '지난 기록' : narrow ? '판정 전' : '판정 전(3시간 지켜보는 중)'}</div>`
+const gly = p => p.s === '오르는 중' ? '▲' : p.s === '멈춤' ? '■' : '…'
+const tagrow = a => a && a.length ? `<div class="tags">${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''
+
+function seq(c, kind) {      // 한 줄의 차례: 올린 편(오래된 것 → 최근) · 현재(가장 최근에 올린 편) · 대기(다음 → 그다음)
+  const t = c[kind]; if (!t) return null
+  const posted = [...(t.posted || [])].sort((a, b) => b.age - a.age)
+  return { t, posted, cur: posted[posted.length - 1] || null, wait: t.wait || [] }
+}
+function chosen(key, s) {
+  const id = sel[key] || ''
+  const ok = id.startsWith('p:') ? s.posted.some(p => 'p:' + p.id === id) : s.wait.some(w => 'w:' + w.id === id)
+  if (!ok) sel[key] = s.cur ? 'p:' + s.cur.id : s.wait[0] ? 'w:' + s.wait[0].id : ''
+  return sel[key]
 }
 
-function current(key) {
-  const [ck, kind] = key.split('|'), c = data.channels.find(c => c.key === ck), list = c?.[kind]?.posted || []
-  return list.find(p => p.id === pick[key]) || list[0]
-}
-
-function track(c, kind, narrow) {
-  const t = c[kind]; if (!t) return ''
-  const key = c.key + '|' + kind, list = t.posted || [], cur = current(key)
-  const g = t.gate || {}, word = { open: '열림', wait: '기다림', done: '오늘 올림', empty: '쉼' }[g.st] || ''
-  const img = cur ? `<img class="${kind === 'S' ? 'v' : ''}" loading="lazy" src="https://i.ytimg.com/vi/${esc(cur.id)}/mqdefault.jpg" alt="">` : ''
-  const more = list.length > 1 ? `<div class="more"><span>2일 안 된 편</span>${list.map(p => `<button data-pick="${esc(key)}" data-id="${esc(p.id)}" aria-pressed="${p === cur}" title="${esc(p.title)}">${p.s === '오르는 중' ? '▲' : p.s === '멈춤' ? '■' : '…'} ${esc(p.at.slice(0, 5))} ${short(p.views)}</button>`).join('')}</div>` : ''
-  const avg = t.avg7 ? ` <span>· 이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? '(하루 1편 줄)' : ''}</span>` : ''
-  return `<section class="track"><div class="lab">${KN[kind]}<small>${cur ? '올린 편' : ''}</small></div><div>
-<div class="row">${cur ? `<a class="post" href="https://youtu.be/${esc(cur.id)}" target="_blank" rel="noopener">${img}<div><div class="t">${esc(cur.title || '(제목 없음)')}</div><div class="m">${esc(cur.at)} · <b>${num(cur.views)}회</b></div></div></a>` : '<div class="none">올려놓은 편이 없습니다</div>'}
-<div class="chart">${cur ? status(cur, narrow) + `<div class="plot" data-plot="${esc(key)}"></div>` : ''}</div></div>${more}
-<div class="gate ${esc(g.st || '')}"><b>${word}</b>${g.text ? ' — ' + esc(g.text) : ''}${g.until ? ` <span>· 늦어도 ${esc(g.until)} 에는 열림(2일 한도)</span>` : ''}${avg}</div></div></section>`
-}
-
-function waiting(c) {
-  const cols = ['L', 'S'].map(kind => {
-    const t = c[kind]; if (!t) return ''
-    const w = t.wait || [], n1 = w[0]
-    const cells = w.slice(0, 4).map((x, i) => `<div class="w ${kind === 'S' ? 's' : ''} ${i ? '' : 'first'}" title="${esc((i ? i + 1 + '번째 · ' : '다음 차례 · ') + x.title)}">${thumbs[x.id] ? `<img loading="lazy" src="${thumbs[x.id]}" alt="">` : ''}<span class="n">${i ? i + 1 : '다음'}</span></div>`).join('')
-    const rest = t.wait_n > 4 ? `<div class="w ${kind === 'S' ? 's' : ''} rest">+${t.wait_n - 4}</div>` : ''
-    return `<div><div class="wl" title="${esc(n1 ? n1.title : '')}">${KN[kind]} <b>${t.wait_n}편</b>${n1 ? ' · 다음: ' + esc(n1.title) : ''}</div><div class="ws">${cells || '<div class="none">기다리는 영상이 없습니다</div>'}${rest}</div></div>`
+function tiles(kind, s, key, id) {
+  const g = s.t.gate || {}, v = kind === 'S' ? ' v' : '', ready = g.st === 'open'
+  const pt = s.posted.map(p => {
+    const isCur = p === s.cur, cls = p.s === '오르는 중' ? ' up' : p.s === '멈춤' ? ' flat' : ''
+    return `<button class="tile posted${v}${isCur ? ' cur' + cls : ''}" data-sel="${esc(key)}" data-id="p:${esc(p.id)}" aria-pressed="${id === 'p:' + p.id}" title="${esc(p.title)}"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""><span class="bd${isCur ? ' now' : ''}">${isCur ? '현재' : esc(p.at.slice(0, 5))}</span><span class="bv">${gly(p)} ${short(p.views)}</span></button>`
   }).join('')
-  return `<footer class="waitbox"><div class="lab">대기</div><div class="wcols">${cols}</div></footer>`
+  const wt = s.wait.slice(0, SHOWN).map((w, i) => {
+    const first = i === 0, go = first && (ready || w.going), lab = first ? (w.going ? '올리는 중' : ready ? '올릴 예정' : '대기 중') : (i + 1) + '번째'
+    const at = go && !w.going ? (g.time || w.time || '') : ''
+    return `<button class="tile wait${v}${go ? ' go' : ''}" data-sel="${esc(key)}" data-id="w:${esc(w.id)}" aria-pressed="${id === 'w:' + w.id}" title="${esc(w.title)}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : `<span class="noimg">${esc(w.title)}</span>`}<span class="bd${first ? (go ? ' go' : ' hold') : ''}">${lab}</span>${at ? `<span class="bv">${esc(at)}</span>` : ''}</button>`
+  }).join('')
+  const rest = s.t.wait_n > SHOWN ? `<span class="tile rest${v}">+${s.t.wait_n - SHOWN}편<br>대기</span>` : ''
+  const none = s.wait.length ? '' : `<span class="tile rest${v}">대기<br>없음</span>`
+  return `${pt || `<span class="tile rest${v}">올린 편<br>없음</span>`}<span class="sep" aria-hidden="true">▶</span>${wt}${rest}${none}`
 }
 
-function mount() {      // 그래프는 자리가 잡힌 뒤 그 칸 너비 그대로 그린다(글자가 줄어들지 않게)
-  root.querySelectorAll('[data-plot]').forEach(el => {
-    const cur = current(el.dataset.plot); if (!cur) return
+function reason(t) {      // 올리는 까닭 / 안 올리는 까닭
+  const g = t.gate || {}, n = (t.wait || []).length
+  const avg = t.avg7 ? `<span class="avg">이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? ' · 하루 1편 줄(추세를 기다리지 않음)' : ''}</span>` : ''
+  if (g.st === 'open') return `<div class="gate open"><b>올림</b>${g.time ? `다음 편을 <u>${esc(g.time)}</u> 에 올림` : esc(g.say || g.text || '')}<span class="why">올리는 까닭 — ${esc(g.why || '앞 편이 꺾였거나 올린 지 2일이 지남')}</span>${avg}</div>`
+  if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${avg}</div>`
+  return `<div class="gate"><b>쉼</b>${esc(g.text || '')}${avg}</div>`
+}
+
+function info(kind, s, key, id) {
+  const v = kind === 'S' ? ' v' : '', g = s.t.gate || {}, ready = g.st === 'open'
+  if (id.startsWith('p:')) {
+    const p = s.posted.find(x => 'p:' + x.id === id); if (!p) return ''
+    const isCur = p === s.cur
+    const st = p.s === '오르는 중' ? '<span class="st up"><i>▲</i>오르는 중</span>' : p.s === '멈춤' ? '<span class="st flat"><i>■</i>꺾임</span>' : `<span class="st pre"><i>…</i>${p.s === '기록만' ? '지난 기록' : '판정 전(3시간 지켜보는 중)'}</span>`
+    const more = (p.g != null ? ` · 지난 3시간 +${num(p.g)}` : '') + (p.a != null ? ` · 각도 ${p.a}도` : '') + (p.sec ? ` · 길이 ${dur(p.sec)}` : '')
+    return `<div class="info"><a class="cover${v}" href="https://youtu.be/${esc(p.id)}" target="_blank" rel="noopener" title="유튜브에서 열기"><img loading="lazy" src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""></a>
+<div class="txt"><span class="kick${isCur ? ' now' : ''}">${isCur ? '현재 올려놓은 편' : '앞서 올린 편'} · ${esc(p.at)} 올림</span><div class="t">${esc(p.title || '(제목 없음)')}</div>${tagrow(p.tags)}<div class="m"><b>${num(p.views)}회</b>${st}${more}</div></div>
+<div class="chart"><div class="plot" data-plot="${esc(key)}" data-id="${esc(p.id)}"></div></div></div>`
+  }
+  const i = s.wait.findIndex(x => 'w:' + x.id === id), w = s.wait[i]; if (!w) return ''
+  const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
+  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : '다음 차례 · 대기 중') : `대기 ${i + 1}번째`
+  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
+  return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
+<div class="txt"><span class="kick${go ? ' go' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div></div></div>`
+}
+
+function memo(m, title) {      // Claude 코멘트(가설과 맞는 점·다른 점·제안) — 확정이 아니라 사장님과 같이 보는 분석
+  if (!m) return ''
+  const row = (k, l) => m[k] ? `<dt>${l}</dt><dd>${esc(m[k])}</dd>` : ''
+  return `<div class="memo${title ? ' all' : ''}"><div class="mh"><b>${title || 'Claude 코멘트'}</b><span>${esc(m.at || '')} 기준 · 확정이 아닌 분석입니다</span></div><dl>${row('see', '지금 보이는 것')}${row('fit', '가설과 맞는 점')}${row('diff', '다른 점')}${row('next', '이렇게 해 보면')}</dl></div>`
+}
+
+function track(c, kind) {
+  const s = seq(c, kind); if (!s) return ''
+  const key = c.key + '|' + kind, id = chosen(key, s)
+  return `<section class="track"><div class="lab">${KN[kind]}<small>올린 편 ${s.posted.length}<br>대기 ${s.t.wait_n}</small></div><div class="body">
+<div class="strip" data-strip="${esc(key)}">${tiles(kind, s, key, id)}</div>
+${reason(s.t)}${info(kind, s, key, id)}</div></section>`
+}
+
+function mount(keep) {
+  root.querySelectorAll('.strip').forEach(st => {      // 띠는 「현재」가 가운데 오게(올린 편은 왼쪽 · 대기는 오른쪽). 보던 자리가 있으면 그대로
+    if (keep && keep[st.dataset.strip] != null) { st.scrollLeft = keep[st.dataset.strip]; return }
+    const el = st.querySelector('.cur') || st.querySelector('.tile.wait')
+    if (el) st.scrollLeft = Math.max(0, el.offsetLeft - (st.clientWidth - el.offsetWidth) / 2)
+  })
+  root.querySelectorAll('[data-plot]').forEach(el => {      // 그래프는 자리가 잡힌 뒤 그 칸 너비 그대로 그린다(글자가 줄어들지 않게)
+    const p = posted(el.dataset.plot, el.dataset.id); if (!p) return
     const W = Math.max(210, Math.floor(el.clientWidth))
-    el.innerHTML = chart(cur, data.cap, el.dataset.plot, W, W < 320 ? 132 : 158)
+    el.innerHTML = chart(p, data.cap, el.dataset.plot, W, W < 320 ? 132 : W < 700 ? 158 : 176)
   })
 }
+function posted(key, id) {
+  const [ck, kind] = key.split('|'), c = data.channels.find(c => c.key === ck)
+  return (c?.[kind]?.posted || []).find(p => p.id === id)
+}
 
-function render() {
+function render(fresh) {
   if (!data) return
-  const narrow = host.clientWidth < 560
+  const keep = {}; if (!fresh) root.querySelectorAll('.strip').forEach(s => keep[s.dataset.strip] = s.scrollLeft)
   const groups = ['전체', ...new Set(data.channels.map(c => c.group))], cs = data.channels.filter(c => group === '전체' || c.group === group)
   const at = (data.updated_at || '').slice(11, 16), openN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'open').length, 0), waitN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'wait').length, 0)
   const money = g => g === '수익화' ? ' money' : ''
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편 · 열린 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편 · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
 <button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump title="아래 게시 대기열(시간표)로 내려가기">게시 대기열 ↓</button><div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
-${open ? `<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${track(c, 'L', narrow)}${track(c, 'S', narrow)}${waiting(c)}</article>`).join('')}</div>` : ''}`
-  mount()
+${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span></div>
+${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
+  mount(fresh ? null : keep)
 }
 
 root.addEventListener('click', e => {
-  const g = e.target.closest('[data-group]'), p = e.target.closest('[data-pick]'), f = e.target.closest('[data-fold]')
+  const g = e.target.closest('[data-group]'), p = e.target.closest('[data-sel]'), f = e.target.closest('[data-fold]')
   if (e.target.closest('[data-jump]')) { document.querySelector('#publish-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
-  if (g) { group = g.dataset.toggle && group === g.dataset.group ? '전체' : g.dataset.group; localStorage.setItem('kite_group', group); render() }
-  if (p) { pick[p.dataset.pick] = p.dataset.id; render() }
-  if (f) { open = !open; localStorage.setItem('kite_open', open ? '1' : '0'); render() }
+  if (g) { group = g.dataset.toggle && group === g.dataset.group ? '전체' : g.dataset.group; localStorage.setItem('kite_group', group); render(true) }
+  if (p) { sel[p.dataset.sel] = p.dataset.id; render() }
+  if (f) { open = !open; localStorage.setItem('kite_open', open ? '1' : '0'); render(true) }
 })
 function hover(e) {
   const hit = e.target.closest?.('[data-hit]'); const all = root.querySelectorAll('.tip,.cross'); if (!hit) { all.forEach(n => n.style.display = 'none'); return }
   const svg = hit.ownerSVGElement, box = svg.getBoundingClientRect(), { L, R, W, xmax } = JSON.parse(hit.dataset.hit)
-  const cur = current(svg.dataset.chart)
+  const cur = posted(svg.dataset.chart, svg.parentNode.dataset.id)
   if (!cur) return
   const px = (e.clientX - box.left) / box.width * W, h = Math.max(0, Math.min(xmax, (px - L) / (W - L - R) * xmax)), pts = cur.pts
   let best = pts[0]; for (const q of pts) if (Math.abs(q[0] / 60 - h) < Math.abs(best[0] / 60 - h)) best = q
@@ -188,17 +267,24 @@ function hover(e) {
 }
 root.addEventListener('pointermove', hover); root.addEventListener('pointerdown', hover); root.addEventListener('pointerleave', () => root.querySelectorAll('.tip,.cross').forEach(n => n.style.display = 'none'), true)
 
+async function get(names, token) {
+  const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names, token }) })
+  if (!r.ok) return null
+  const j = await r.json(); return j.ok ? j.data : null
+}
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
-    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['kites', 'kitewait'], token }) })
-    if (!r.ok) return
-    const j = await r.json(); if (!j.ok || !j.data?.kites?.channels) return
-    data = j.data.kites; thumbs = j.data.kitewait?.thumbs || thumbs; render()
+    const first = !data, d = await get(first ? ['kites', 'kitewait'] : ['kites'], token)
+    if (!d?.kites?.channels) return
+    const rev = d.kites.thumbs_rev || ''
+    if (d.kitewait?.thumbs) { thumbs = d.kitewait.thumbs; thumbRev = rev }
+    else if (rev !== thumbRev) { const w = await get(['kitewait'], token); if (w?.kitewait?.thumbs) { thumbs = w.kitewait.thumbs; thumbRev = rev } }      // 표지는 바뀌었을 때만 다시 받는다
+    data = d.kites; render(first)
   } catch (e) { if (!data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
 }
 load(); setInterval(load, 180000)
-let rw = Math.round(host.clientWidth), rt = 0; new ResizeObserver(() => { const n = Math.round(host.clientWidth); if (Math.abs(n - rw) > 6) { rw = n; clearTimeout(rt); rt = setTimeout(render, 120) } }).observe(host)
+let rw = Math.round(host.clientWidth), rt = 0; new ResizeObserver(() => { const n = Math.round(host.clientWidth); if (Math.abs(n - rw) > 6) { rw = n; clearTimeout(rt); rt = setTimeout(() => render(true), 120) } }).observe(host)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
 window.addEventListener('storage', e => { if (e.key === 'gb_admin_token') load() })
 let tries = 0; const first = setInterval(() => { if (data || ++tries > 40) return clearInterval(first); load() }, 3000)
