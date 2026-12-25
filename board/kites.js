@@ -97,7 +97,9 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 .memo .mh b{font-size:16px}
 .memo .mh span{font-size:13.5px;color:var(--color-fg-muted,#73726c)}
 .memo dl{margin:0;display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 12px}
-.memo dt{font-size:14px;font-weight:700;color:#2f558c;padding-top:1px;white-space:nowrap}
+.memo dt{font-size:14px;font-weight:700;color:#2f558c;padding-top:2px;line-height:1.45;word-break:keep-all}
+.memo dt.boss{color:#8a5a00}
+.memo.all dl{grid-template-columns:132px minmax(0,1fr)}
 .memo dd{margin:0;font-size:15.5px;line-height:1.6;word-break:keep-all}
 .memo.all{margin:0 0 18px;background:#eef3fa}
 .err{font-size:14.5px;color:var(--color-fg-muted,#73726c)}
@@ -203,8 +205,8 @@ function info(kind, s, key, id) {
 
 function memo(m, title) {      // Claude 코멘트(가설과 맞는 점·다른 점·제안) — 확정이 아니라 사장님과 같이 보는 분석
   if (!m) return ''
-  const row = (k, l) => m[k] ? `<dt>${l}</dt><dd>${esc(m[k])}</dd>` : ''
-  return `<div class="memo${title ? ' all' : ''}"><div class="mh"><b>${title || 'Claude 코멘트'}</b><span>${esc(m.at || '')} 기준 · 확정이 아닌 분석입니다</span></div><dl>${row('see', '지금 보이는 것')}${row('fit', '가설과 맞는 점')}${row('diff', '다른 점')}${row('next', '이렇게 해 보면')}</dl></div>`
+  const rows = m.rows || [['지금 보이는 것', m.see], ['가설과 맞는 점', m.fit], ['다른 점', m.diff], ...(m.more || []), ['이렇게 해 보면', m.next]]      // rows = 제목·글 묶음을 자유롭게(전체 코멘트) · more = 채널 코멘트에 덧붙이는 줄(사장님 생각 · 가르는 법)
+  return `<div class="memo${title ? ' all' : ''}"><div class="mh"><b>${title || 'Claude 코멘트'}</b><span>${esc(m.at || '')} 기준 · 확정이 아닌 분석입니다</span></div><dl>${rows.filter(r => r && r[1]).map(([l, t]) => `<dt${/사장님/.test(l) ? ' class="boss"' : ''}>${esc(l)}</dt><dd>${esc(t)}</dd>`).join('')}</dl></div>`
 }
 
 function track(c, kind) {
