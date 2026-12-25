@@ -13,6 +13,7 @@ const num = n => Number(n || 0).toLocaleString('ko-KR')
 const short = n => n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + '천' : String(Math.round(n))
 const dur = s => { s = Math.round(Number(s) || 0); return s ? (s >= 60 ? Math.floor(s / 60) + '분' : '') + (s % 60 ? (s >= 60 ? ' ' : '') + s % 60 + '초' : '') : '' }
 const KN = { L: '롱폼', S: '숏폼' }, SHOWN = 6
+let live = null, liveAt = '', flash = ''      // 🆕12-25 게시현황판에서 방금 읽은 칸(영상 → 날짜·시각·상태) — 대기 편의 시각·순서는 이것을 따른다
 let data = null, thumbs = {}, thumbRev = '', sel = {}, group = localStorage.getItem('kite_group') || '전체', open = localStorage.getItem('kite_open') !== '0'
 
 const css = `
@@ -75,6 +76,7 @@ button{font:inherit;cursor:pointer}
 .cover{display:block;width:240px;height:135px;border-radius:10px;overflow:hidden;background:#eceae2}
 .cover.v{width:112px;height:199px}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.goto{margin-top:10px;font:inherit;font-size:14px;font-weight:700;color:#132941;background:#fff;border:1px solid #c9d3e0;border-radius:8px;padding:6px 12px;cursor:pointer}.goto:hover{background:#f2f7ff}.ch.flash{outline:3px solid #f59e0b;outline-offset:4px;border-radius:10px}
 .kick{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:#6f6e68;border-radius:6px;padding:1px 9px;margin-bottom:8px}
 .kick.now{background:#1f1e1d}.kick.go{background:var(--color-ok,#2f7d4f)}
 .t{font-size:19px;line-height:1.42;font-weight:600;word-break:keep-all}
@@ -281,7 +283,25 @@ ${raw ? `<path d="${raw}" fill="none" stroke="#8a8880" stroke-width="2" stroke-l
 function seq(c, kind) {      // 한 줄의 차례: 올린 편(오래된 것 → 최근) · 현재(가장 최근에 올린 편) · 대기(다음 → 그다음)
   const t = c[kind]; if (!t) return null
   const posted = [...(t.posted || [])].sort((a, b) => b.age - a.age)
-  return { t, posted, cur: posted[posted.length - 1] || null, wait: t.wait || [] }
+  return { t, posted, cur: posted[posted.length - 1] || null, wait: linked(t.wait || []) }
+}
+function linked(list) {      // 🆕12-25 사장님 「추세가 들어간 게시판은 게시현황판과 연동되어 있게」 — 대기 편의 날짜·시각·상태·순서는 게시현황판(방금 읽은 판)을 그대로 따른다
+  if (!live) return list
+  const DAY = ['', '내일 ', '모레 ']
+  const out = list.map((w, i) => {
+    const z = live.get(w.id); if (!z) return { ...w, _o: [9, '', i] }
+    if (z.st === '게시 성공') return null      // 방금 올라간 편 — 다음 추세판 갱신 때 「올린 편」으로 넘어감
+    return { ...w, day: z.md, time: z.time, when: DAY[z.d] + z.time, st: z.st === '대기' || z.st === '보류' ? z.st : w.st, going: w.going || z.st === '진행 중', _o: [z.d, z.time, i] }
+  }).filter(Boolean)
+  return out.sort((a, b) => a._o[0] - b._o[0] || (a._o[1] < b._o[1] ? -1 : a._o[1] > b._o[1] ? 1 : a._o[2] - b._o[2]))
+}
+function setLive(qd) {      // 게시현황판과 같은 자료(오늘·내일·모레 판)에서 영상마다 칸을 찾는다
+  const q0 = qd && qd.queue; if (!q0 || !q0.slots || !q0.day) return
+  const docs = [q0, qd.queue_next, qd.queue_after].map((q, d) => q && q.slots && q.day === new Date(Date.parse(q0.day) + 864e5 * d).toISOString().slice(0, 10) ? q : null)
+  const gone = new Set(); for (const q of docs) if (q) for (const [id, t] of Object.entries(q.transfers || {})) gone.add(t.from + '|' + id)      // 다른 날로 옮긴 편의 옛 칸은 비운 것으로 본다(현황판 화면과 같게)
+  const m = new Map()
+  docs.forEach((q, d) => { if (q) for (const [a, z] of Object.entries(q.slots)) if (z.id && !gone.has(q.day + '|' + z.id) && !m.has(z.id)) m.set(z.id, { d, md: q.day.slice(5), time: z.time || '', st: z.state || '', addr: a }) })
+  live = m; liveAt = new Date().toTimeString().slice(0, 5)
 }
 function chosen(key, s) {
   const id = sel[key] || ''
@@ -337,7 +357,7 @@ function info(kind, s, key, id) {
   const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + ' 예정' : ''}`
   const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : s.t.old ? `앞 차례 ${i}편이 먼저 올라갑니다(숏폼은 1시간 반 간격 · 하루 8편까지)` : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
-<div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div></div></div>`
+<div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div><button type="button" class="goto" data-goto="${esc(w.id)}" data-gk="${esc(key.split('|')[0])}">게시현황판에서 이 칸 보기 →</button></div></div>`
 }
 
 function memo(m, title) {      // Claude 코멘트(가설과 맞는 점·다른 점·제안) — 확정이 아니라 사장님과 같이 보는 분석
@@ -388,14 +408,16 @@ function render(fresh) {
   const money = g => g === '수익화' ? ' money' : ''
   root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">${data.mode ? esc(data.mode) : `줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편`} · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
 <button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump title="아래 게시 대기열(시간표)로 내려가기">게시 대기열 ↓</button><div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
-${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="s"></i>주황 점선 = 예상 시각이 잡힌 편</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span></div>
-${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
+${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="s"></i>주황 점선 = 예상 시각이 잡힌 편</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span>${live ? `<span>대기 편의 시각·순서 = 게시현황판 그대로(${esc(liveAt)} 에 읽음)</span>` : ''}</div>
+${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch${c.key === flash ? ' flash' : ''}" data-ch="${esc(c.key)}"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
   mount(fresh ? null : keep)
 }
 
 root.addEventListener('click', e => {
   const g = e.target.closest('[data-group]'), p = e.target.closest('[data-sel]'), f = e.target.closest('[data-fold]')
-  if (e.target.closest('[data-jump]')) { document.querySelector('#publish-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+  const go = e.target.closest('[data-goto]')
+  if (go) { window.boardTab?.('grid'); document.dispatchEvent(new CustomEvent('board-jump', { detail: { id: go.dataset.goto, key: go.dataset.gk } })); return }      // 추세판의 대기 편 → 게시현황판의 그 칸
+  if (e.target.closest('[data-jump]')) { window.boardTab?.('grid'); document.querySelector('#board-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
   if (g) { group = g.dataset.toggle && group === g.dataset.group ? '전체' : g.dataset.group; localStorage.setItem('kite_group', group); render(true) }
   if (p) { sel[p.dataset.sel] = p.dataset.id; render() }
   if (f) { open = !open; localStorage.setItem('kite_open', open ? '1' : '0'); render(true) }
@@ -428,7 +450,8 @@ async function get(names, token) {
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
-    const first = !data, d = await get(first ? ['kites', 'kitewait'] : ['kites'], token)
+    const first = !data, [d, qd] = await Promise.all([get(first ? ['kites', 'kitewait'] : ['kites'], token), get(['queue', 'queue_next', 'queue_after'], token).catch(() => null)])
+    if (qd) setLive(qd)
     if (!d?.kites?.channels) return
     const rev = d.kites.thumbs_rev || ''
     if (d.kitewait?.thumbs) { thumbs = d.kitewait.thumbs; thumbRev = rev }
@@ -439,6 +462,15 @@ async function load() {
 load(); setInterval(load, 180000)
 let rw = Math.round(host.clientWidth), rt = 0; new ResizeObserver(() => { const n = Math.round(host.clientWidth); if (Math.abs(n - rw) > 6) { rw = n; clearTimeout(rt); rt = setTimeout(() => render(true), 120) } }).observe(host)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
+document.addEventListener('board-tab', e => { if (e.detail === 'kite') load() })      // 추세판 탭을 열 때마다 현황판을 다시 읽어 맞춘다
+document.addEventListener('kite-jump', e => {      // 게시현황판의 채널 → 추세판의 그 채널
+  const k = e.detail && e.detail.key; if (!data || !k) return
+  if (group !== '전체') { group = '전체'; localStorage.setItem('kite_group', group) }
+  if (!open) { open = true; localStorage.setItem('kite_open', '1') }
+  flash = k; render(true)      // 테두리 표시는 다시 그려도 남게 상태로 들고 있다가 잠시 뒤 끈다
+  setTimeout(() => root.querySelector('article.ch[data-ch="' + CSS.escape(k) + '"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 320)
+  setTimeout(() => { flash = ''; root.querySelectorAll('article.ch.flash').forEach(a => a.classList.remove('flash')) }, 3200)
+})
 window.addEventListener('storage', e => { if (e.key === 'gb_admin_token') load() })
 let tries = 0; const first = setInterval(() => { if (data || ++tries > 40) return clearInterval(first); load() }, 3000)
 })()

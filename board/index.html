@@ -178,7 +178,14 @@ window.dash = (() => {
 <div id="kite-board" hidden></div><script defer src="/board/kites.js"></script>
 <script>
 (()=>{const bar=document.getElementById('board-tabs'),grid=document.getElementById('publish-grid'),kite=document.getElementById('kite-board')
- const show=t=>{const k=t==='kite';grid.hidden=k;kite.hidden=!k;bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===(k?'kite':'grid'))));try{localStorage.setItem('board_tab',k?'kite':'grid')}catch(e){}}
+ const show=t=>{const k=t==='kite';grid.hidden=k;kite.hidden=!k;bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===(k?'kite':'grid'))));try{localStorage.setItem('board_tab',k?'kite':'grid')}catch(e){};document.dispatchEvent(new CustomEvent('board-tab',{detail:k?'kite':'grid'}))}
+ // 추세판의 대기 편 → 현황판의 그 칸: 내일·모레 칸이면 그 채널을 펼친 뒤 찾아가 잠깐 테두리를 켠다
+ document.addEventListener('board-jump',e=>{const {id,key}=e.detail||{},R=grid.shadowRoot;if(!R||!id)return
+  const find=()=>R.querySelector('main .film[data-id="'+CSS.escape(id)+'"]')
+  const mark=el=>{el.scrollIntoView({block:'center',behavior:'smooth'});const o=el.style.outline,f=el.style.outlineOffset;el.style.outline='4px solid #f59e0b';el.style.outlineOffset='3px';setTimeout(()=>{el.style.outline=o;el.style.outlineOffset=f},2600)}
+  setTimeout(()=>{let el=find();if(el)return mark(el)
+   const t=key&&R.querySelector('[data-future="'+CSS.escape(key)+'"][aria-expanded="false"]');if(t)t.click()
+   setTimeout(()=>{el=find();if(el)mark(el);else grid.scrollIntoView({block:'start',behavior:'smooth'})},180)},80)})
  bar.addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b)show(b.dataset.bt)})
  window.boardTab=show      // 두 판이 서로 넘어갈 때 씀(예: 추세판의 대기 편 → 현황판의 그 칸)
  let t='grid';try{t=localStorage.getItem('board_tab')||'grid'}catch(e){}

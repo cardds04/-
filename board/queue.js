@@ -103,7 +103,7 @@ main .later .film.wide>a{width:auto}main .later .film p{display:block;white-spac
 main .later .film .actions,main .later .film b{flex-wrap:nowrap;white-space:nowrap}
 main .row>div.channelHead:first-child{width:calc((100% + 20px)/3);min-width:min(100%,345px);border-radius:10px 5px 10px 0;background:var(--wash);color:var(--ink);border:0;border-left:5px solid var(--accent);padding:9px 12px;gap:5px;margin-right:0}
 .channelHead .money{gap:8px;font-size:12px}.channelHead .money b{font-size:14px}.channelHead .money span{color:inherit}
-.channelHead>b{letter-spacing:-.6px}
+.channelHead>b{letter-spacing:-.6px}.channelHead .toKite{margin-left:auto;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.85}.channelHead .toKite:hover{opacity:1;background:rgba(255,255,255,.5)}
 #expandHeld{background:#e8f1ff;color:#124f9e;border-color:#b3cff5}
 footer.expanded{box-shadow:0 -12px 36px #14223d33;border-top:3px solid #3262a0;max-height:88dvh;overflow:auto}
 footer.expanded>section small{display:none}
@@ -456,7 +456,7 @@ function render(){
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||(a.time||'').localeCompare(b.time||'')||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
   const stockRow=!expandedDays?'':`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
   const [wash,ink,accent]=colors[q.channels.findIndex(v=>v.key===c.key)%colors.length].split(' ')
-  return `<div class="row ${expandedDays?'':'todayOnly'}"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b></div></div>${rows}</div>${stockRow}`
+  return `<div class="row ${expandedDays?'':'todayOnly'}"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc}번 · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b><button type="button" class="toKite" data-kite="${esc(c.key)}" title="이 채널의 추세판 보기">추세 ↗</button></div></div>${rows}</div>${stockRow}`
  }).join('')
  shelf()
 }
@@ -831,5 +831,6 @@ root.addEventListener('drop',e=>{
 })
 window.dash.onData(()=>{if(!last)load();else if(q&&!drag&&!disposal&&!moves.length)render()})
 document.querySelector('#site-reload').addEventListener('click',()=>load(true))
+root.addEventListener('click',e=>{const k=e.target.closest('[data-kite]')?.dataset.kite;if(!k)return;window.boardTab?.('kite');document.dispatchEvent(new CustomEvent('kite-jump',{detail:{key:k}}))})      // 🆕12-25 현황판의 채널 → 추세판의 그 채널(두 판 연동)
 setInterval(()=>{if(!document.hidden)load()},60000);load()
 })()
