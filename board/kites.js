@@ -205,14 +205,16 @@ function hoursBlock(p, key) {
   const word = !V ? '<span class="vd eq"><i>…</i>기록이 4시간 넘게 쌓이면 판정</span>' : V.dir === 'up' ? '<span class="vd up"><i>▲</i>시간당 증가가 커지는 중</span>' : V.dir === 'dn' ? '<span class="vd dn"><i>▼</i>시간당 증가가 줄어드는 중</span>' : '<span class="vd eq"><i>■</i>시간당 증가가 비슷하게 이어짐</span>'
   const turn = !V || !V.run || V.run === V.dir ? '' : `<span class="vd ${V.run}"><i>${V.run === 'dn' ? '▼' : '▲'}</i>다만 최근 2시간은 연속으로 ${V.run === 'dn' ? '조금씩 줄어듦' : '다시 늘어남'}(+${V.l3.map(num).join(' → +')})</span>`
   const sub = V ? `최근 ${V.n}시간 평균 +${num(V.a)}/시간 · 그 앞 ${V.n}시간 +${num(V.b)}/시간${V.y != null ? ` · 어제 같은 시간대 +${num(V.y)}/시간` : ''}` : ''
+  const z = p.z && p.z.th != null ? p.z : null
+  const zz = !z ? '' : z.ok ? `<span class="vd up"><i>●</i>추세선이 0 근처(시간당 +${num(Math.round(z.th))} 아래) — 다음 편을 올릴 수 있음</span>` : `<span class="vd dn"><i>○</i>추세선 +${num(Math.round(z.m || 0))}/시간 — +${num(Math.round(z.th))} 아래로 내려오면 다음 편</span>`
   const all = H.part ? [...H.rows, H.part] : H.rows, out = []
   for (let i = all.length - 1; i >= 0; i--) {
     const r = all[i], prev = all[i - 1], day = i === all.length - 1 || mdOf(r.t) !== mdOf(all[i + 1].t) ? mdOf(r.t) + ' ' : ''
     const ch = r.part || r.d == null || !prev || prev.d == null ? '' : r.d > prev.d ? `<i class="up">▲</i>${num(r.d - prev.d)}` : r.d < prev.d ? `<i class="dn">▼</i>${num(prev.d - r.d)}` : '같음'
     out.push(`<tr${r.part ? ' class="now"' : ''}><td>${r.part ? '지금 ' + hmOf(r.t) : `<span class="mu">${day}</span>${p2(hOf(r.t))}:00`}</td><td>${r.v == null ? '<span class="mu">기록 없음</span>' : num(r.v) + '회'}</td><td>${r.d == null ? '<span class="mu">—</span>' : '+' + num(r.d) + (r.part ? ` <span class="mu">(${r.min}분째)</span>` : '')}</td><td${ch ? '' : ' class="mu"'}>${ch || '—'}</td></tr>`)
   }
-  return `<div class="hours"><div class="hh"><b>1시간 단위 조회수</b>${word}${turn}<span>${sub}</span></div>
-<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:#1f1e1d;opacity:.78;width:20px;height:4px;border-radius:2px;vertical-align:3px"></i>굵은 선 = 최근 3시간 평균(추세) · 끝의 ▲▼ = 바로 앞 시간보다 올랐나 내렸나</span><span><i style="background:var(--color-ok,#2f7d4f);border-radius:50%"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b;border-radius:50%"></i>앞 시간보다 덜 오름</span><span><i style="background:#fff;border:2px solid #8a8880;border-radius:50%;box-sizing:border-box"></i>지금 속도(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span></div></div>
+  return `<div class="hours"><div class="hh"><b>1시간 단위 조회수</b>${word}${turn}${zz}<span>${sub}</span></div>
+<div class="hgrid"><div><div class="hbar" data-hbar="${esc(key)}" data-id="${esc(p.id)}"></div><div class="hleg"><span><i style="background:#1f1e1d;opacity:.78;width:20px;height:4px;border-radius:2px;vertical-align:3px"></i>굵은 선 = 최근 3시간 평균(추세) · 끝의 ▲▼ = 바로 앞 시간보다 올랐나 내렸나</span><span><i style="background:var(--color-ok,#2f7d4f);border-radius:50%"></i>앞 시간보다 더 오름</span><span><i style="background:#d98a2b;border-radius:50%"></i>앞 시간보다 덜 오름</span><span><i style="background:#fff;border:2px solid #8a8880;border-radius:50%;box-sizing:border-box"></i>지금 속도(덜 찬 시간)</span><span><i style="background:rgba(31,30,29,.09)"></i>밤 10시~아침 8시(원래 덜 오름)</span>${z ? '<span><i style="background:none;border-top:2px dashed #b26b00;width:20px;height:0;border-radius:0;vertical-align:4px"></i>주황 점선 = 0 근처 기준</span>' : ''}</div></div>
 <div class="htab"><table><thead><tr><th>시각</th><th>그때 조회수</th><th>앞 1시간 동안</th><th>증가 폭 변화</th></tr></thead><tbody>${out.join('')}</tbody></table></div></div></div>`
 }
 function hbars(p, W, Hh) {      // 🆕12-25 15시 사장님 「막대 말고 선그래프로 바꿔 줘, 추세도」 → 점 하나 = 그 1시간 동안 오른 조회수(선으로 이음) · 굵은 선 = 최근 3시간 평균(추세). 점 색 = 앞 시간보다 더 올랐나(초록) 덜 올랐나(주황)
@@ -253,13 +255,18 @@ function hbars(p, W, Hh) {      // 🆕12-25 15시 사장님 「막대 말고 �
     const tip = b.d == null ? `${mdOf(start(b))} ${sh}시~ · 기록 없음` : b.part ? `지금 ${hmOf(b.t)} · ${b.min}분 동안 +${num(b.d)}${r != null ? ` (1시간으로 치면 +${num(Math.round(r))})` : ''} · ${num(b.v)}회` : `${mdOf(start(b))} ${sh}~${(sh + 1) % 24}시 · +${num(b.d)} · ${num(b.v)}회 도달 · 3시간 평균 +${num(Math.round(ma.get(b)))}`
     hits += `<rect x="${x0.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${Hh}" fill="transparent" data-tip="${esc(tip)}"/>`
   })
+  let zl = ''      // 🆕12-25 사장님 「추세선이 거의 제로에 근접하면 다음 걸 올려 버릴까」「비수익화 계정은 그렇게 가자」 → 그 줄의 「0 근처」 기준선(굵은 선이 이 아래로 내려오면 다음 편)
+  if (p.z && p.z.th != null) {
+    const zy = y(p.z.th)
+    if (zy > T + 8 && y0 - zy >= 5) zl = `<line x1="${L}" x2="${W - R}" y1="${zy.toFixed(1)}" y2="${zy.toFixed(1)}" stroke="#b26b00" stroke-width="1.4" stroke-dasharray="5 4" opacity=".85"/><text x="${L + 3}" y="${(zy - 5).toFixed(1)}" font-size="12" font-weight="700" fill="#8a5300" stroke="var(--kite-card,#faf9f5)" stroke-width="3" paint-order="stroke">0 근처 +${short(Math.round(p.z.th))} ↓ 다음 편</text>`
+  }
   let tlab = ''
   if (done.length >= 2) {      // 추세선 끝에 방향과 값
     const e = ma.get(lastD), pv = ma.get(done[done.length - 2]), dir = e > pv * 1.05 + 1 ? 'up' : e < pv * 0.95 - 1 ? 'dn' : 'eq'      // 끝의 ▲▼ = 굵은 선의 마지막 한 칸이 향하는 쪽(눈에 보이는 그대로 · 5% 안쪽은 ■)
     const ink = dir === 'up' ? 'var(--color-ok,#2f7d4f)' : dir === 'dn' ? '#d98a2b' : '#8a8880', ty0 = Math.min(y0 - 20, Math.max(T + 4, y(e) + 5)), ty = nowY != null && Math.abs(ty0 - nowY) < 20 ? Math.min(y0 - 20, nowY + 22) : ty0
     tlab = `<text x="${W - R + 8}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="var(--color-fg,#1f1e1d)"><tspan fill="${ink}">${dir === 'up' ? '▲' : dir === 'dn' ? '▼' : '■'}</tspan> 추세</text><text x="${W - R + 8}" y="${(ty + 16).toFixed(1)}" font-size="12.5" fill="var(--color-fg-muted,#73726c)">+${short(Math.round(e))}/시간</text>`
   }
-  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 선그래프와 최근 3시간 평균 추세선">${bg}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="1시간마다 오른 조회수 선그래프와 최근 3시간 평균 추세선">${bg}${zl}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--cds-chart-axis,#8a8880)" stroke-width="1.2"/>
 ${tr ? `<path d="${tr}" fill="none" stroke="var(--color-fg,#1f1e1d)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity=".78"/>` : ''}
 ${raw ? `<path d="${raw}" fill="none" stroke="#8a8880" stroke-width="2" stroke-linejoin="round"/>` : ''}${dash}${dots}${labs}${tlab}${hits}</svg>`
 }
