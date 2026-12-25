@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}
 .tag{font-size:11px;color:var(--color-fg-muted,#73726c);border:1px solid var(--color-border-line,rgba(31,30,29,.13));border-radius:4px;padding:0 5px}
 .track{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:9px 0 8px;border-top:1px solid var(--cds-chart-grid,#e8e6dc)}
 .lab{font-size:12.5px;font-weight:700;padding-top:1px}
-.lab small{display:block;font-weight:400;font-size:10.5px;color:var(--color-fg-muted,#73726c);margin-top:2px}
+.lab small{display:block;font-weight:400;font-size:10px;color:var(--color-fg-muted,#73726c);margin-top:2px;white-space:nowrap;letter-spacing:-.3px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:start}
 .post{display:flex;gap:8px;min-width:0;text-decoration:none;color:inherit}
 .post img{flex:none;width:72px;height:41px;object-fit:cover;border-radius:5px;background:#eceae2}
@@ -64,13 +64,13 @@ svg{display:block;width:100%;height:auto;overflow:visible;max-width:330px}
 .w.first{outline:2px solid #1f1e1d;outline-offset:-2px}
 .w.rest{display:flex;align-items:center;justify-content:center;background:none;border:1px dashed var(--color-border-line,rgba(31,30,29,.25));font-size:11px;color:var(--color-text-secondary,#5e5d59);width:40px}
 .err{font-size:12px;color:var(--color-fg-muted,#73726c)}
-@media (max-width:480px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.post img{width:54px;height:30px}.post img.v{width:28px;height:50px}.chips{margin-left:0}.wcols{grid-template-columns:minmax(0,1fr)}.ch{padding:10px 9px 9px}}
+@media (max-width:540px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}.post{flex-direction:column;gap:4px}.post img{width:64px;height:36px}.post img.v{width:30px;height:53px}.post .t{font-size:12px;-webkit-line-clamp:3}.track,.waitbox{grid-template-columns:32px minmax(0,1fr);gap:6px}.chips{margin-left:0}.wcols{grid-template-columns:minmax(0,1fr)}.ch{padding:10px 9px 9px}.st{white-space:normal}}
 `
 
-function chart(p, cap, key) {
+function chart(p, cap, key, narrow) {
   const pts = (p.pts || []).map(([m, v]) => [m / 60, v])
   if (pts.length < 2) return '<div class="none">추세 기록이 아직 없습니다</div>'
-  const W = 260, H = 78, L = 4, R = 34, T = 7, B = 15
+  const W = narrow ? 172 : 260, H = narrow ? 74 : 78, L = 4, R = narrow ? 30 : 34, T = 7, B = 15
   const xmax = Math.max(cap, pts[pts.length - 1][0]) * 1.02, ymax = Math.max(10, ...pts.map(q => q[1])) * 1.12
   const x = h => L + (W - L - R) * h / xmax, y = v => T + (H - T - B) * (1 - v / ymax)
   const up = p.s === '오르는 중', pre = !p.s || p.s === '판정 전' || p.s === '기록만'
@@ -94,13 +94,14 @@ ${tailLine ? `<path d="${tailLine}" fill="none" stroke="${ink}" stroke-width="2.
 </svg><div class="tip"></div>`
 }
 
-function status(p) {
-  if (p.s === '오르는 중') return `<div class="st up"><i>▲</i>오르는 중${p.g != null ? ` · 3시간 +${num(p.g)}` : ''}${p.a != null ? ` · ${p.a}도` : ''}</div>`
-  if (p.s === '멈춤') return `<div class="st flat"><i>■</i>꺾임${p.g != null ? ` · 3시간 +${num(p.g)}` : ''}${p.a != null ? ` · ${p.a}도` : ''}</div>`
-  return `<div class="st pre"><i>…</i>${p.s === '기록만' ? '지난 기록(따라가지 않음)' : '판정 전(3시간 지켜보는 중)'}</div>`
+function status(p, narrow) {
+  const g = p.g != null ? ` · ${narrow ? '' : '3시간 '}+${num(p.g)}` : '', a = p.a != null ? ` · ${p.a}도` : ''
+  if (p.s === '오르는 중') return `<div class="st up" title="지난 3시간 동안 늘어난 조회수 · 추세선 각도"><i>▲</i>오르는 중${g}${a}</div>`
+  if (p.s === '멈춤') return `<div class="st flat" title="지난 3시간 동안 늘어난 조회수 · 추세선 각도"><i>■</i>꺾임${g}${a}</div>`
+  return `<div class="st pre"><i>…</i>${p.s === '기록만' ? '지난 기록' : narrow ? '판정 전' : '판정 전(3시간 지켜보는 중)'}</div>`
 }
 
-function track(c, kind, cap) {
+function track(c, kind, cap, narrow) {
   const t = c[kind]; if (!t) return ''
   const key = c.key + '|' + kind, list = t.posted || [], cur = list.find(p => p.id === pick[key]) || list[0]
   const g = t.gate || {}, word = { open: '열림', wait: '기다림', done: '오늘 올림', empty: '쉼' }[g.st] || ''
@@ -109,7 +110,7 @@ function track(c, kind, cap) {
   const avg = t.avg7 ? ` <span>· 이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? '(하루 1편 줄)' : ''}</span>` : ''
   return `<section class="track"><div class="lab">${KN[kind]}<small>${cur ? '올린 편' : ''}</small></div><div>
 <div class="row">${cur ? `<a class="post" href="https://youtu.be/${esc(cur.id)}" target="_blank" rel="noopener">${img}<div><div class="t">${esc(cur.title || '(제목 없음)')}</div><div class="m">${esc(cur.at)} · <b>${num(cur.views)}회</b></div></div></a>` : '<div class="none">올려놓은 편이 없습니다</div>'}
-<div class="chart">${cur ? status(cur) + chart(cur, cap, key) : ''}</div></div>${more}
+<div class="chart">${cur ? status(cur, narrow) + chart(cur, cap, key, narrow) : ''}</div></div>${more}
 <div class="gate ${esc(g.st || '')}"><b>${word}</b>${g.text ? ' — ' + esc(g.text) : ''}${g.until ? ` <span>· 늦어도 ${esc(g.until)} 에는 열림(2일 한도)</span>` : ''}${avg}</div></div></section>`
 }
 
@@ -126,11 +127,12 @@ function waiting(c) {
 
 function render() {
   if (!data) return
+  const narrow = host.clientWidth < 500
   const groups = ['전체', ...new Set(data.channels.map(c => c.group))], cs = data.channels.filter(c => group === '전체' || c.group === group)
   const at = (data.updated_at || '').slice(11, 16), openN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'open').length, 0), waitN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'wait').length, 0)
   root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편 · 열린 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
 <button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><div class="chips">${open ? groups.map(g => `<button class="chip" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
-${open ? `<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><span class="tag">${esc(c.group)}</span></header>${track(c, 'L', data.cap)}${track(c, 'S', data.cap)}${waiting(c)}</article>`).join('')}</div>` : ''}`
+${open ? `<div class="grid">${cs.map(c => `<article class="ch"><header><b>${esc(c.name)}</b><span class="tag">${esc(c.group)}</span></header>${track(c, 'L', data.cap, narrow)}${track(c, 'S', data.cap, narrow)}${waiting(c)}</article>`).join('')}</div>` : ''}`
 }
 
 root.addEventListener('click', e => {
@@ -163,6 +165,7 @@ async function load() {
   } catch (e) { if (!data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
 }
 load(); setInterval(load, 180000)
+let rw = host.clientWidth < 500; new ResizeObserver(() => { const n = host.clientWidth < 500; if (n !== rw) { rw = n; render() } }).observe(host)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
 window.addEventListener('storage', e => { if (e.key === 'gb_admin_token') load() })
 let tries = 0; const first = setInterval(() => { if (data || ++tries > 40) return clearInterval(first); load() }, 3000)
