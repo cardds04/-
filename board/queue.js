@@ -57,7 +57,7 @@ article .film p{font-size:16px;margin:7px 0;-webkit-line-clamp:2}article .film b
 @media(max-width:650px){.row,.store>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}.row .film,.store .film{padding:4px;gap:4px}.row .film img,.store .film img,.row .no{width:48px;height:86px}main .film.wide img{width:100%;height:80px}.film p{font-size:13px}#count{font-size:14px}footer select,footer input{font-size:12px;padding:5px;max-width:80px}}
 @media(max-height:700px),(max-width:650px){article .film img,article .film .no{height:98px;width:62px}article .film{flex-basis:270px}article .film p{-webkit-line-clamp:2;font-size:14px}footer{padding-top:6px;padding-bottom:6px}article{margin-top:5px}}
 .hour{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:18px;color:#134f9c;background:#eaf3ff;border:1px dashed #91b6e4;padding:7px 9px;margin-bottom:4px}
-.hour span{font-size:12px}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
+.hour span{font-size:12px}.trendwait{font-size:15px;color:#9a5b00}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
 .row .eligible .hour, .eligible.over .hour{background:#cefae7;border-color:#128153;color:#065d46}
 .row .eligible.over .hour{color:white;background:#087057}
 .film.selected{outline:3px solid #2474f0;outline-offset:-3px}
@@ -431,6 +431,7 @@ el('main').addEventListener('click',e=>{
  if(drag)choose(drag)
  root.querySelector('[data-future="'+CSS.escape(key)+'"]')?.focus({preventScroll:true})
 })
+document.addEventListener('trend-hold',()=>{try{if(days.length&&!root.querySelector('dialog[open]'))render()}catch{}})
 function render(){
  if(visibleDay!==q.day){visibleDay=q.day;futureChannels.clear()}
  if(el('#history').open)historyList()
@@ -448,7 +449,7 @@ function render(){
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
    const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button></div>`
    const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
+   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${d===0&&z.state==='대기'&&window.trendHold?.[z.key+'|'+z.kind]?'<b class="trendwait">추세반영대기</b>':esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)

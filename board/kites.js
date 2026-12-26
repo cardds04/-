@@ -283,15 +283,16 @@ ${raw ? `<path d="${raw}" fill="none" stroke="#8a8880" stroke-width="2" stroke-l
 function seq(c, kind) {      // 한 줄의 차례: 올린 편(오래된 것 → 최근) · 현재(가장 최근에 올린 편) · 대기(다음 → 그다음)
   const t = c[kind]; if (!t) return null
   const posted = [...(t.posted || [])].sort((a, b) => b.age - a.age)
-  return { t, posted, cur: posted[posted.length - 1] || null, wait: linked(t.wait || []) }
+  return { t, posted, cur: posted[posted.length - 1] || null, wait: linked(t.wait || [], t.trend) }
 }
-function linked(list) {      // 🆕12-25 사장님 「추세가 들어간 게시판은 게시현황판과 연동되어 있게」 — 대기 편의 날짜·시각·상태·순서는 게시현황판(방금 읽은 판)을 그대로 따른다
+function linked(list, trend) {      // 🆕12-25 사장님 「추세가 들어간 게시판은 게시현황판과 연동되어 있게」 — 대기 편의 날짜·시각·상태·순서는 게시현황판(방금 읽은 판)을 그대로 따른다
   if (!live) return list
   const DAY = ['', '내일 ', '모레 ']
   const out = list.map((w, i) => {
     const z = live.get(w.id); if (!z) return { ...w, _o: [9, '', i] }
     if (z.st === '게시 성공') return null      // 방금 올라간 편 — 다음 추세판 갱신 때 「올린 편」으로 넘어감
-    return { ...w, day: z.md, time: z.time, when: DAY[z.d] + z.time, st: z.st === '대기' || z.st === '보류' ? z.st : w.st, going: w.going || z.st === '진행 중', _o: [z.d, z.time, i] }
+    const tw = trend && z.d === 0 && z.st === '대기'      // 추세를 보고 기다리는 편은 시각 대신 「추세반영대기」(12-26 사장님)
+    return { ...w, day: z.md, time: tw ? '' : z.time, when: tw ? '추세반영대기' : DAY[z.d] + z.time, st: z.st === '대기' || z.st === '보류' ? z.st : w.st, going: w.going || z.st === '진행 중', _o: [z.d, z.time, i] }
   }).filter(Boolean)
   return out.sort((a, b) => a._o[0] - b._o[0] || (a._o[1] < b._o[1] ? -1 : a._o[1] > b._o[1] ? 1 : a._o[2] - b._o[2]))
 }
@@ -354,7 +355,7 @@ function info(kind, s, key, id) {
   const i = s.wait.findIndex(x => 'w:' + x.id === id), w = s.wait[i]; if (!w) return ''
   const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
   const sn = i === 0 && !go && g.eta_kind === 'est'
-  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + ' 예정' : ''}`
+  const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : w.when === '추세반영대기' ? '다음 차례 · 추세반영대기' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + (w.when === '추세반영대기' ? '' : ' 예정') : ''}`
   const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : s.t.old ? `앞 차례 ${i}편이 먼저 올라갑니다(숏폼은 3시간 간격 · 하루 4편까지)` : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
 <div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div><button type="button" class="goto" data-goto="${esc(w.id)}" data-gk="${esc(key.split('|')[0])}">게시현황판에서 이 칸 보기 →</button></div></div>`
@@ -458,6 +459,7 @@ async function load() {
     if (d.kitewait?.thumbs) { thumbs = d.kitewait.thumbs; thumbRev = rev }
     else if (rev !== thumbRev) { const w = await get(['kitewait'], token); if (w?.kitewait?.thumbs) { thumbs = w.kitewait.thumbs; thumbRev = rev } }      // 표지는 바뀌었을 때만 다시 받는다
     data = d.kites; render(first)
+    window.trendHold = Object.fromEntries(data.channels.flatMap(c => [['L', '롱폼'], ['S', '숏폼']].filter(([k]) => c[k]?.trend).map(([, n]) => [c.key + '|' + n, 1]))); document.dispatchEvent(new Event('trend-hold'))      // 게시현황판(queue.js)도 시각 대신 「추세반영대기」
   } catch (e) { if (!data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
 }
 load(); setInterval(load, 180000)
