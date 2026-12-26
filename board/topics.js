@@ -1,0 +1,71 @@
+/* 채널 주제표 — 12-26 20시 사장님 「우리 채널별 배치표 … 하도 자주 바꾸니까 주제를 기억이 안 나」 「게시현황판에 한눈에 볼 수 있게 만들어 봐」
+   한 줄 = 한 채널 · 롱폼 주제 | 숏폼 주제 · 그 아래 최근 올린 편과 다음 편. 줄을 누르면 설명·편 제목·바뀐 기록.
+   자료 = app_state board_ds_topics(제작맥 ~/tools/topic_board.py) + board_ds_kites(추세판과 같은 것 · 올린 편/대기 편). 읽기만 한다. */
+(() => {
+const host = document.querySelector('#topic-board'); if (!host) return
+const root = host.attachShadow({ mode: 'open' })
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const num = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : Number(n || 0).toLocaleString('ko-KR')
+const G = { money: '수익화', test: '시험 채널', etc: '비수익화' }, KN = { L: '롱폼', S: '숏폼' }
+const ST = { 확정: ['ok', '확정'], 시험: ['try', '시험 중'], 정할것: ['todo', '정할 것'], 안함: ['off', '안 함'] }
+let T = null, K = {}, open = new Set()
+const css = `
+:host{display:block;margin:0 0 28px;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#14263a}
+*{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:0 0 12px}
+h2{margin:0;font-size:25px;font-weight:700}
+.sub{font-size:15px;color:#5b6b80}.sub b{color:#a3480b}
+.tb{border:1px solid #cfd8e3;border-radius:12px;overflow:hidden;background:#fff}
+.hd,.row{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);width:100%}
+.hd{background:#132941;color:#fff;font-size:15px;font-weight:700}.hd span{padding:8px 16px}
+.gr{padding:3px 16px;font-size:13.5px;font-weight:700;background:#eef2f7;color:#40536b;border-top:1px solid #cfd8e3}
+.gr.money{background:#fff3cf;color:#6b4a00}
+.row{border:0;border-top:1px solid #e1e7ee;background:#fff;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
+.row:hover{background:#f7f9fc}.row:focus-visible{outline:3px solid #3279f7;outline-offset:-3px}
+em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radius:5px;padding:1px 6px;margin-left:4px}
+.row>span{padding:5px 16px 6px;min-width:0}.row>span+span{border-left:1px solid #e1e7ee}
+.nm{font-size:18px;font-weight:700;align-self:center;word-break:keep-all}
+.t{display:flex;align-items:center;gap:9px}.t b{font-size:19px;line-height:1.25;font-weight:700;word-break:keep-all}
+.st{flex:none;font-size:13px;font-weight:700;padding:2px 9px;border-radius:6px;white-space:nowrap}
+.st.ok{background:#dff3e6;color:#17613a}.st.try{background:#dfeafd;color:#1d4c96}.st.todo{background:#ffe3cf;color:#97400a}.st.off{background:#e9ecf0;color:#566274}
+.todo b,.off b{color:#66758a}
+.n{display:block;margin-top:1px;font-size:14.5px;color:#5b6b80;font-variant-numeric:tabular-nums}.n i{font-style:normal;font-weight:700;color:#14263a}
+.k{display:none}
+.more{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);background:#f7f9fc;border-top:1px dashed #cfd8e3;font-size:15.5px;line-height:1.55}
+.more>div{padding:12px 16px;min-width:0}.more p{margin:0 0 8px;word-break:keep-all}.more h4{margin:10px 0 2px;font-size:14px;color:#5b6b80}
+.more ul{margin:0;padding:0;list-style:none}.more li{padding:2px 0;word-break:keep-all}.more time{color:#5b6b80;margin-right:7px;font-variant-numeric:tabular-nums}
+.err{padding:20px;font-size:16px}
+@media (max-width:760px){.hd{display:none}.row,.more{grid-template-columns:minmax(0,1fr)}.row>span{padding:4px 14px}.row>span+span,.more>div{border-left:0}.nm{padding-top:12px!important;align-self:auto}.row>span:last-child{padding-bottom:12px}
+.k{display:inline;font-size:14px;font-weight:700;color:#5b6b80;flex:none}.t b{font-size:18px}.more>div:first-child{display:none}.more>div{padding:8px 14px 12px}}`
+const line = (key, k) => (K[key] || {})[k] || {}
+const day = s => String(s || '').replace(/^(\d\d-\d\d).*/, '$1').replace(/^내일.*/, '내일').replace(/^\d\d:\d\d$/, '오늘')
+function cell(c, k) {
+  const z = c[k], [cls, lab] = ST[z.state] || ['off', z.state], l = line(c.key, k), p = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub)[0], w = (l.wait || [])[0], bits = []
+  if (p && z.state !== '정할것') bits.push(p.pub < (z.from || 0) ? '이 주제로 올린 편 아직 없음' : `${esc(day(p.at))} 올린 편 <i>${num(p.views)}회</i>`)      // 옛 주제로 올린 편의 조회수를 새 주제 아래 보이지 않는다
+  if (w) bits.push(/추세/.test(w.when) ? '다음 편 <i>앞 편 꺾이면</i>' : `다음 편 <i>${esc(day(w.when))}</i>`); else if (z.state !== '안함') bits.push('다음 편 없음')
+  return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${z.state === '안함' ? '' : `<span class="st ${cls}">${lab}</span>`}</span><span class="n">${bits.join(' · ')}</span></span>`
+}
+function detail(c, k) {
+  const z = c[k], l = line(c.key, k), P = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub).slice(0, 3), W = (l.wait || []).slice(0, 4)
+  return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
+}
+function render() {
+  const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0); let g = ''
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 누르면 설명과 바뀐 기록이 나옵니다</span></div>
+<div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제</span><span>숏폼 주제</span></div>${T.channels.map(c => {
+    const h = c.group !== g ? `<div class="gr ${esc(c.group)}">${G[c.group] || ''}</div>` : ''; g = c.group; const o = open.has(c.key)
+    return `${h}<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
+  }).join('')}</div>`
+}
+root.addEventListener('click', e => { const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
+async function load() {
+  const token = localStorage.getItem('gb_admin_token'); if (!token) return
+  try {
+    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites'], token }) }), j = await r.json()
+    if (!j.ok || !j.data?.topics?.channels) throw 0
+    T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
+  } catch (e) { if (!T) root.innerHTML = `<style>${css}</style><div class="err">채널 주제표를 불러오지 못했습니다. 새로고침을 눌러 주세요.</div>` }
+}
+load(); setInterval(() => { if (!document.hidden && !host.hidden) load() }, 180000)
+document.addEventListener('board-tab', e => { if (e.detail === 'topic') load() })
+})()

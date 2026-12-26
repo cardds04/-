@@ -170,15 +170,17 @@ window.dash = (() => {
 <!-- 🆕12-25 16시 사장님 「게시판을 바꾸기 전의 게시판이 게시현황판이 되게 하고 지금 추세가 들어간 게시판은 게시현황판과 연동되어 있게」
      → 원래 현황판(칸·시각·순서를 정하는 판 = 계획표)이 먼저, 추세판은 옆 탭. 두 판은 같은 판 자료를 읽는다. -->
 <div id="board-tabs" role="tablist" aria-label="게시현황판과 추세판">
+  <button type="button" role="tab" data-bt="topic" aria-selected="false">채널 주제표</button>
   <button type="button" role="tab" data-bt="grid" aria-selected="true">게시현황판</button>
   <button type="button" role="tab" data-bt="kite" aria-selected="false">추세판</button>
-  <span id="board-tabs-note">게시현황판 = 올릴 순서와 시각을 정하는 판 · 추세판 = 그 편들이 실제로 오르는 모습(같은 판 자료)</span>
+  <span id="board-tabs-note">채널 주제표 = 채널마다 지금 올리는 주제 · 게시현황판 = 올릴 순서와 시각을 정하는 판 · 추세판 = 그 편들이 실제로 오르는 모습(같은 판 자료)</span>
 </div>
 <div id="publish-grid"></div><script defer src="/board/order.js"></script><script defer src="/board/queue.js"></script>
 <div id="kite-board" hidden></div><script defer src="/board/kites.js"></script>
+<div id="topic-board" hidden></div><script defer src="/board/topics.js"></script>
 <script>
-(()=>{const bar=document.getElementById('board-tabs'),grid=document.getElementById('publish-grid'),kite=document.getElementById('kite-board')
- const show=t=>{const k=t==='kite';grid.hidden=k;kite.hidden=!k;bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===(k?'kite':'grid'))));try{localStorage.setItem('board_tab',k?'kite':'grid')}catch(e){};document.dispatchEvent(new CustomEvent('board-tab',{detail:k?'kite':'grid'}))}
+(()=>{const bar=document.getElementById('board-tabs'),grid=document.getElementById('publish-grid'),kite=document.getElementById('kite-board'),topic=document.getElementById('topic-board')
+ const show=t=>{const k=t==='kite'||t==='topic'?t:'grid';grid.hidden=k!=='grid';kite.hidden=k!=='kite';topic.hidden=k!=='topic';bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===k)));try{localStorage.setItem('board_tab2',k)}catch(e){};document.dispatchEvent(new CustomEvent('board-tab',{detail:k}))}
  // 추세판의 대기 편 → 현황판의 그 칸: 내일·모레 칸이면 그 채널을 펼친 뒤 찾아가 잠깐 테두리를 켠다
  document.addEventListener('board-jump',e=>{const {id,key}=e.detail||{},R=grid.shadowRoot;if(!R||!id)return
   const find=()=>R.querySelector('main .film[data-id="'+CSS.escape(id)+'"]')
@@ -188,8 +190,8 @@ window.dash = (() => {
    setTimeout(()=>{el=find();if(el)mark(el);else grid.scrollIntoView({block:'start',behavior:'smooth'})},180)},80)})
  bar.addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b)show(b.dataset.bt)})
  window.boardTab=show      // 두 판이 서로 넘어갈 때 씀(예: 추세판의 대기 편 → 현황판의 그 칸)
- let t='grid';try{t=localStorage.getItem('board_tab')||'grid'}catch(e){}
- if(location.hash==='#kite')t='kite';show(t)})()
+ let t='topic';try{t=localStorage.getItem('board_tab2')||'topic'}catch(e){}      // 12-26 처음 열면 채널 주제표부터, 그다음은 마지막에 보던 탭
+ if(location.hash==='#kite')t='kite';if(location.hash==='#topic')t='topic';show(t)})()
 </script>
 <style>
   .gb { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; }
