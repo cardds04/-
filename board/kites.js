@@ -355,7 +355,7 @@ function info(kind, s, key, id) {
   const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
   const sn = i === 0 && !go && g.eta_kind === 'est'
   const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + ' 예정' : ''}`
-  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : s.t.old ? `앞 차례 ${i}편이 먼저 올라갑니다(숏폼은 1시간 반 간격 · 하루 8편까지)` : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
+  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : s.t.old ? `앞 차례 ${i}편이 먼저 올라갑니다(숏폼은 3시간 간격 · 하루 4편까지)` : `안 올리는 까닭 — 줄마다 한 편씩이라 앞 차례 ${i}편이 먼저 올라가야 함`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
 <div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div><button type="button" class="goto" data-goto="${esc(w.id)}" data-gk="${esc(key.split('|')[0])}">게시현황판에서 이 칸 보기 →</button></div></div>`
 }
