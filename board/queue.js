@@ -13,7 +13,6 @@ header{background:#132941;color:white;padding:10px 14px;border-radius:12px 12px 
 nav,.summary{background:white;padding:8px 12px;flex-wrap:wrap}nav button{border:0;background:#eff3f9}.on{color:white;background:#244974}#note{color:#ac400b}.summary{border-bottom:1px solid #e4eaf3;gap:16px}.summary b{color:#12674b;font-size:17px}
 main{overflow:auto;border:1px solid #dce3ed;background:white;border-radius:0 0 10px 10px}
 .row{display:grid;grid-template-columns:183px minmax(168px,1.15fr) repeat(5,minmax(145px,1fr));min-width:1080px;border-top:1px solid #e6ebf1}
-.row:first-child{background:#eff4fa;color:#576d84;border:0;font-weight:700}
 .row>div{padding:5px 7px;border-left:1px solid #e6ebf1;min-width:0;display:grid;gap:3px;align-content:center}
 .row>div:first-child{position:sticky;left:0;background:#f6f9fd;z-index:1;border-left:0}.row>div:nth-child(2){background:#f4f8ff}
 .row b{display:flex;justify-content:space-between;align-items:center}.row b span{font-size:11px}.yes,.ok{color:#087a54}.bad{color:#c2312a}.wait{color:#225dc5}.muted{color:#748397}
@@ -31,7 +30,7 @@ footer section{flex-wrap:wrap}article{overflow:auto;margin-top:6px;min-height:48
 main{overflow:visible;border:0;background:#edf2f8;padding:1px 0}
 .row,.store{min-width:0;border:1px solid #cfdae9;background:white}
 .row{grid-template-columns:repeat(6,minmax(0,1fr));border-radius:12px 12px 0 0;gap:8px;padding:0 10px 10px;margin-top:14px}
-.row:first-child,.row>div:has(>.empty){display:none}
+.row>div:has(>.empty){display:none}
 .row>div,.row>div:nth-child(2){padding:0;border:none;background:transparent;align-content:start;gap:8px}
 .row>div:first-child{position:static;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#f7faff;border-bottom:1px solid #e0e7f0;margin:0 -10px 2px;padding:10px 14px;border-radius:12px 12px 0 0}
 .row>div:first-child>b{font-size:18px;gap:14px}.row>div:first-child>b span{font-size:13px;color:#456687}
@@ -59,7 +58,7 @@ article .film p{font-size:16px;margin:7px 0;-webkit-line-clamp:2}article .film b
 @media(max-width:650px){.row,.store>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}.row .film,.store .film{padding:4px;gap:4px}.row .film img,.store .film img,.row .no{width:48px;height:86px}main .film.wide img{width:100%;height:80px}.film p{font-size:13px}#count{font-size:14px}footer select,footer input{font-size:12px;padding:5px;max-width:80px}}
 @media(max-height:700px),(max-width:650px){article .film img,article .film .no{height:98px;width:62px}article .film{flex-basis:270px}article .film p{-webkit-line-clamp:2;font-size:14px}footer{padding-top:6px;padding-bottom:6px}article{margin-top:5px}}
 .hour{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:18px;color:#134f9c;background:#eaf3ff;border:1px dashed #91b6e4;padding:7px 9px;margin-bottom:4px}
-.hour span{font-size:12px}.trendwait{font-size:15px;color:#9a5b00}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
+.hour span{font-size:12px}.hour:has(.trendwait){flex-wrap:wrap}.hour .trendwait{order:1;width:100%;font-size:12px;color:#9a5b00}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
 .row .eligible .hour, .eligible.over .hour{background:#cefae7;border-color:#128153;color:#065d46}
 .row .eligible.over .hour{color:white;background:#087057}
 .film.selected{outline:3px solid #2474f0;outline-offset:-3px}
@@ -549,7 +548,7 @@ function render(){
  el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+shown.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 앞 날짜의 시간 칸으로 드래그한 뒤 저장하세요.</small>'
- el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
+ el('main').innerHTML=finances().map(c=>{
   const expandedDays=futureChannels.has(String(c.key))
   const toggleLabel=expandedDays?'이후 일정 접기':'이후 일정 펼치기'
   const toggle=`<button type="button" class="futureToggle" data-future="${esc(c.key)}" aria-expanded="${expandedDays}" aria-label="${esc(c.name)} ${toggleLabel}"><span>${toggleLabel}</span></button>`
@@ -559,7 +558,7 @@ function render(){
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
    const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button></div>`
    const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${d===0&&z.state==='대기'&&window.trendHold?.[z.key+'|'+z.kind]?'<b class="trendwait">추세반영대기</b>':esc(z.time)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
+   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}${d===0&&z.kind==='숏폼'&&z.state==='대기'&&window.trendHold?.[z.key+'|'+z.kind]?'<b class="trendwait">추세반영대기</b>':''}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
@@ -595,7 +594,8 @@ function openTime(d,channel,id,incoming=null){
  el('#dateHint').textContent=labels[d]+' '+day.day+' · 한국 시간'+(pair?' · 가로와 세로 동시 배치':'')+' · 저장한 시각대로 게시'
  form.elements.format.disabled=pair||!!z||!!incoming
  form.elements.format.parentElement.hidden=pair
- form.elements.format.value=z?.kind||(q.items[drag]||q.reserve?.[drag])?.kind||'숏폼'
+ const scheduled=Object.values(day.slots).find(v=>v.key===key&&!v.custom)?.kind
+ form.elements.format.value=z?.kind||(q.items[drag]||q.reserve?.[drag])?.kind||scheduled||(key==='gajok'?'롱폼':'숏폼')
  if(incoming){
   form.elements.format.value=incoming.item.kind
   el('#dateHint').textContent+=' · 〈'+incoming.item.title+'〉'

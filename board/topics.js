@@ -91,7 +91,19 @@ h2{font-size:22px;line-height:1.4;letter-spacing:-.045em}.sub{font-size:13px;col
 }
 `
 const scope = window.channelScope
-const line = (key, k) => scope.managed(key) && K[key]?.[k] || {}
+function line(c, k) {
+  if (!scope.managed(c.key) || c[k].state === '안함') return {}
+  const history = K[c.key]?.[k] || {}
+  // 롱폼 대기는 숏폼 추세와 별도로, 실제 배정된 시간 칸에서 읽는다.
+  if (k !== 'L' || !igToday?.slots) return history
+  const boards = [igToday]
+  if (Date.parse(nextBoard?.day) - Date.parse(igToday.day) === 86400000) boards.push(nextBoard)
+  const wait = boards.flatMap((board, i) => Object.values(board.slots || {})
+    .filter(z => z.key === c.key && z.kind === KN[k] && z.id && ['대기', '예약', '진행 중'].includes(z.state))
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .map(z => ({when: (i ? '내일 ' : '') + z.time, title: board.items?.[z.id]?.title || z.title || z.number})))
+  return {...history, wait}
+}
 const saved = (c, k) => (c.archive || []).filter(x => x.kind === KN[k] || x.kind === k)
 const day = s => String(s || '').replace(/^(\d\d-\d\d).*/, '$1').replace(/^내일.*/, '내일').replace(/^\d\d:\d\d$/, '오늘')
 // 편성 횟수와 당일 실제 배정을 구분한다. 주제가 바뀐 뒤에는 이전 기준을 표시하지 않는다.
@@ -114,7 +126,7 @@ function daily(c, k) {
   return `<span class="plan"><strong>${when} 편성 ${seen.size - old}편</strong>${breakdown}${old ? `<small>이전 주제 ${old}편 별도</small>` : ''}</span>`
 }
 function cell(c, k) {
-  const z = c[k], [cls, lab] = ST[z.state] || ['off', z.state], l = line(c.key, k), p = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub)[0], w = (l.wait || [])[0], bits = []
+  const z = c[k], [cls, lab] = ST[z.state] || ['off', z.state], l = line(c, k), p = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub)[0], w = (l.wait || [])[0], bits = []
   const r = scope.active && rate(z)
   if (!scope.active) {
     const count = saved(c, k).length
@@ -125,7 +137,7 @@ function cell(c, k) {
   return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${z.state === '안함' ? '' : `<span class="st ${cls}">${lab}</span>`}${r ? `<span class="rate${/보류|미정|^0편/.test(r.label) ? ' pause' : ''}" title="${esc(r.note)}">${esc(r.label)}</span>` : ''}</span>${daily(c, k)}<span class="n">${bits.join(' · ')}</span></span>`
 }
 function detail(c, k) {
-  const z = c[k], l = line(c.key, k), P = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub).slice(0, 3), W = (l.wait || []).slice(0, 4)
+  const z = c[k], l = line(c, k), P = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub).slice(0, 3), W = (l.wait || []).slice(0, 4)
   const r = scope.active && rate(z)
   const items = scope.active ? [] : saved(c, k)
   const archive = items.length ? `<h4>보관한 영상 · 이전 일정</h4><ul>${items.map(x => `<li><time>${esc(x.day)} ${esc(x.time)}</time> ${esc(x.title)}</li>`).join('')}</ul>` : ''
@@ -133,6 +145,23 @@ function detail(c, k) {
 }
 let igToday = null, nextBoard = null
 const machines = { '1': ['1번 PC','pc1'], '2': ['2번 PC · 제작맥','pc2'], '사무실': ['사무실 PC','office'], '?': ['담당 확인 필요','pending'] }
+function dailyTotal(rows) {
+  if (!scope.active) return ' · 게시 중단'
+  const counts = { L: 0, S: 0 }
+  for (const {c} of rows) {
+    let known = false
+    for (const k of ['L', 'S']) {
+      if (c[k].state === '안함') continue
+      const n = rate(c[k])?.label?.match(/하루\s*(\d+)편/)?.[1]
+      if (n === undefined) continue
+      counts[k] += Number(n)
+      known = true
+    }
+    if (!known) return ''
+  }
+  const { L, S } = counts
+  return L && S ? ` · 하루 ${L + S}편 · 롱폼 ${L}편 · 숏폼 ${S}편` : ` · ${L ? '롱폼' : '숏폼'} 하루 ${L + S}편`
+}
 function machineRows() {
   const byKey = q => new Map((q?.channels || []).map(c => [c.key, c.pc === '히든' ? '2' : String(c.pc || '?')]))
   const today = byKey(igToday), next = Date.parse(nextBoard?.day) - Date.parse(igToday?.day) === 86400000 ? byKey(nextBoard) : new Map()
@@ -146,8 +175,7 @@ function machineRows() {
   }
   return [...groups].map(([pc, rows]) => {
     if (!rows.length || (selectedPC !== 'all' && pc !== selectedPC)) return ''
-    const counts = rows.map(({c}) => rate(c.S)?.label.match(/하루\s*(\d+)편/)?.[1])
-    const total = !scope.active ? ' · 게시 중단' : counts.every(Boolean) ? ' · 숏폼 하루 ' + counts.reduce((n,v) => n + Number(v),0) + '편' : ''
+    const total = dailyTotal(rows)
     const [label, cls] = machines[pc]
     return `<div class="gr machine ${cls}"><b>${label}</b><span>${rows.length}개 채널${total}</span></div>` + rows.map(({c, handoff}) => {
       const o = open.has(c.key)
