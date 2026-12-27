@@ -19,7 +19,11 @@ h2{margin:0;font-size:25px;font-weight:700}
 .hd,.row{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);width:100%}
 .hd{background:#132941;color:#fff;font-size:15px;font-weight:700}.hd span{padding:8px 16px}
 .gr{padding:3px 16px;font-size:13.5px;font-weight:700;background:#eef2f7;color:#40536b;border-top:1px solid #cfd8e3}
-.gr.money{background:#fff3cf;color:#6b4a00}
+.machine{display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap;padding:8px 15px;border-left:4px solid currentColor}
+.machine b{font-size:16px}.machine span{margin-left:auto;font-size:14px}
+.pc1{background:#e3efff;color:#174d90}.pc2{background:#def4ef;color:#115d53}.office{background:#fff0d8;color:#82460a}
+.nm small,.nm strong{display:block;font-size:13px;line-height:1.4;margin-top:2px;font-weight:500;color:#69778a}
+.nm strong{font-weight:700;color:#154d97;word-break:normal}
 .row{border:0;border-top:1px solid #e1e7ee;background:#fff;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
 .row:hover{background:#f7f9fc}.row:focus-visible{outline:3px solid #3279f7;outline-offset:-3px}
 em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radius:5px;padding:1px 6px;margin-left:4px}
@@ -79,7 +83,29 @@ function detail(c, k) {
   const r = rate(z)
   return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${r ? `<p><b>${esc(r.label)}</b> · ${esc(r.note)}</p>` : ''}${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
 }
-let igToday = null
+let igToday = null, nextBoard = null
+const machines = { '1': ['1번 PC','pc1'], '2': ['2번 PC · 제작맥','pc2'], '사무실': ['사무실 PC','office'], '?': ['담당 확인 필요','pending'] }
+function machineRows() {
+  const byKey = q => new Map((q?.channels || []).map(c => [c.key, c.pc === '히든' ? '2' : String(c.pc || '?')]))
+  const today = byKey(igToday), next = Date.parse(nextBoard?.day) - Date.parse(igToday?.day) === 86400000 ? byKey(nextBoard) : new Map()
+  const name = k => machines[k]?.[0].split(' · ')[0] || '담당 확인 필요'
+  const groups = new Map(Object.keys(machines).map(k => [k, []]))
+  for (const c of T.channels) {
+    const now = today.get(c.key), planned = next.get(c.key) || now
+    const handoff = now && now !== planned ? '<strong>오늘 ' + name(now) + ' → ' + esc(nextBoard.day.slice(5).replace('-', '/')) + '부터 ' + name(planned) + '</strong>' : ''
+    groups.get(groups.has(planned) ? planned : '?').push({c, handoff})
+  }
+  return [...groups].map(([pc, rows]) => {
+    if (!rows.length) return ''
+    const counts = rows.map(({c}) => rate(c.S)?.label.match(/하루\s*(\d+)편/)?.[1])
+    const total = counts.every(Boolean) ? ' · 숏폼 하루 ' + counts.reduce((n,v) => n + Number(v),0) + '편' : ''
+    const [label, cls] = machines[pc]
+    return `<div class="gr machine ${cls}"><b>${label}</b><span>${rows.length}개 채널${total}</span></div>` + rows.map(({c, handoff}) => {
+      const o = open.has(c.key)
+      return `<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}<small>${G[c.group] || ''}</small>${handoff}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
+    }).join('')
+  }).join('')
+}
 function instagramSlots(a) {
   const slots = igToday?.instagram?.[a.key]
   if (a.paused) return '보류'
@@ -98,12 +124,9 @@ function instagramPlan() {
   <div class="tb"><div class="gr">${esc(igToday?.day || "")} · 1번 PC · 같은 계정 최소 4시간 간격</div>${rows.map(a => `<div class="igline"><b>@${esc(a.account)}</b><span>${esc(a.subject)} <small>· 하루 ${Number(a.limit)}편</small></span><div class="igslots">${instagramSlots(a)}</div></div>`).join('')}</div>`
 }
 function render() {
-  const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0); let g = ''
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 누르면 게시 간격과 주제 변경 기록이 나옵니다</span></div>
-<div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제 · 게시 주기</span><span>숏폼 주제 · 게시 주기</span></div>${T.channels.map(c => {
-    const h = c.group !== g ? `<div class="gr ${esc(c.group)}">${G[c.group] || ''}</div>` : ''; g = c.group; const o = open.has(c.key)
-    return `${h}<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
-  }).join('')}</div>${instagramPlan()}`
+  const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0)
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}게시 담당 PC 기준 · 채널을 눌러 게시 간격과 변경 기록 보기</span></div>
+<div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제 · 게시 주기</span><span>숏폼 주제 · 게시 주기</span></div>${machineRows()}</div>${instagramPlan()}`
 }
 root.addEventListener('click', e => { const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
 document.addEventListener('board-day-slots', e => {
@@ -122,9 +145,9 @@ document.addEventListener('board-day-slots', e => {
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
-    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites', 'queue'], token }) }), j = await r.json()
+    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites', 'queue', 'queue_next'], token }) }), j = await r.json()
     if (!j.ok || !j.data?.topics?.channels) throw 0
-    igToday = j.data.queue; T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
+    igToday = j.data.queue; nextBoard = j.data.queue_next; T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
   } catch (e) { if (!T) root.innerHTML = `<style>${css}</style><div class="err">채널 주제표를 불러오지 못했습니다. 새로고침을 눌러 주세요.</div>` }
 }
 load(); setInterval(() => { if (!document.hidden && !host.hidden) load() }, 180000)
