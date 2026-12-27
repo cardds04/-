@@ -350,12 +350,12 @@ function tiles(kind, s, key, id) {
 function reason(t) {      // 올리는 까닭 / 안 올리는 까닭
   const g = t.gate || {}, n = (t.wait || []).length
   const b = t.base
-  const avg = (t.avg7 ? `<span class="avg">이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? ' · 하루 1편 줄(추세를 기다리지 않음)' : ''}</span>` : '')
+  const avg = (t.avg7 ? `<span class="avg">이 줄 7일 평균 ${num(t.avg7[0])}회${t.daily ? ' · 현황판 일정에 따라 게시' : ''}</span>` : '')
     + (b ? `<span class="avg">계정 버프(시험만 받고 끝난 편) 약 ${num(b.test)}회 · 최근 2주 ${b.n}편 중 2천 넘은 편 ${b.passn}편${b.passmed ? `(가운데값 ${num(b.passmed)}회)` : ''}${b.none ? ` · 시험도 못 받은 편 ${b.none}편` : ''}</span>` : '')
   const eta = !g.eta ? '' : g.eta_kind === 'est'
     ? `<span class="eta">예상 — <u>${esc(g.eta)}쯤</u> 다음 편을 올릴 듯 · ${esc(g.eta_note || '')} · 추세가 다시 살아나면 미뤄지고, 꺾인 것이 확인돼야 올립니다</span>`
     : `<span class="eta">예상 — 아직 못 잡음 · ${esc(g.eta_note || '')}${g.eta_min ? ` · 빠르면 ${esc(g.eta_min)}(내일 아침 판정 뒤)` : ''} · 늦어도 <u>${esc(g.eta)}</u> 에는 열림(2일 한도)</span>`
-  const plan = (t.plan || []).length ? `<span class="avg plh">시간 계획 · 채널별 하루 1편, 관리채널 전체 공개 간격은 최소 90분입니다.</span>` + t.plan.map(d => `<span class="avg pl"><em>${esc(d.day)}</em>${d.items.length ? d.items.map(([tm, st]) => `<span class="pi${st === '올림' ? ' dn' : st === '보류' ? ' hd' : st ? ' ing' : ''}">${esc(tm)}${st ? ' ' + esc(st) : ''}</span>`).join('') : '<span class="pi mu">올릴 편 없음</span>'}${d.empty ? `<span class="pi mu">빈칸 ${d.empty}</span>` : ''}</span>`).join('') : ''
+  const plan = (t.plan || []).length ? `<span class="avg plh">시간 계획 · 다섯 채널을 합쳐 공개 후 최소 1시간 간격입니다.</span>` + t.plan.map(d => `<span class="avg pl"><em>${esc(d.day)}</em>${d.items.length ? d.items.map(([tm, st]) => `<span class="pi${st === '올림' ? ' dn' : st === '보류' ? ' hd' : st ? ' ing' : ''}">${esc(tm)}${st ? ' ' + esc(st) : ''}</span>`).join('') : '<span class="pi mu">올릴 편 없음</span>'}${d.empty ? `<span class="pi mu">빈칸 ${d.empty}</span>` : ''}</span>`).join('') : ''
   if (g.st === 'open') return `<div class="gate open"><b>올림</b>${g.time ? `다음 편을 <u>${esc(g.time)}</u> 에 올림` : esc(g.say || g.text || '')}<span class="why">올리는 까닭 — ${esc(g.why || '앞 편이 꺾였거나 올린 지 2일이 지남')}</span>${avg}${plan}</div>`
   if (g.st === 'wait' || g.st === 'done') return `<div class="gate wait"><b>${g.st === 'done' ? '오늘 올림' : '안 올림'}</b>${n ? '다음 편은 대기 중' : '대기 영상 없음'}<span class="why">안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.until && !g.eta ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}</span>${eta}${avg}${plan}</div>`
   return `<div class="gate"><b>쉼</b>${esc(g.text || '')}${avg}${plan}</div>`
@@ -376,7 +376,7 @@ function info(kind, s, key, id) {
   const go = i === 0 && (ready || w.going), at = g.time || w.time || ''
   const sn = i === 0 && !go && g.eta_kind === 'est'
   const kick = i === 0 ? (w.going ? '다음 차례 · 지금 올리는 중' : ready ? `다음 차례 · 올릴 예정${at ? ' ' + esc(at) : ''}` : sn ? `다음 차례 · 예정 ${esc(g.eta)}쯤(예상 · 추세가 살아나면 미뤄짐)` : w.st === '보류' ? '다음 차례 · 보류' : w.when === '추세반영대기' ? '다음 차례 · 추세반영대기' : '다음 차례 · 대기 중' + (w.when ? ' · ' + esc(w.when) + ' 예정' : '')) : `대기 ${i + 1}번째${w.when ? ' · ' + esc(w.when) + (w.when === '추세반영대기' ? '' : ' 예정') : ''}`
-  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `앞 차례 ${i}편 다음 순서입니다. 채널별 하루 1편, 관리채널 전체 최소 90분 간격을 적용합니다.`
+  const why = i === 0 ? (go ? `올리는 까닭 — ${esc(g.why || '')}` : `안 올리는 까닭 — ${esc(g.why || g.text || '')}${g.eta ? (g.eta_kind === 'est' ? ` · 예상 ${esc(g.eta)}쯤` : ` · 늦어도 ${esc(g.eta)} 에는 열림(2일 한도)`) : g.until ? ` · 늦어도 ${esc(g.until)} 에는 열림(2일 한도)` : ''}`) : `앞 차례 ${i}편 다음 순서입니다. 다섯 채널을 합쳐 공개 후 최소 1시간 간격을 둡니다.`
   return `<div class="info w"><div class="cover${v}">${thumbs[w.id] ? `<img loading="lazy" src="${thumbs[w.id]}" alt="">` : ''}</div>
 <div class="txt"><span class="kick${go ? ' go' : sn ? ' soon' : ''}">${kick}</span><div class="t">${esc(w.title || '(제목 없음)')}</div>${tagrow(w.tags)}${w.desc ? `<div class="d">${esc(w.desc)}</div>` : ''}<div class="m">${w.sec ? `길이 ${dur(w.sec)} · ` : ''}<span class="why">${why}</span></div><button type="button" class="goto" data-goto="${esc(w.id)}" data-gk="${esc(key.split('|')[0])}">게시현황판에서 이 칸 보기 →</button></div></div>`
 }
