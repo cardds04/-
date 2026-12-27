@@ -321,7 +321,7 @@ function setLive(qd) {      // 게시현황판과 같은 자료(오늘·내일·
   const docs = [q0, qd.queue_next, qd.queue_after].map((q, d) => q && q.slots && q.day === new Date(Date.parse(q0.day) + 864e5 * d).toISOString().slice(0, 10) ? q : null)
   const gone = new Set(); for (const q of docs) if (q) for (const [id, t] of Object.entries(q.transfers || {})) gone.add(t.from + '|' + id)      // 다른 날로 옮긴 편의 옛 칸은 비운 것으로 본다(현황판 화면과 같게)
   const m = new Map()
-  docs.forEach((q, d) => { if (q) for (const [a, z] of Object.entries(q.slots)) if (z.id && !gone.has(q.day + '|' + z.id) && !m.has(z.id)) m.set(z.id, { d, md: q.day.slice(5), time: z.time || '', st: z.state || '', addr: a }) })
+  docs.forEach((q, d) => { if (q) for (const [a, z] of Object.entries(q.slots)) if (scope.managed(z.key) && z.id && !gone.has(q.day + '|' + z.id) && !m.has(z.id)) m.set(z.id, { d, md: q.day.slice(5), time: z.time || '', st: z.state || '', addr: a }) })
   live = m; liveAt = new Date().toTimeString().slice(0, 5)
 }
 function chosen(key, s) {
@@ -421,12 +421,13 @@ function posted(key, id) {
   return (c?.[kind]?.posted || []).find(p => p.id === id)
 }
 
+const scope = window.channelScope
 function render(fresh) {
-  if (!data) return
+  if (!scope.active || !data) return
   const keep = {}; if (!fresh) root.querySelectorAll('.strip').forEach(s => keep[s.dataset.strip] = s.scrollLeft)
   hkeep = {}; root.querySelectorAll('[data-hbar]').forEach(e => { if (e.scrollWidth - e.clientWidth - e.scrollLeft > 6) hkeep[e.dataset.hbar + '|' + e.dataset.id] = e.scrollLeft })
   // Only filter the view. Preserve both formats in the payload used by the publishing board.
-  const shorts = data.channels.filter(c => c.S)
+  const shorts = data.channels.filter(c => scope.managed(c.key) && c.S)
   const groups = ['전체', ...new Set(shorts.map(c => c.group))]
   if (!groups.includes(group)) group = '전체'
   const cs = shorts.filter(c => group === '전체' || c.group === group)
@@ -477,22 +478,33 @@ async function get(names, token) {
   const j = await r.json(); return j.ok ? j.data : null
 }
 async function load() {
+  if (!scope.active) return
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
     const first = !data, [d, qd] = await Promise.all([get(first ? ['kites', 'kitewait'] : ['kites'], token), get(['queue', 'queue_next', 'queue_after'], token).catch(() => null)])
+    if (!scope.active) return
     if (qd) setLive(qd)
     if (!d?.kites?.channels) return
     const rev = d.kites.thumbs_rev || ''
     if (d.kitewait?.thumbs) { thumbs = d.kitewait.thumbs; thumbRev = rev }
     else if (rev !== thumbRev) { const w = await get(['kitewait'], token); if (w?.kitewait?.thumbs) { thumbs = w.kitewait.thumbs; thumbRev = rev } }      // 표지는 바뀌었을 때만 다시 받는다
-    data = d.kites; render(first)
+    if (!scope.active) return
+    const channels = d.kites.channels.filter(c => scope.managed(c.key))
+    // Do not surface an old all-channel comment alongside a managed-only snapshot.
+    data = { ...d.kites, channels, memo: channels.length === d.kites.channels.length ? d.kites.memo : '' }
+    render(first)
     window.trendHold = Object.fromEntries(data.channels.flatMap(c => [['L', '롱폼'], ['S', '숏폼']].filter(([k]) => c[k]?.trend).map(([, n]) => [c.key + '|' + n, 1]))); document.dispatchEvent(new Event('trend-hold'))      // 게시현황판(queue.js)도 시각 대신 「추세반영대기」
-  } catch (e) { if (!data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
+  } catch (e) { if (scope.active && !data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
 }
 root.addEventListener('change',e=>{
   if(!e.target.matches('[data-find]')||!e.target.value)return
   root.querySelector('article.ch[data-ch="'+CSS.escape(e.target.value)+'"]')?.scrollIntoView({block:'start'})
   e.target.value=''
+})
+document.addEventListener('board-scope', () => {
+  if (!scope.active) { root.replaceChildren(); return }
+  render(true)
+  load()
 })
 document.addEventListener('board-refresh',load)
 load(); setInterval(load, 180000)
@@ -500,7 +512,7 @@ let rw = Math.round(host.clientWidth), rt = 0; new ResizeObserver(() => { const 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
 document.addEventListener('board-tab', e => { if (e.detail === 'kite') load() })      // 추세판 탭을 열 때마다 현황판을 다시 읽어 맞춘다
 document.addEventListener('kite-jump', e => {      // 게시현황판의 채널 → 추세판의 그 채널
-  const k = e.detail && e.detail.key; if (!data || !k) return
+  const k = e.detail && e.detail.key; if (!scope.active || !data || !scope.managed(k)) return
   if (group !== '전체') { group = '전체'; localStorage.setItem('kite_group', group) }
   if (!open) { open = true; localStorage.setItem('kite_open', '1') }
   flash = k; render(true)      // 테두리 표시는 다시 그려도 남게 상태로 들고 있다가 잠시 뒤 끈다

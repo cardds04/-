@@ -2,6 +2,8 @@
 const host=document.querySelector('#publish-grid'),root=host.attachShadow({mode:'open'})
 const el=x=>root.querySelector(x),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),won=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ko-KR')+'원':'미집계',norm=t=>String(t).replace(/\s/g,'')
 let days=[],dragDay=-1,q,moves=[],drag='',filter='',busy=false,last=0,version=0
+const channelGroup=window.channelScope
+const managed=c=>channelGroup.managed(c.key)&&c.managed!==false
 const labels=['오늘','내일','모레']
 const mark=(d,op)=>{moves.push({d,op});version++}
 root.innerHTML=`<style>
@@ -269,10 +271,39 @@ footer .shelfGroup{border-radius:10px}#bin{background:#fff8f8;border-color:#e4b1
  .row .film b,.row .film b span{font-size:11px}.hour{font-size:14px;padding:5px}.hour span,.daybar small{font-size:11px}main .daybar .addTime{font-size:11px}
  #drawer{top:auto;bottom:14px;right:12px;writing-mode:horizontal-tb;padding:11px 16px;border-radius:24px;box-shadow:0 4px 14px #16305936}
 }
+/* Archive rows contain no drop targets, action buttons, or editable slots. */
+:host([data-archive])>:not(style):not(#inactive-view),:host(:not([data-archive]))>#inactive-view{display:none!important}
+#inactive-view{color:#182841}
+#inactive-view h2{margin:0 0 14px;font-size:22px;line-height:1.4;display:flex;align-items:center;gap:12px}
+#inactive-view h2 small{font-weight:500;font-size:13px}
+#inactive-view .saved{background:#fff;border:1px solid var(--rule);overflow:clip;border-radius:14px}
+#inactive-view .record{display:grid;grid-template-columns:minmax(178px,21%) minmax(0,1fr) minmax(0,1fr);align-items:start;font-size:14px;line-height:1.55}
+#inactive-view .record+.record{border-top:1px solid var(--rule)}
+#inactive-view .record>div{padding:14px 20px;min-width:0}
+#inactive-view .head{color:#465977;background:#edf1f7;font-size:14px;font-weight:700}
+#inactive-view .head>div{padding-block:11px}
+#inactive-view .who>b{font-size:17px;letter-spacing:-.04em}
+#inactive-view small{display:block;font-size:13px}
+#inactive-view ul{list-style:none;margin:0;padding:0;display:grid;gap:9px;overflow-wrap:anywhere}
+#inactive-view li b{font-size:13px;color:#445f84;font-weight:650;margin-right:7px;white-space:nowrap}
+#inactive-view li a{color:#2362be;text-underline-offset:3px}
+#inactive-view li i{display:inline-block;padding:1px 6px;font-size:12px;background:#edf2f9;color:#536681;font-weight:650;font-style:normal;border-radius:6px;margin-right:6px}
+#inactive-view li i.success{background:#e3f8ed;color:#09764d}
+#inactive-view h3{display:none}
+@media(max-width:760px){
+ #inactive-view .head{display:none}
+ #inactive-view .record{grid-template-columns:1fr;padding-bottom:10px}
+ #inactive-view .record>div{padding:6px 14px}
+ #inactive-view .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eef3fa;margin-bottom:5px}
+ #inactive-view .who small{margin-left:auto}
+ #inactive-view h3{display:block;font-size:13px;margin:0 0 4px;color:#526783}
+ #inactive-view ul{gap:5px}
+}
 </style>
+<section id="inactive-view" aria-label="비관리채널 보관함"></section>
 <header><strong>게시 일정</strong><small id="day"></small><select class="end" id="jump" aria-label="게시 일정 채널로 이동"><option value="">채널 이동</option></select><button id="reload">새로고침</button><button id="batchOpen">전체 시간 재조정</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
-<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><button id="trashAll" class="setTrash">전체 삭제</button><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
+<footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 관리채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><button id="trashAll" class="setTrash">전체 삭제</button><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
 <dialog id="batch"><form><strong>전체 시간 재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
 ${['숏폼','롱폼'].map((k,i)=>`<fieldset><label class="check"><input type="checkbox" name="on${i}" checked>${k}</label><label>시작 시각<input name="at${i}" type="time" value="${i?'06:00':'08:00'}"></label><label>간격 (시간)<input name="gap${i}" type="number" step="0.5" min="0.5" max="24" value="${i?12:2}"></label></fieldset>`).join('')}
@@ -297,6 +328,7 @@ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!root.querySelector('di
 layoutHeld()
 const note=t=>el('#note').textContent=t
 async function api(body){
+ if(!channelGroup.active&&body.action!=='get')throw Error('비관리채널은 읽기 전용입니다.')
  const r=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,token:localStorage.getItem('gb_admin_token')})})
  const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'현황판 오류');return j
 }
@@ -332,11 +364,12 @@ function finances(){
  const records=window.dash.data('revenue').data||[], y=window.dash.data('ypp').data||[]
  const latest=new Map()
  for(const r of records)if(r.uc&&r.ok!==false&&(!latest.has(r.uc)||r.read_at>latest.get(r.uc).read_at))latest.set(r.uc,r)
- const data=[...latest.values()],month=data.map(r=>r.month).filter(Boolean).sort().pop()
+ const shown=q.channels.filter(managed)
+ const data=[...latest.values()].filter(r=>shown.some(c=>norm(r.channel)===norm(c.name))),month=data.map(r=>r.month).filter(Boolean).sort().pop()
  const dates=incomeDates(q.day)
  const valid=data.filter(r=>r.month===month&&Number.isFinite(r.month_total))
  const total=valid.length?won(valid.reduce((n,r)=>n+r.month_total,0)):'미집계'
- const accounts=q.channels.map(c=>{
+ const accounts=shown.map(c=>{
   const row=y.filter(r=>r.key===c.key).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]
   const rev=data.find(r=>norm(r.channel)===norm(c.name))
   return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,revenue:rev}
@@ -376,6 +409,7 @@ function film(id,z,q=days[0]){
 const selected=new Map(),review=el('#reviewHeld')
 let allHeld=[],shownHeld=new Set(),expanded=false,only=false,matching=[],reviewItems=[],sets=new Map()
 function selectable(id,x){
+ if(!channelGroup.active||!channelGroup.managed(x.origin)||x.inactive27)return false
  return /^h[a-f0-9]{24}$/.test(id)&&x.archive&&x.box?.label==='보류'&&x.box.file&&x.box.dir&&!x.locked&&!days.some(b=>b.trash?.[id])
 }
 function bulkState(){
@@ -393,7 +427,7 @@ function trashed(id){return !!id&&days.some(b=>b.trash?.[id])}
 function shelf(){
  const used=new Set(Object.values(q.slots).map(z=>z.id)),f=el('#source').value,g=el('#kind').value,s=el('input').value
  const assigned=new Set(days.flatMap(b=>Object.values(b.slots).map(z=>z.id)))
- const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>!trashed(id)&&!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
+ const all=days.flatMap((day,d)=>Object.entries(day.items).filter(([id,x])=>channelGroup.managed(x.origin)&&!x.inactive27&&!trashed(id)&&!assigned.has(id)&&(!d||!x.archive&&x.ready)&&!days.some(b=>b.transfers?.[id]&&b!==day)).map(([id,x])=>[id,x,d]))
  sets=new Map()
  allHeld=[]
  for(const [id,x] of all){
@@ -404,7 +438,7 @@ function shelf(){
   sets.get(x.series).push({id,file:x.box.file,dir:x.box.dir})
  }
  el('#trashAll').disabled=!allHeld.length||busy
- el('#trashAll').title='전체 채널 보류 재고 중 삭제 가능 '+allHeld.length+'편'
+ el('#trashAll').title='관리채널 보류 재고 중 삭제 가능 '+allHeld.length+'편'
  const available=new Map(all.map(([id,x])=>[id,x]))
  for(const [id,v] of selected){
   const x=available.get(id)
@@ -450,7 +484,7 @@ function pendingEntry({origin,title,series,edition,number,kind}){
 function historyList(){
  const f=el('#historyFilter').value
  const time=v=>v?new Date(Date.parse(v)+32400000).toISOString().slice(0,16).replace('T',' '):'—'
- const rows=Object.values(q.trash||{}).filter(v=>!f||v.state===f).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
+ const rows=Object.values(q.trash||{}).filter(v=>channelGroup.managed(v.origin)&&(!f||v.state===f)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
  el('#history strong').textContent='삭제 리스트 · '+rows.length+'편'
  el('#historyList').innerHTML=rows.map(v=>{
   const cls=v.state==='삭제 완료'?'done':v.state==='삭제 대기'?'pending':'error'
@@ -474,13 +508,45 @@ el('main').addEventListener('click',e=>{
  root.querySelector('[data-future="'+CSS.escape(key)+'"]')?.focus({preventScroll:true})
 })
 document.addEventListener('trend-hold',()=>{try{if(days.length&&!root.querySelector('dialog[open]'))render()}catch{}})
+function renderArchive(){
+ const channels=q.channels.filter(c=>!channelGroup.managed(c.key))
+ const pc=c=>c.pc==='사무실'?'사무실 PC':c.pc==='히든'?'2번 PC':c.pc?esc(c.pc)+'번 PC':'담당 확인 필요'
+ const rows=channels.map(c=>{
+  const info=channelGroup.metadata(c.key)
+  const items=info?.archive||days.flatMap(day=>Object.values(day.items).filter(x=>x.origin===c.key&&x.inactive27).map(x=>({...x,day:x.previousDay27})))
+  const history=Object.values(q.slots).filter(z=>z.key===c.key&&(z.id||z.url||z.title)).sort((a,b)=>a.time.localeCompare(b.time))
+  const kind=k=>k==='S'?'숏폼':k==='L'?'롱폼':esc(k)
+  const saved=items.map(x=>`<li><b>${esc(x.day?.slice(5).replace('-','/'))} ${esc(x.time)}</b><i>${kind(x.kind)}</i>${esc(x.title)}</li>`).join('')
+  const records=history.map(z=>{
+   const title=esc(q.items[z.id]?.title||z.title||z.kind)
+   const success=z.state==='게시 성공'&&z.visibility!=='비공개'
+   const link=success&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//.test(z.url)
+   return `<li><b>${esc(z.actual||z.time)}</b><i class="${success?'success':''}">${esc(z.visibility==='비공개'?'비공개':z.state)}</i>${link?`<a href="${esc(z.url)}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:title}</li>`
+  }).join('')
+  const list=(label,html)=>`<div><h3>${label}</h3>${html?`<ul>${html}</ul>`:'<small>없음</small>'}</div>`
+  return `<div class="record" data-channel="${esc(c.key)}"><div class="who"><b>${esc(c.name)}</b><small>${pc(c)} · 보관 ${items.length}편</small></div>${list('게시 기록',records)}${list('보관한 영상 · 이전 일정',saved)}</div>`
+ }).join('')
+ el('#inactive-view').innerHTML=`<h2>비관리채널 보관함 <small>${channels.length}개 채널</small></h2><div class="saved"><div class="record head"><div>채널</div><div>${esc(q.day.slice(5).replace('-','/'))} 게시 기록</div><div>보관한 영상 · 이전 일정</div></div>${rows}</div>`
+}
+document.addEventListener('board-channeldata',()=>{if(q&&!channelGroup.active)renderArchive()})
+document.addEventListener('board-scope',()=>{
+ host.toggleAttribute('data-archive',!channelGroup.active)
+ if(!channelGroup.active){
+  reset();showHeld(false)
+  if(expanded)toggleHeld(false)
+  el('main').replaceChildren()
+ }
+ if(q)render()
+})
 function render(){
+ if(!channelGroup.active){renderArchive();return}
+ el('#inactive-view').replaceChildren()
  if(visibleDay!==q.day){visibleDay=q.day;futureChannels.clear()}
  if(el('#history').open)historyList()
- const jump=el('#jump')
- jump.innerHTML='<option value="">채널 이동</option>'+q.channels.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.name)+'</option>').join('')
- const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약','보류']
- el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+q.channels.length+'채널 · '+list.length+'칸'
+ const shown=q.channels.filter(managed),jump=el('#jump')
+ jump.innerHTML='<option value="">채널 이동</option>'+shown.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.name)+'</option>').join('')
+ const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>channelGroup.managed(z.key)&&(!d||futureChannels.has(String(z.key))))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약','보류']
+ el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+shown.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 앞 날짜의 시간 칸으로 드래그한 뒤 저장하세요.</small>'
  el('main').innerHTML='<div class="row"><div>채널 / 월 예상 수익</div><div>롱폼 · 가로</div>'+[1,2,3,4,5].map(i=>'<div>숏폼 '+i+(i<3?' · 세로':'')+'</div>').join('')+'</div>'+finances().map(c=>{
@@ -582,7 +648,7 @@ function previewBatch(){
    if(f.range.value!=='all'&&Number(f.range.value)!==d)continue
    const changes={}
    let locked=0,kept=0
-   for(const c of day.channels)for(const [i,kind] of ['숏폼','롱폼'].entries()){
+   for(const c of day.channels.filter(managed))for(const [i,kind] of ['숏폼','롱폼'].entries()){
     const mix=c.key==='life_geureochi'
     if(!f['on'+i].checked||mix&&i===0&&f.on1.checked)continue
     const gap=Number(f['gap'+i].value)*60,start=f['at'+i].value
@@ -643,8 +709,10 @@ async function load(force=false){
   // 주제표에는 방금 읽은 당일 배정만 전달한다. 임시 이동과 빈칸, 파일 정보는 제외한다.
   const slots=Object.values(q.slots||{}).filter(z=>z.id).map(({id,key,kind,state,actual,time})=>({id,key,kind,state,at:actual||time}))
   document.dispatchEvent(new CustomEvent('board-day-slots',{detail:{day:q.day,slots}}))
-  document.dispatchEvent(new CustomEvent('board-overview',{detail:{day:q.day,platform:'yt',total:q.channels.length,entries:Object.values(q.slots||{}).map(z=>({channel:q.channels.find(c=>c.key===z.key)?.name||z.key,time:z.time,state:z.state,title:q.items[z.id]?.title||z.number||z.kind}))}}))
-  if(el('#source').options.length===1)for(const c of q.channels)el('#source').add(new Option(c.name,c.key))
+  document.dispatchEvent(new CustomEvent('board-overview',{detail:{day:q.day,platform:'yt',keys:q.channels.map(c=>c.key),entries:Object.values(q.slots||{}).map(z=>({key:z.key,channel:q.channels.find(c=>c.key===z.key)?.name||z.key,time:z.time,state:z.state,title:q.items[z.id]?.title||z.number||z.kind}))}}))
+  const source=el('#source'),prior=source.value
+  source.replaceChildren(new Option('전체 관리채널',''),...q.channels.filter(managed).map(c=>new Option(c.name,c.key)))
+  if([...source.options].some(o=>o.value===prior))source.value=prior
   render();note(days.length===3?'':'일부 날짜의 편성 자료를 기다리는 중입니다.')
  }catch(e){note(e.message)}
 }
@@ -730,7 +798,7 @@ function reviewDeletion(entries,name,whole=false){
  if(moves.length){showHeld(false);note('시간 배치를 먼저 저장해 주세요.');return}
  version++
  const hidden=entries.filter(({id})=>!shownHeld.has(id)).length
- const scope=whole?'전체 채널 보류 재고':name==='단독'?'단독 보류 영상 전체':name?'〈'+name+'〉 세트':'선택한 보류 영상'
+ const scope=whole?'관리채널 보류 재고':name==='단독'?'단독 보류 영상 전체':name?'〈'+name+'〉 세트':'선택한 보류 영상'
  el('#reviewHeld strong').textContent=scope+' '+n+'편을 삭제할까요?'
  el('#reviewHeld p').textContent='롱폼 '+long+'편 · 숏폼 '+(n-long)+'편. '+(hidden?'현재 필터 밖의 '+hidden+'편도 포함됩니다. ':'')+(whole||name?'편성된 영상과 잠긴 재고는 제외합니다. ':'')+'아래 영상과 연결된 썸네일만 MYBOX 휴지통으로 이동합니다.'
  el('#reviewHeld ol').innerHTML=entries.map(({id})=>{
@@ -771,6 +839,7 @@ function reset(){
 const dayOf=n=>Number(n.closest('[data-day]')?.dataset.day??-1)
 function dest(n){return dayOf(n)<0?Math.max(0,dragDay):dayOf(n)}
 function checkDrop(n){
+ if(!channelGroup.active)throw Error('비관리채널에는 배치할 수 없습니다.')
  const d=dest(n),day=days[d]
  if(dragDay>=0&&dragDay!==d){
   const origin=days[dragDay],source=Object.values(origin.slots).find(z=>z.id===drag)

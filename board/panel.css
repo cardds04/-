@@ -3,7 +3,7 @@
 body{font-family:var(--font-anthropic-sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #dash-root{max-width:1512px;padding:0 clamp(16px,3vw,48px) 60px}
 #dash-root:not([data-view=ops])>.gb,#dash-root>[hidden],#overview>[hidden]{display:none!important}
-#dash-root[data-view=grid]{max-width:none}
+#dash-root[data-view=grid]:not([data-scope=inactive]){max-width:none}
 button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #749cff;outline-offset:2px}
 .pagebar{min-height:70px;display:flex;align-items:center;gap:clamp(20px,3vw,52px);position:sticky;top:0;z-index:32;background:#fff;box-shadow:0 1px 0 var(--rule)}
 .pagebar:before{content:"";position:absolute;inset:0 calc(-1 * (100vw - 100%) / 2);background:#fff;box-shadow:0 1px 0 var(--rule);z-index:-1}
@@ -38,10 +38,10 @@ html{overflow-x:clip;scroll-padding-top:88px}
 #login form{box-shadow:0 16px 72px #25456614;border-color:var(--rule);padding:32px}
 #login h1{font:750 24px var(--font-anthropic-sans)}#login button{background:var(--blue);color:white;border-radius:9px}
 @media(min-width:941px){
- #dash-root[data-view=grid]{padding-right:calc(var(--held-width,320px) + 22px);padding-left:22px}
- #dash-root[data-view=grid] .pagebar:before{right:-21px;left:-22px}
- #dash-root[data-view=grid] .pagebar{gap:20px}
- #dash-root[data-view=grid] #board-tabs{gap:16px}
+ #dash-root[data-view=grid]:not([data-scope=inactive]){padding-right:calc(var(--held-width,320px) + 22px);padding-left:22px}
+ #dash-root[data-view=grid]:not([data-scope=inactive]) .pagebar:before{right:-21px;left:-22px}
+ #dash-root[data-view=grid]:not([data-scope=inactive]) .pagebar{gap:20px}
+ #dash-root[data-view=grid]:not([data-scope=inactive]) #board-tabs{gap:16px}
 }
 @media(max-width:1370px){[data-view=grid] #site-stamp,[data-view=grid] #board-tabs svg{display:none}}
 @media(max-width:1120px){#site-stamp{display:none}#board-tabs{gap:16px}.pagebar{gap:18px}}
@@ -70,3 +70,21 @@ html{overflow-x:clip;scroll-padding-top:88px}
  #board-tabs button,#board-tabs button[aria-selected=true]{font-size:13px;letter-spacing:-.055em}#board-tabs{gap:5px}
 }
 @container shell (max-width:350px){#site-stamp{display:none}#board-tabs button,#board-tabs button[aria-selected=true]{font-size:12px}#stats button{padding:9px 7px}#stats i{display:none}#stats span{grid-column:1/3}}
+
+/* YouTube channel groups share the schedule, topic and trend views. */
+#scope-area{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:18px}
+#channel-scope{display:flex;gap:3px;padding:4px;border-radius:12px;background:#e7edf6}
+#channel-scope button{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;border:0;padding:8px 16px;cursor:pointer;font:inherit;font-size:15px;font-weight:700;color:#52657d;background:transparent;letter-spacing:-.03em}
+#channel-scope button:hover{background:#ffffff88}
+#channel-scope b{font-size:13px;font-weight:700;line-height:20px;min-width:21px;padding-inline:5px;border-radius:12px;background:#d6e0ef;color:#485c76}
+#channel-scope button[aria-selected=true]{background:white;color:var(--blue);box-shadow:0 1px 4px #1a395220}
+#channel-scope [aria-selected=true] b{color:white;background:var(--blue)}
+#scope-area>span{font-size:13px;color:#566883;font-weight:600}
+#dash-root:not([data-scope=inactive]) #scope-area>span,#dash-root:is([data-view=ig],[data-view=ops]) #scope-area{display:none}
+#board-tabs button:disabled{cursor:not-allowed;color:#8894a6}
+#dash-root:not([data-view=ig]) #scope-area+#overview{padding-top:14px}
+@media(max-width:760px){
+ #scope-area{margin-top:14px;justify-content:center}
+ #channel-scope{width:100%}#channel-scope button{flex:1;padding:8px}
+ #dash-root:not([data-view=ig]) #scope-area+#overview{margin-top:12px;padding:0}
+}
