@@ -39,6 +39,9 @@ em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radi
 .more{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);background:#f7f9fc;border-top:1px dashed #cfd8e3;font-size:15.5px;line-height:1.55}
 .more>div{padding:12px 16px;min-width:0}.more p{margin:0 0 8px;word-break:keep-all}.more h4{margin:10px 0 2px;font-size:14px;color:#5b6b80}
 .more ul{margin:0;padding:0;list-style:none}.more li{padding:2px 0;word-break:keep-all}.more time{color:#5b6b80;margin-right:7px;font-variant-numeric:tabular-nums}
+.ighead{margin-top:24px}.igline{display:grid;grid-template-columns:minmax(158px,1fr) minmax(180px,1.4fr) 1fr;align-items:center;gap:8px;padding:11px 16px;font-size:16px;line-height:1.4}
+.igline+.igline{border-top:1px solid #e1e7ee}.igline time{font-variant-numeric:tabular-nums;font-weight:700;color:#185746}.igline small{font-size:14px;color:#516784}
+@media(max-width:760px){.igline{grid-template-columns:1fr;gap:2px}.igline time{font-size:17px}}
 .err{padding:20px;font-size:16px}
 @media (max-width:760px){.hd{display:none}.row,.more{grid-template-columns:minmax(0,1fr)}.row>span{padding:4px 14px}.row>span+span,.more>div{border-left:0}.nm{padding-top:12px!important;align-self:auto}.row>span:last-child{padding-bottom:12px}
 .k{display:inline;font-size:14px;font-weight:700;color:#5b6b80;flex:none}.t b{font-size:18px}.more>div:first-child{display:none}.more>div{padding:8px 14px 12px}}`
@@ -75,13 +78,20 @@ function detail(c, k) {
   const r = rate(z)
   return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${r ? `<p><b>${esc(r.label)}</b> · ${esc(r.note)}</p>` : ''}${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
 }
+function instagramPlan() {
+  const rows = T.instagram || []
+  if (!rows.length) return ''
+  const count = rows.reduce((n, a) => n + (a.paused ? 0 : Number(a.limit)), 0)
+  return `<div class="top ighead"><h2>인스타그램</h2><span class="sub">${rows.length}개 계정 · 하루 ${count}편 · 한국 시간</span></div>
+  <div class="tb"><div class="gr">게시 계획 · 같은 계정은 최소 4시간 간격</div>${rows.map(a => `<div class="igline"><b>@${esc(a.account)}</b><span>${esc(a.subject)} <small>· 하루 ${Number(a.limit)}편</small></span><time>${a.paused ? '보류' : a.times.map(esc).join('　')}</time></div>`).join('')}</div>`
+}
 function render() {
   const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0); let g = ''
   root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 누르면 게시 간격과 주제 변경 기록이 나옵니다</span></div>
 <div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제 · 게시 주기</span><span>숏폼 주제 · 게시 주기</span></div>${T.channels.map(c => {
     const h = c.group !== g ? `<div class="gr ${esc(c.group)}">${G[c.group] || ''}</div>` : ''; g = c.group; const o = open.has(c.key)
     return `${h}<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
-  }).join('')}</div>`
+  }).join('')}</div>${instagramPlan()}`
 }
 root.addEventListener('click', e => { const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
 document.addEventListener('board-day-slots', e => {
