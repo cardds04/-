@@ -596,6 +596,9 @@ async function load(force=false){
   }
   for(const b of days.slice(1))for(const z of Object.values(b.slots))if(q.trash?.[z.id])z.state=q.trash[z.id].state
   moves=[];last=Date.now()
+  // 주제표에는 방금 읽은 당일 배정만 전달한다. 임시 이동과 빈칸, 파일 정보는 제외한다.
+  const slots=Object.values(q.slots||{}).filter(z=>z.id).map(({id,key,kind,state,actual,time})=>({id,key,kind,state,at:actual||time}))
+  document.dispatchEvent(new CustomEvent('board-day-slots',{detail:{day:q.day,slots}}))
   if(el('#source').options.length===1)for(const c of q.channels)el('#source').add(new Option(c.name,c.key))
   render();note(days.length===3?'':'일부 날짜의 편성 자료를 기다리는 중입니다.')
  }catch(e){note(e.message)}

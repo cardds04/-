@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const num = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : Number(n || 0).toLocaleString('ko-KR')
 const G = { money: '수익화', test: '시험 채널', etc: '비수익화' }, KN = { L: '롱폼', S: '숏폼' }
 const ST = { 확정: ['ok', '확정'], 시험: ['try', '시험 중'], 정할것: ['todo', '정할 것'], 안함: ['off', '안 함'] }
-let T = null, K = {}, open = new Set()
+let T = null, K = {}, schedule = null, open = new Set()
 const css = `
 :host{display:block;margin:0 0 28px;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#14263a}
 *{box-sizing:border-box}
@@ -25,7 +25,12 @@ h2{margin:0;font-size:25px;font-weight:700}
 em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radius:5px;padding:1px 6px;margin-left:4px}
 .row>span{padding:5px 16px 6px;min-width:0}.row>span+span{border-left:1px solid #e1e7ee}
 .nm{font-size:18px;font-weight:700;align-self:center;word-break:keep-all}
-.t{display:flex;align-items:center;gap:9px}.t b{font-size:19px;line-height:1.25;font-weight:700;word-break:keep-all}
+.t{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap}
+.rate{font-size:14px;line-height:1.35;font-weight:700;white-space:nowrap;color:#144c90;margin-left:auto}
+.rate.pause{color:#687588}
+.plan{display:flex;gap:2px 9px;flex-wrap:wrap;font-size:14px;color:#40536b;margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.plan strong{color:#15589e}.plan .done{color:#166534}.plan small{font-size:inherit;color:#687588}
+.t b{font-size:19px;line-height:1.25;font-weight:700;word-break:keep-all}
 .st{flex:none;font-size:13px;font-weight:700;padding:2px 9px;border-radius:6px;white-space:nowrap}
 .st.ok{background:#dff3e6;color:#17613a}.st.try{background:#dfeafd;color:#1d4c96}.st.todo{background:#ffe3cf;color:#97400a}.st.off{background:#e9ecf0;color:#566274}
 .todo b,.off b{color:#66758a}
@@ -39,25 +44,59 @@ em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radi
 .k{display:inline;font-size:14px;font-weight:700;color:#5b6b80;flex:none}.t b{font-size:18px}.more>div:first-child{display:none}.more>div{padding:8px 14px 12px}}`
 const line = (key, k) => (K[key] || {})[k] || {}
 const day = s => String(s || '').replace(/^(\d\d-\d\d).*/, '$1').replace(/^내일.*/, '내일').replace(/^\d\d:\d\d$/, '오늘')
+// 편성 횟수와 당일 실제 배정을 구분한다. 주제가 바뀐 뒤에는 이전 기준을 표시하지 않는다.
+const rate = z => z.cadence?.topic === z.name ? z.cadence : null
+function daily(c, k) {
+  if (!schedule) return ''
+  const z = c[k], seen = new Set(), counts = new Map(), labels = ['게시 성공', '예약', '대기', '진행 중']
+  let old = 0
+  for (const s of schedule.slots) {
+    if (s.key !== c.key || s.kind !== KN[k] || !labels.includes(s.state) || seen.has(s.id)) continue
+    seen.add(s.id)
+    const minute = Date.parse(schedule.day + 'T' + s.at + '+09:00') / 60000
+    if (s.state === '게시 성공' && minute < Math.floor(z.from / 60)) { old++; continue }
+    counts.set(s.state, (counts.get(s.state) || 0) + 1)
+  }
+  if (!seen.size && ['안함', '정할것'].includes(z.state)) return ''
+  const d = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
+  const when = d === schedule.day ? '오늘' : esc(schedule.day.slice(5))
+  const breakdown = labels.filter(a => counts.has(a)).map(a => a === '게시 성공' ? `<span class="done">공개 ${counts.get(a)}</span>` : `<span>${a} ${counts.get(a)}</span>`).join('')
+  return `<span class="plan"><strong>${when} 편성 ${seen.size - old}편</strong>${breakdown}${old ? `<small>이전 주제 ${old}편 별도</small>` : ''}</span>`
+}
 function cell(c, k) {
   const z = c[k], [cls, lab] = ST[z.state] || ['off', z.state], l = line(c.key, k), p = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub)[0], w = (l.wait || [])[0], bits = []
+  const r = rate(z)
   if (p && z.state !== '정할것') bits.push(p.pub < (z.from || 0) ? '이 주제로 올린 편 아직 없음' : `${esc(day(p.at))} 올린 편 <i>${num(p.views)}회</i>`)      // 옛 주제로 올린 편의 조회수를 새 주제 아래 보이지 않는다
   if (w) bits.push(/추세/.test(w.when) ? '다음 편 <i>앞 편 꺾이면</i>' : `다음 편 <i>${esc(day(w.when))}</i>`); else if (z.state !== '안함') bits.push('다음 편 없음')
-  return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${z.state === '안함' ? '' : `<span class="st ${cls}">${lab}</span>`}</span><span class="n">${bits.join(' · ')}</span></span>`
+  return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${z.state === '안함' ? '' : `<span class="st ${cls}">${lab}</span>`}${r ? `<span class="rate${/보류|미정|^0편/.test(r.label) ? ' pause' : ''}" title="${esc(r.note)}">${esc(r.label)}</span>` : ''}</span>${daily(c, k)}<span class="n">${bits.join(' · ')}</span></span>`
 }
 function detail(c, k) {
   const z = c[k], l = line(c.key, k), P = (l.posted || []).filter(x => x.live !== false).sort((a, b) => b.pub - a.pub).slice(0, 3), W = (l.wait || []).slice(0, 4)
-  return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
+  const r = rate(z)
+  return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${r ? `<p><b>${esc(r.label)}</b> · ${esc(r.note)}</p>` : ''}${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
 }
 function render() {
   const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0); let g = ''
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 누르면 설명과 바뀐 기록이 나옵니다</span></div>
-<div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제</span><span>숏폼 주제</span></div>${T.channels.map(c => {
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 누르면 게시 간격과 주제 변경 기록이 나옵니다</span></div>
+<div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제 · 게시 주기</span><span>숏폼 주제 · 게시 주기</span></div>${T.channels.map(c => {
     const h = c.group !== g ? `<div class="gr ${esc(c.group)}">${G[c.group] || ''}</div>` : ''; g = c.group; const o = open.has(c.key)
     return `${h}<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
   }).join('')}</div>`
 }
 root.addEventListener('click', e => { const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
+document.addEventListener('board-day-slots', e => {
+  if (!e.detail?.day || !Array.isArray(e.detail.slots)) return
+  schedule = e.detail
+  if (T) root.querySelectorAll('.row').forEach(row => {
+    const c = T.channels.find(x => x.key === row.dataset.key)
+    if (!c) return
+    for (const [i, k] of ['L', 'S'].entries()) {
+      const node = row.children[i + 1]
+      node.querySelector('.plan')?.remove()
+      node.querySelector('.n').insertAdjacentHTML('beforebegin', daily(c, k))
+    }
+  })
+})
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
