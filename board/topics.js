@@ -40,6 +40,7 @@ em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radi
 .more>div{padding:12px 16px;min-width:0}.more p{margin:0 0 8px;word-break:keep-all}.more h4{margin:10px 0 2px;font-size:14px;color:#5b6b80}
 .more ul{margin:0;padding:0;list-style:none}.more li{padding:2px 0;word-break:keep-all}.more time{color:#5b6b80;margin-right:7px;font-variant-numeric:tabular-nums}
 .ighead{margin-top:24px}.igline{display:grid;grid-template-columns:minmax(158px,1fr) minmax(180px,1.4fr) 1fr;align-items:center;gap:8px;padding:11px 16px;font-size:16px;line-height:1.4}
+.igslots{display:flex;gap:4px 12px;flex-wrap:wrap}.igslot{font-size:14px;white-space:nowrap}.igslot a{color:#147243;font-weight:750}.igslot .check{color:#ae4415}.igslot .waiting{color:#1c57ad}
 .igline+.igline{border-top:1px solid #e1e7ee}.igline time{font-variant-numeric:tabular-nums;font-weight:700;color:#185746}.igline small{font-size:14px;color:#516784}
 @media(max-width:760px){.igline{grid-template-columns:1fr;gap:2px}.igline time{font-size:17px}}
 .err{padding:20px;font-size:16px}
@@ -78,12 +79,23 @@ function detail(c, k) {
   const r = rate(z)
   return `<div><p><b>${KN[k]}</b> ${esc(z.desc)}</p>${r ? `<p><b>${esc(r.label)}</b> · ${esc(r.note)}</p>` : ''}${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
 }
+let igToday = null
+function instagramSlots(a) {
+  const slots = igToday?.instagram?.[a.key]
+  if (a.paused) return '보류'
+  if (!slots?.length) return '<small>배정 확인 필요</small>'
+  return slots.map(v => {
+    const done = v.state === '게시 성공' && /^https:\/\/www\.instagram\.com\/(?:p|reels?)\/[a-zA-Z0-9_-]+\/?$/.test(v.url)
+    const state = done ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(v.url) + '">공개 ↗</a>' : '<strong class="' + (v.state === '대기' ? 'waiting' : 'check') + '">' + esc(v.state) + '</strong>'
+    return '<span class="igslot"><time>' + esc(v.time) + '</time> <small>' + (v.serial ? '#' + esc(v.serial) : '미배정') + '</small> ' + state + '</span>'
+  }).join('')
+}
 function instagramPlan() {
   const rows = T.instagram || []
   if (!rows.length) return ''
   const count = rows.reduce((n, a) => n + (a.paused ? 0 : Number(a.limit)), 0)
   return `<div class="top ighead"><h2>인스타그램</h2><span class="sub">${rows.length}개 계정 · 하루 ${count}편 · 한국 시간</span></div>
-  <div class="tb"><div class="gr">게시 계획 · 같은 계정은 최소 4시간 간격</div>${rows.map(a => `<div class="igline"><b>@${esc(a.account)}</b><span>${esc(a.subject)} <small>· 하루 ${Number(a.limit)}편</small></span><time>${a.paused ? '보류' : a.times.map(esc).join('　')}</time></div>`).join('')}</div>`
+  <div class="tb"><div class="gr">${esc(igToday?.day || "")} · 1번 PC · 같은 계정 최소 4시간 간격</div>${rows.map(a => `<div class="igline"><b>@${esc(a.account)}</b><span>${esc(a.subject)} <small>· 하루 ${Number(a.limit)}편</small></span><div class="igslots">${instagramSlots(a)}</div></div>`).join('')}</div>`
 }
 function render() {
   const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0); let g = ''
@@ -110,9 +122,9 @@ document.addEventListener('board-day-slots', e => {
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
-    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites'], token }) }), j = await r.json()
+    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites', 'queue'], token }) }), j = await r.json()
     if (!j.ok || !j.data?.topics?.channels) throw 0
-    T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
+    igToday = j.data.queue; T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
   } catch (e) { if (!T) root.innerHTML = `<style>${css}</style><div class="err">채널 주제표를 불러오지 못했습니다. 새로고침을 눌러 주세요.</div>` }
 }
 load(); setInterval(() => { if (!document.hidden && !host.hidden) load() }, 180000)
