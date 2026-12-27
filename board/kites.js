@@ -149,6 +149,26 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 .memo dl{grid-template-columns:minmax(0,1fr);gap:2px}.memo dt{margin-top:7px}
 }
 @media (max-width:560px){.memo.all dl{grid-template-columns:minmax(0,1fr);gap:2px}.memo.all dt{margin-top:7px}h2{font-size:22px}.sub{font-size:13.5px}.chips{margin-left:0}.chip{font-size:14.5px;padding:6px 14px}.ch{padding:14px 13px 2px}.ch>header b{font-size:20px}}
+:host{font:14px/1.5 var(--font-anthropic-sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em;--cds-chart-grid:#e7edf4;--color-text-secondary:#516782;--color-fg-muted:#61748c;--color-warn:#b56213}
+:host([hidden]){display:none!important}
+.top{align-items:center;gap:10px 14px;margin-bottom:12px}
+h2{font-size:22px;letter-spacing:-.04em}
+.sub{font-size:13px}.sub time{font-weight:700;color:#2256c9}
+.fold,.chip,.chip.money,select{font:600 13px/1.5 var(--font-anthropic-sans);background:white;color:#405675;border:1px solid var(--rule);border-radius:8px;padding:7px 12px;box-shadow:none;text-decoration:none}
+.chips{gap:5px;margin-left:0}.chip.money:before{display:none}
+.chip[aria-pressed=true],.chip.money[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue);box-shadow:none}
+.fold:hover,.chip:not([aria-pressed=true]):hover{background:#eef4ff}
+.tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}.tools select{min-width:145px}
+[data-fold]{margin-left:auto}button:focus-visible,select:focus-visible{outline:3px solid #749cff;outline-offset:2px}
+.legend{font-size:13px;gap:6px 18px}.legend i{height:10px;width:15px}
+.ch>header b{font-size:19px}.ch{padding:18px 22px;scroll-margin-top:94px;border-color:var(--rule)}
+.tag,.tag.money{background:#eaf1ff;color:#2457bc;padding:3px 9px;border:0;font-size:12px;box-shadow:none;border-radius:6px}
+.tag.money{background:#dff5ed;color:#08704d}
+.lab{font-size:16px}.gate{background:#f1f5fb;font-size:14px}.info{border-color:var(--rule);background:#f9fbff}.info .t{font-size:18px}
+.tile.cur{box-shadow:0 0 0 3px var(--ring),0 4px 10px #1f3f7a18}.kick,.tile .bd,.tile .bv{border-radius:6px}
+.htab th{background:#edf2f9}.htab tr.now td{background:#f0f5ff;color:#2450ae}
+@container card (min-width:1000px){.hgrid{grid-template-columns:minmax(0,1.3fr) minmax(402px,1fr)}}
+@media(max-width:760px){.ch{padding:12px}.top{gap:6px}.top .sub{order:4;width:100%;line-height:1.5}.fold,.chip,.chip.money,select{font-size:12px;padding:6px 8px}.ch>header b,h2{font-size:18px}.legend{font-size:12px}.htab td,.htab th{font-size:12px;padding:5px 6px}.ch .info{padding:10px}.tags,.t{overflow-wrap:anywhere}.chips{gap:4px}.hleg{font-size:12px}}
 `
 
 function chart(p, cap, key, W, H, base) {
@@ -408,10 +428,11 @@ function render(fresh) {
   const groups = ['전체', ...new Set(data.channels.map(c => c.group))], cs = data.channels.filter(c => group === '전체' || c.group === group)
   const at = (data.updated_at || '').slice(11, 16), openN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'open').length, 0), waitN = data.channels.reduce((n, c) => n + ['L', 'S'].filter(k => c[k]?.gate?.st === 'wait').length, 0)
   const money = g => g === '수익화' ? ' money' : ''
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub">${data.mode ? esc(data.mode) : `줄마다 한 편씩 · 앞 편이 꺾이거나 올린 지 ${data.cap / 24}일이 지나면 다음 편`} · 올리는 줄 ${openN} · 기다리는 줄 ${waitN} · ${esc(at)} 기준</span>
-<button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump title="아래 게시 대기열(시간표)로 내려가기">게시 대기열 ↓</button><div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>추세판</h2><span class="sub" title="${esc(data.mode || '')}">조회수 실측 <time>${esc((data.updated_at||'').slice(5,10).replace('-','/'))} ${esc(at)}</time> · ${data.channels.length}개 채널 · 게시 가능 ${openN} · 대기 ${waitN}</span>
+<button class="fold" data-fold>${open ? '접기' : '펼치기'}</button><button class="fold" data-jump>게시 일정 보기</button></div>
+<div class="tools">${open?`<select data-find aria-label="추세 채널로 이동"><option value="">채널 이동</option>${cs.map(c=>`<option value="${esc(c.key)}">${esc(c.name)}</option>`).join('')}</select>`:''}<div class="chips">${open ? groups.map(g => `<button class="chip${money(g)}" data-group="${esc(g)}" aria-pressed="${g === group}">${esc(g)}</button>`).join('') : ''}</div></div>
 ${open ? `<div class="legend"><span><i></i>왼쪽 = 올린 편</span><span><i class="c"></i>굵은 테 = 현재(가장 최근에 올린 편)</span><span><i class="g"></i>점선 테 = 올릴 예정</span><span><i class="s"></i>주황 점선 = 예상 시각이 잡힌 편</span><span><i class="w"></i>흐린 것 = 대기</span><span>누르면 아래 정보가 바뀝니다</span>${live ? `<span>대기 편의 시각·순서 = 게시현황판 그대로(${esc(liveAt)} 에 읽음)</span>` : ''}</div>
-${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch${c.key === flash ? ' flash' : ''}" data-ch="${esc(c.key)}"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${c.group === '수익화' ? '💰 ' : ''}${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
+${memo(data.memo, 'Claude 코멘트 — 전체 채널을 같이 보면')}<div class="grid">${cs.map(c => `<article class="ch${c.key === flash ? ' flash' : ''}" data-ch="${esc(c.key)}"><header><b>${esc(c.name)}</b><button class="tag${money(c.group)}" data-group="${esc(c.group)}" data-toggle="1" title="${esc(c.group)} 채널만 보기(다시 누르면 전체)">${esc(c.group)}</button></header>${memo(c.memo)}${track(c, 'L')}${track(c, 'S')}</article>`).join('')}</div>` : ''}`
   mount(fresh ? null : keep)
 }
 
@@ -462,6 +483,12 @@ async function load() {
     window.trendHold = Object.fromEntries(data.channels.flatMap(c => [['L', '롱폼'], ['S', '숏폼']].filter(([k]) => c[k]?.trend).map(([, n]) => [c.key + '|' + n, 1]))); document.dispatchEvent(new Event('trend-hold'))      // 게시현황판(queue.js)도 시각 대신 「추세반영대기」
   } catch (e) { if (!data) root.innerHTML = `<style>${css}</style><div class="err">추세판을 불러오지 못했습니다.</div>` }
 }
+root.addEventListener('change',e=>{
+  if(!e.target.matches('[data-find]')||!e.target.value)return
+  root.querySelector('article.ch[data-ch="'+CSS.escape(e.target.value)+'"]')?.scrollIntoView({block:'start'})
+  e.target.value=''
+})
+document.addEventListener('board-refresh',load)
 load(); setInterval(load, 180000)
 let rw = Math.round(host.clientWidth), rt = 0; new ResizeObserver(() => { const n = Math.round(host.clientWidth); if (Math.abs(n - rw) > 6) { rw = n; clearTimeout(rt); rt = setTimeout(() => render(true), 120) } }).observe(host)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })

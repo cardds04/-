@@ -226,12 +226,55 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 #accounts{overflow:auto;max-width:100%}#accounts table{min-width:760px;font-variant-numeric:tabular-nums}
 #accounts td:nth-last-child(-n+3),#accounts th:nth-last-child(-n+3){text-align:right;white-space:nowrap}
 @media(max-width:850px){.revDays{order:3;flex-basis:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.revDay{padding:6px}.revDay b{font-size:14px}.revDay small{white-space:normal;font-size:10px}.summary{gap:6px}.revDay .stamp{flex-wrap:wrap}}
+:host{display:block;font:14px/1.4 var(--font-anthropic-sans);color:var(--color-fg);font-variant-numeric:tabular-nums;letter-spacing:-.02em;container:queue / inline-size}
+:host([hidden]){display:none!important}
+button,input,select,.shelfGroup{border-radius:8px;border-color:var(--rule)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #749cff;outline-offset:2px}
+button:not(:disabled):hover{filter:brightness(.96)}
+header{background:transparent;color:var(--color-fg);padding:0 0 14px}
+header strong{font-size:22px;letter-spacing:-.045em}header small{font-size:13px;color:#5c6e88}
+header button,header select,.summary button{padding:8px 12px;font-size:13px}
+#save,#commit,.addTime,.pick{background:var(--blue);border-color:var(--blue)}#batchOpen,#expandHeld{background:#eef3ff;color:#224fb8;border-color:#d9e4fe}
+.summary{border:1px solid var(--rule);border-radius:14px;padding:14px 16px;gap:14px;font-size:14px}
+.summary>span b{font-size:21px}.summary>small{line-height:1.55;font-size:12px}
+.revDay{padding:7px 11px;border:0}.revDay .stamp{align-items:center}
+nav{padding:14px 0 0;background:none;gap:6px}
+nav button{background:#fff;border:1px solid var(--rule);font-size:13px;padding:7px 12px}
+nav button.on{background:var(--blue);border-color:var(--blue)}nav small{font-size:12px}nav [data-filter="보류"]{color:#8f530e;background:#fff3dd}nav [data-filter="보류"].on{color:white;background:#945312}
+main{background:none}main .row,main .row.todayOnly{border-color:var(--rule)}
+main .row>div.channelHead:first-child{border-radius:12px 0 12px 0;padding:10px 13px;min-width:min(100%,372px);gap:6px}
+.channelHead .money{gap:7px}.channelHead .money span{font-size:12px}
+.channelHead .toKite{font-size:12px;padding:3px 7px}
+main .row>div.daybar{color:#394e6d;background:#f1f4f9;padding:5px 8px 5px 12px}main .row>div.daybar>b{font-size:14px}
+.hour{font-size:16px}.hour:not(:disabled){border-style:solid;border-color:#dbe5fe;background:#eff5ff;color:#2354c6}.custom .hour:not(:disabled){border-color:#dfdcff;background:#f4f1ff;color:#5941bb}
+main .row .film{border-color:var(--rule)}.row .film b span{font-size:12px}.film p{font-weight:650}
+main .row>div.unplaced{background:#fff8ed}.row .unplaced .film{max-width:100%;min-width:0}
+main .newSlot:not(.over,.eligible),.dropHere:not(.eligible){background:#f8fafd;border-color:#cdd7e7;color:#62748e}
+#notice{top:78px}.row{scroll-margin-top:90px}
+footer,footer.expanded{background:white;border-left:1px solid var(--rule);box-shadow:none}
+footer #count{font-size:17px;color:var(--color-fg)}
+footer #groupMode,footer #dateSort,footer #source,footer #kind,footer input[type=search]{border-color:var(--rule);padding:9px}
+footer .shelfGroup{border-radius:10px}#bin{background:#fff8f8;border-color:#e4b1b9}
+@container queue (max-width:960px){
+ .summary{gap:8px;padding:11px}.revDays{order:4;flex-basis:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+ nav .end{display:none}.revDay b{font-size:15px}
+}
+@container queue (max-width:800px){#notice{top:94px}header small{flex:1}header strong{font-size:20px}header{gap:6px}header button,header select{padding:7px;font-size:13px}header #day{flex-basis:60%}header .end{margin-left:0}}
+@container queue (max-width:570px){
+ .summary>small{display:none}.summary>span,.summary button{font-size:12px}.summary>span b{font-size:17px}
+ .revDay{padding:5px}.revDay b{font-size:13px}.revDay .stamp{font-size:11px;flex-wrap:wrap}.revDay small{white-space:normal;font-size:11px}
+ #day{font-size:12px}#reload{display:none}header select,header button{padding:7px 6px;font-size:12px}header select{max-width:32%}
+ nav button{padding:6px 9px;font-size:12px}main .row{gap:6px}
+ .row .film:not(.wide) img,.row .film .no{width:42px;height:76px}.row .film p{font-size:13px;word-break:break-all}.row .film{min-height:90px}.row .film .actions{gap:2px}
+ .row .film b,.row .film b span{font-size:11px}.hour{font-size:14px;padding:5px}.hour span,.daybar small{font-size:11px}main .daybar .addTime{font-size:11px}
+ #drawer{top:auto;bottom:14px;right:12px;writing-mode:horizontal-tb;padding:11px 16px;border-radius:24px;box-shadow:0 4px 14px #16305936}
+}
 </style>
-<header><strong>게시 대기열</strong><small id="day"></small><button class="end" id="reload">새로고침</button><button id="batchOpen">전체시간재조정</button><button id="save" disabled>시간 배치 저장</button></header>
+<header><strong>게시 일정</strong><small id="day"></small><select class="end" id="jump" aria-label="게시 일정 채널로 이동"><option value="">채널 이동</option></select><button id="reload">새로고침</button><button id="batchOpen">전체 시간 재조정</button><button id="save" disabled>시간 배치 저장</button></header>
 <div class="summary"></div><div id="accounts" hidden></div><nav></nav><div id="notice"><span class="end" id="note" role="status"></span><button hidden id="cancel">취소</button><button hidden id="commit">시간 배치 저장</button></div><main></main><button id="drawer" aria-expanded="false">보류 재고</button>
 <footer data-target="held"><section><b id="count">보류 재고</b><button id="expandHeld" aria-expanded="false">▦ 모아보기 · 선택 삭제</button><button id="shut" aria-label="보류 재고 닫기">닫기</button><select id="source"><option value="">전체 채널</option></select><select id="kind"><option value="">전체 형식</option><option>롱폼</option><option>숏폼</option></select><select id="groupMode" aria-label="보류 재고 묶기"><option value="series">시리즈별</option><option value="date">날짜별</option></select><select id="dateSort" aria-label="MYBOX 영상 생성일 순서"><option value="desc">최신순</option><option value="asc">오래된순</option></select><input type="search" placeholder="시리즈·제목·번호 검색"><div id="groupTools"><button id="trashAll" class="setTrash">전체 삭제</button><button id="openAll">모두 펼치기</button><button id="closeAll">접기</button><button id="showHistory">삭제 리스트</button></div><small>재고를 시간에 끌어 놓거나 ‘배치’ 후 시간을 누르세요.</small></section><div id="multiBar" hidden><label><input type="checkbox" id="checkPage"> <span id="matchCount"></span></label><button id="onlyChecked" aria-pressed="false">선택만 보기</button><button id="uncheck">전체 해제</button><button class="end danger" id="bulkRemove" disabled>선택 삭제</button></div><article></article><button id="bin" type="button" title="삭제 리스트 보기"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span><b>휴지통</b><small>영상이나 시리즈를 여기로 끌어 놓으세요</small></span></button></footer>
 <dialog><form><strong></strong><small id="dateHint"></small><label>게시 시간<input type="time" required step="60" name="clock"></label><label>영상 형식<select name="format"><option>숏폼</option><option>롱폼</option></select></label><small id="warning" role="alert"></small><div class="buttons"><button type="button" id="dismiss">취소</button><button class="addTime">＋ 시간 추가</button></div></form></dialog>
-<dialog id="batch"><form><strong>전체시간재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
+<dialog id="batch"><form><strong>전체 시간 재조정</strong><select name="range" aria-label="적용 날짜"><option value="all">오늘 · 내일 · 모레</option><option value="0">오늘</option><option value="1">내일</option><option value="2">모레</option></select>
 ${['숏폼','롱폼'].map((k,i)=>`<fieldset><label class="check"><input type="checkbox" name="on${i}" checked>${k}</label><label>시작 시각<input name="at${i}" type="time" value="${i?'06:00':'08:00'}"></label><label>간격 (시간)<input name="gap${i}" type="number" step="0.5" min="0.5" max="24" value="${i?12:2}"></label></fieldset>`).join('')}
 <small>채널별 남은 칸을 시간순으로 재배치합니다. 트로트는 두 형식을 함께 옮기며 둘 다 선택하면 롱폼 기준입니다. 지난 시각·고정 칸은 건너뜁니다.</small><div id="result" role="status"></div><div class="buttons"><button id="closeBatch" type="button">취소</button><button class="addTime">일괄 적용</button></div></form></dialog>
 <dialog id="history"><header><strong>삭제 리스트</strong><button class="end" id="closeHistory">닫기</button></header><select id="historyFilter"><option value="">전체</option><option>삭제 대기</option><option>삭제 완료</option><option>삭제 확인 필요</option></select><div id="historyList"></div></dialog>
@@ -241,8 +284,7 @@ function layoutHeld(){
  const page=document.getElementById('dash-root')
  const width=el('footer').classList.contains('expanded')?'clamp(525px,39vw,700px)':'clamp(316px,23vw,380px)'
  host.style.setProperty('--held-width',width)
- page.style.maxWidth=smallScreen.matches?'1280px':'none'
- page.style.paddingRight=smallScreen.matches?'30px':'calc('+width+' + 14px)'
+ page.style.setProperty('--held-width',width)
 }
 function showHeld(open){
  el('footer').classList.toggle('opened',open)
@@ -300,22 +342,22 @@ function finances(){
   return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,revenue:rev}
  })
  const expanded=!el('#accounts').hidden
- el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익<b style="display:block">${total}</b></span><div class="revDays" title="확정은 유튜브 일별 집계 기준이며 최종 정산액과 다를 수 있습니다.">${dates.map(d=>incomeMarkup(data,d,true)).join('')}</div><small>승인 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 금액 집계 ${valid.length}개</small><button class="end" aria-expanded="${expanded}">계정별 수익 ${expanded?'▴':'▾'}</button>`
+ el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익<b style="display:block">${total}</b></span><div class="revDays" title="확정은 유튜브 일별 집계 기준이며 최종 정산액과 다를 수 있습니다.">${dates.map(d=>incomeMarkup(data,d,true)).join('')}</div><small>파트너 승인 기록 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 수익 집계 ${valid.length}개</small><button class="end" aria-expanded="${expanded}">계정별 수익 ${expanded?'▴':'▾'}</button>`
  el('.summary button').onclick=e=>{
   const box=el('#accounts');box.hidden=!box.hidden
   e.currentTarget.setAttribute('aria-expanded',String(!box.hidden))
   e.currentTarget.textContent='계정별 수익 '+(box.hidden?'▾':'▴')
  }
  const dailyCells=rows=>dates.map(d=>incomeMarkup(rows,d,false)).join('')
- el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>수익화 상태</th><th>확인일</th><th>월 누적</th>'+dates.map(d=>'<th>'+d.slice(5).replace('-','/')+'</th>').join('')+'</tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td>${dailyCells(c.revenue?[c.revenue]:[])}</tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td>${dailyCells(data)}</tr></tfoot></table>`
+ el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>파트너 승인 기록</th><th>확인일</th><th>월 누적</th>'+dates.map(d=>'<th>'+d.slice(5).replace('-','/')+'</th>').join('')+'</tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td>${dailyCells(c.revenue?[c.revenue]:[])}</tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td>${dailyCells(data)}</tr></tfoot></table>`
  return accounts
 }
 function film(id,z,q=days[0]){
  if(trashed(id))return z?'<div class="dropHere">시간 칸 정리 중</div>':''
- const stock=q.reserve?.[id],x=q.items[id]||stock,task=q.trash?.[id],state=task?.state||z?.state||(stock?'재고':'보류'),can=!task&&!x?.locked&&(!z||['대기','미준비','배정 확인'].includes(state))
+ const stock=!z&&!q.items[id]&&q.reserve?.[id],x=q.items[id]||stock,task=q.trash?.[id],state=task?.state||z?.state||(stock?'재고':'보류'),can=!task&&!x?.locked&&(!z||['대기','미준비','배정 확인'].includes(state))
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='실패'?'bad':state==='미확정'||state==='배정 확인'?'check':state==='예약'||state==='진행 중'?'wait':'muted'
- const t=stock?x.day.slice(5).replace('-','/')+(x.time?' '+x.time:''):z?(z.actual||''):name+' · '+x.kind
+ const t=stock?(stock.day?.slice(5).replace('-','/')||'날짜 미정')+(x.time?' '+x.time:''):z?(z.actual||''):name+' · '+x.kind
  const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
  const keys=x?.box
  const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_=-]{8,180}$/.test(k)
@@ -435,7 +477,9 @@ document.addEventListener('trend-hold',()=>{try{if(days.length&&!root.querySelec
 function render(){
  if(visibleDay!==q.day){visibleDay=q.day;futureChannels.clear()}
  if(el('#history').open)historyList()
- const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약']
+ const jump=el('#jump')
+ jump.innerHTML='<option value="">채널 이동</option>'+q.channels.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.name)+'</option>').join('')
+ const list=days.flatMap((day,d)=>Object.values(day.slots).filter(z=>!d||futureChannels.has(String(z.key)))),counts=['','게시 성공','대기','미준비','실패','미확정','배정 확인','진행 중','예약','보류']
  el('#day').textContent=q.day+(futureChannels.size?' · 펼친 일정 포함':' · 오늘')+' · '+q.channels.length+'채널 · '+list.length+'칸'
  el('#commit').hidden=!moves.length;el('#save').disabled=!moves.length||busy
  el('nav').innerHTML=counts.map(f=>[f,list.filter(z=>!f||z.state===f).length]).filter(([f,n])=>n||f===filter||f==='실패').map(([f,n])=>`<button data-filter="${f}" class="${filter===f?'on':''}">${f||'전체'} ${n}</button>`).join('')+'<small class="end">이후 일정의 영상을 앞 날짜의 시간 칸으로 드래그한 뒤 저장하세요.</small>'
@@ -457,7 +501,7 @@ function render(){
   reserve.sort(([,a],[,b])=>a.day.localeCompare(b.day)||(a.time||'').localeCompare(b.time||'')||(a.order||0)-(b.order||0)||a.title.localeCompare(b.title,'ko')||a.kind.localeCompare(b.kind,'ko'))
   const stockRow=!expandedDays?'':`<div class="store later"><div title="${cutoff}부터">4일 이후 · ${reserve.length}편</div><div>${reserve.map(([id])=>film(id)).join('')||'없음'}</div></div>`
   const [wash,ink,accent]=colors[q.channels.findIndex(v=>v.key===c.key)%colors.length].split(' ')
-  return `<div class="row ${expandedDays?'':'todayOnly'}"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc==='사무실'?'사무실 PC':c.pc==='히든'?'2번 PC':esc(c.pc)+'번 PC'} · ${esc(c.status.replace('파트너 승인됨','수익화 승인'))}</span><b>${won(c.month)}</b><button type="button" class="toKite" data-kite="${esc(c.key)}" title="이 채널의 추세판 보기">추세 ↗</button></div></div>${rows}</div>${stockRow}`
+  return `<div data-channel="${esc(c.key)}" class="row ${expandedDays?'':'todayOnly'}"><div class="channelHead" style="--wash:${wash};--ink:${ink};--accent:${accent}"><b>${esc(c.name)}</b><div class="money"><span class="${c.status==='파트너 승인됨'?'yes':'muted'}">${c.pc==='사무실'?'사무실 PC':c.pc==='히든'?'2번 PC':esc(c.pc)+'번 PC'} · ${esc(c.status==='파트너 승인됨'?'파트너 승인 기록 '+(c.at||'').slice(5):c.status)}</span><b>${won(c.month)}</b><button type="button" class="toKite" data-kite="${esc(c.key)}" title="이 채널의 추세판 보기">추세 ↗</button></div></div>${rows}</div>${stockRow}`
  }).join('')
  shelf()
 }
@@ -599,6 +643,7 @@ async function load(force=false){
   // 주제표에는 방금 읽은 당일 배정만 전달한다. 임시 이동과 빈칸, 파일 정보는 제외한다.
   const slots=Object.values(q.slots||{}).filter(z=>z.id).map(({id,key,kind,state,actual,time})=>({id,key,kind,state,at:actual||time}))
   document.dispatchEvent(new CustomEvent('board-day-slots',{detail:{day:q.day,slots}}))
+  document.dispatchEvent(new CustomEvent('board-overview',{detail:{day:q.day,platform:'yt',total:q.channels.length,entries:Object.values(q.slots||{}).map(z=>({channel:q.channels.find(c=>c.key===z.key)?.name||z.key,time:z.time,state:z.state,title:q.items[z.id]?.title||z.number||z.kind}))}}))
   if(el('#source').options.length===1)for(const c of q.channels)el('#source').add(new Option(c.name,c.key))
   render();note(days.length===3?'':'일부 날짜의 편성 자료를 기다리는 중입니다.')
  }catch(e){note(e.message)}
@@ -619,6 +664,13 @@ root.addEventListener('click',async e=>{
 })
 el('nav').onclick=e=>{if(e.target.dataset.filter!==undefined){filter=e.target.dataset.filter;render();if(drag)choose(drag)}}
 el('#reload').onclick=()=>load(true)
+el('#jump').onchange=e=>{
+ const k=e.target.value;if(!k)return
+ if(filter){filter='';render()}
+ root.querySelector('[data-channel="'+CSS.escape(k)+'"]')?.scrollIntoView({block:'start'})
+ e.target.value=''
+}
+document.addEventListener('board-jump',()=>{if(filter&&q){filter='';render()}})
 el('#commit').onclick=el('#save').onclick=async()=>{
  if(busy||!moves.length)return;reset()
  busy=true;version++;el('#save').disabled=true
@@ -833,7 +885,7 @@ root.addEventListener('drop',e=>{
  if(!drag||!t)return
  e.preventDefault();place(t)
 })
-window.dash.onData(()=>{if(!last)load();else if(q&&!drag&&!disposal&&!moves.length)render()})
+window.dash.onData(()=>{if(!last)load();else if(q&&!drag&&!disposal&&!moves.length&&!root.querySelector('dialog[open]'))render()})
 document.querySelector('#site-reload').addEventListener('click',()=>load(true))
 root.addEventListener('click',e=>{const k=e.target.closest('[data-kite]')?.dataset.kite;if(!k)return;window.boardTab?.('kite');document.dispatchEvent(new CustomEvent('kite-jump',{detail:{key:k}}))})      // 🆕12-25 현황판의 채널 → 추세판의 그 채널(두 판 연동)
 setInterval(()=>{if(!document.hidden)load()},60000);load()

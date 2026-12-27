@@ -135,7 +135,7 @@ window.dash = (() => {
         const r = await fetch('/api/admin-auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', adminPassword: pw }) });
         const j = await r.json();
         if (!j.ok || !j.token) { box.querySelector('.err').textContent = '비밀번호가 맞지 않아요.'; return; }
-        tok.set(j.token); box.hidden = true; box.querySelector('input').value = ''; load();
+        tok.set(j.token); box.hidden = true; box.querySelector('input').value = ''; load(); document.dispatchEvent(new Event('board-refresh'));
       } catch (err) { box.querySelector('.err').textContent = '연결이 안 돼요. 다시 눌러 주세요.'; }
     });
     if (tok.get()) load(); else showLogin();
@@ -154,6 +154,7 @@ window.dash = (() => {
   };
 })();
 </script>
+<link rel="stylesheet" href="/board/panel.css">
 </head>
 <body>
 <div id="login" hidden>
@@ -166,21 +167,38 @@ window.dash = (() => {
   </form>
 </div>
 <div id="dash-root">
-<div id="site-bar"><span id="site-stamp">불러오는 중…</span><button type="button" id="site-reload">새로고침</button><button type="button" id="site-logout">나가기</button></div>
-<!-- 🆕12-25 16시 사장님 「게시판을 바꾸기 전의 게시판이 게시현황판이 되게 하고 지금 추세가 들어간 게시판은 게시현황판과 연동되어 있게」
-     → 원래 현황판(칸·시각·순서를 정하는 판 = 계획표)이 먼저, 추세판은 옆 탭. 두 판은 같은 판 자료를 읽는다. -->
-<div id="board-tabs" role="tablist" aria-label="게시현황판과 추세판">
-  <button type="button" role="tab" data-bt="topic" aria-selected="false">채널 주제표</button>
-  <button type="button" role="tab" data-bt="grid" aria-selected="true">게시현황판</button>
-  <button type="button" role="tab" data-bt="kite" aria-selected="false">추세판</button>
-  <span id="board-tabs-note">채널 주제표 = 채널마다 지금 올리는 주제 · 게시현황판 = 올릴 순서와 시각을 정하는 판 · 추세판 = 그 편들이 실제로 오르는 모습(같은 판 자료)</span>
+<div class="pagebar">
+  <h1><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#305bf2"/><path d="M8 21v-7m6 11V9m6 15V10m6 9v-4" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>게시현황판</h1>
+  <div id="board-tabs" role="tablist" aria-label="현황판 메뉴"><button type="button" role="tab" data-bt="topic" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M3 10h18 M10 10v10"/></svg><span>채널 주제표</span></button><button type="button" role="tab" data-bt="grid" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v15H3z M3 11h18 M8 3v5 M16 3v5 M8 15h2 M14 15h2"/></svg><span>게시 일정</span></button><button type="button" role="tab" data-bt="kite" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 4 4 8-10 M14 5h7v7"/></svg><span>추세판</span></button><button type="button" role="tab" data-bt="ig" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5 M12 8a4 4 0 1 0 .001 8a4 4 0 0 0 0-8 M17.5 6.5h.1"/></svg><span>인스타그램</span></button><button type="button" role="tab" data-bt="ops" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg><span>운영 현황</span></button></div>
+  <div id="site-bar"><span id="site-stamp">불러오는 중…</span><button type="button" id="site-reload" title="전체 새로고침" aria-label="전체 새로고침"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-1.8 6 M20 5v6h-6"/></svg></button><button type="button" id="site-logout" title="나가기" aria-label="나가기"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6 M10 12h11 M16 7l5 5-5 5"/></svg></button></div>
 </div>
+<section id="overview" aria-label="편성 요약" hidden>
+  <div class="overview-head"><b id="today-date"></b><span id="platform"></span></div>
+  <div id="stats"></div><div id="detail-list" hidden></div>
+</section>
+<script src="/board/overview.js"></script>
 <div id="publish-grid"></div><script defer src="/board/order.js"></script><script defer src="/board/queue.js"></script>
 <div id="kite-board" hidden></div><script defer src="/board/kites.js"></script>
 <div id="topic-board" hidden></div><script defer src="/board/topics.js"></script>
 <script>
 (()=>{const bar=document.getElementById('board-tabs'),grid=document.getElementById('publish-grid'),kite=document.getElementById('kite-board'),topic=document.getElementById('topic-board')
- const show=t=>{const k=t==='kite'||t==='topic'?t:'grid';grid.hidden=k!=='grid';kite.hidden=k!=='kite';topic.hidden=k!=='topic';bar.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.bt===k)));try{localStorage.setItem('board_tab2',k)}catch(e){};document.dispatchEvent(new CustomEvent('board-tab',{detail:k}))}
+ const panel=document.getElementById('dash-root')
+ const show=t=>{
+   const k=['topic','kite','ig','ops'].includes(t)?t:'grid'
+   panel.dataset.view=k
+   grid.hidden=k!=='grid';kite.hidden=k!=='kite';topic.hidden=k!=='topic'&&k!=='ig'
+   topic.dataset.platform=k
+   bar.querySelectorAll('[data-bt]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.bt===k));b.tabIndex=b.dataset.bt===k?0:-1})
+   try{localStorage.setItem('board_tab2',k)}catch(e){}
+   document.dispatchEvent(new CustomEvent('board-tab',{detail:k}))
+ }
+ bar.addEventListener('keydown',e=>{
+   const tabs=[...bar.querySelectorAll('[data-bt]')],idx=tabs.indexOf(e.target),n=tabs.length
+   if(idx<0||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+   e.preventDefault()
+   const to=tabs[e.key==='Home'?0:e.key==='End'?n-1:(idx+(e.key==='ArrowLeft'?-1:1)+n)%n]
+   to.click();to.focus()
+ })
  // 추세판의 대기 편 → 현황판의 그 칸: 내일·모레 칸이면 그 채널을 펼친 뒤 찾아가 잠깐 테두리를 켠다
  document.addEventListener('board-jump',e=>{const {id,key}=e.detail||{},R=grid.shadowRoot;if(!R||!id)return
   const find=()=>R.querySelector('main .film[data-id="'+CSS.escape(id)+'"]')
@@ -188,10 +206,10 @@ window.dash = (() => {
   setTimeout(()=>{let el=find();if(el)return mark(el)
    const t=key&&R.querySelector('[data-future="'+CSS.escape(key)+'"][aria-expanded="false"]');if(t)t.click()
    setTimeout(()=>{el=find();if(el)mark(el);else grid.scrollIntoView({block:'start',behavior:'smooth'})},180)},80)})
- bar.addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b)show(b.dataset.bt)})
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b){show(b.dataset.bt);window.scrollTo(0,0)}})
  window.boardTab=show      // 두 판이 서로 넘어갈 때 씀(예: 추세판의 대기 편 → 현황판의 그 칸)
  let t='topic';try{t=localStorage.getItem('board_tab2')||'topic'}catch(e){}      // 12-26 처음 열면 채널 주제표부터, 그다음은 마지막에 보던 탭
- if(location.hash==='#kite')t='kite';if(location.hash==='#topic')t='topic';show(t)})()
+ if(['#kite','#topic','#grid','#ig','#ops'].includes(location.hash))t=location.hash.slice(1);show(t)})()
 </script>
 <style>
   .gb { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; }
@@ -3057,9 +3075,9 @@ window.dash = (() => {
     const stamp = document.getElementById('site-stamp');
     window.__siteBar = () => {
       const t = window.__loadedAt;
-      stamp.textContent = t ? `불러온 시각 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} · 2분마다 자동` : '불러오는 중…';
+      stamp.textContent = t ? `화면 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} 갱신` : '불러오는 중…';
     };
-    document.getElementById('site-reload').addEventListener('click', () => dash._load());
+    document.getElementById('site-reload').addEventListener('click', () => { dash._load(); document.dispatchEvent(new Event('board-refresh')); });
     document.getElementById('site-logout').addEventListener('click', () => dash._logout());
     dash._start();
   })();

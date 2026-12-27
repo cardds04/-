@@ -9,6 +9,7 @@ const num = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만'
 const G = { money: '수익화', test: '시험 채널', etc: '비수익화' }, KN = { L: '롱폼', S: '숏폼' }
 const ST = { 확정: ['ok', '확정'], 시험: ['try', '시험 중'], 정할것: ['todo', '정할 것'], 안함: ['off', '안 함'] }
 let T = null, K = {}, schedule = null, open = new Set()
+let selectedPC = "all"
 const css = `
 :host{display:block;margin:0 0 28px;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#14263a}
 *{box-sizing:border-box}
@@ -49,7 +50,46 @@ em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radi
 @media(max-width:760px){.igline{grid-template-columns:1fr;gap:2px}.igline time{font-size:17px}}
 .err{padding:20px;font-size:16px}
 @media (max-width:760px){.hd{display:none}.row,.more{grid-template-columns:minmax(0,1fr)}.row>span{padding:4px 14px}.row>span+span,.more>div{border-left:0}.nm{padding-top:12px!important;align-self:auto}.row>span:last-child{padding-bottom:12px}
-.k{display:inline;font-size:14px;font-weight:700;color:#5b6b80;flex:none}.t b{font-size:18px}.more>div:first-child{display:none}.more>div{padding:8px 14px 12px}}`
+.k{display:inline;font-size:14px;font-weight:700;color:#5b6b80;flex:none}.t b{font-size:18px}.more>div:first-child{display:none}.more>div{padding:8px 14px 12px}}
+:host{font:15px/1.45 var(--font-anthropic-sans);color:var(--color-fg);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+:host(:not([data-platform="ig"])) .ighead,:host(:not([data-platform="ig"])) .ighead+.tb,:host([data-platform="ig"]) .top:not(.ighead),:host([data-platform="ig"]) .tb:not(.ighead+.tb){display:none}
+.top,.ighead{margin:0 0 15px;gap:8px 14px;align-items:center}
+h2{font-size:22px;line-height:1.4;letter-spacing:-.045em}.sub{font-size:13px;color:#5c6e88}.sub b{font-weight:600;color:#955008}
+.pc-filters{margin-left:auto;display:flex;gap:3px;padding:3px;background:#e8edf5;border-radius:10px}
+.pc-filters button{font:inherit;line-height:1.4;font-size:14px;font-weight:650;cursor:pointer;color:#4d617c;padding:6px 16px;background:transparent;border:0;border-radius:7px}
+.pc-filters [aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #18274818;color:#234fc9}
+.tb{border:1px solid var(--rule);border-radius:14px;overflow:clip}
+.hd,.row,.more{grid-template-columns:minmax(185px,21%) minmax(0,32%) minmax(0,1fr)}
+.hd{font-size:14px;color:#415671;background:#edf1f7;position:sticky;top:70px;z-index:2;border-bottom:1px solid var(--rule)}
+.hd span{padding:12px 21px}.gr{border:0;background:#f0f4fa;padding:12px 20px;color:#405776}
+.gr.machine{padding:9px 20px;align-items:center;display:flex;gap:8px;border:0;border-top:1px solid var(--rule)}
+.machine::before{content:"";border-radius:3px;width:4px;height:17px;background:currentColor}
+.pc1{background:#ecf3ff;color:#214faa}.pc2{background:#e4f5f1;color:#06695f}.office{background:#fff4e2;color:#92530a}
+.machine b{font-size:15px}.machine span{font-size:13px;font-weight:650}
+.row{align-items:stretch;color:#172842;border-color:#e9edf3}
+.row>span{padding:11px 20px;display:flex;flex-direction:column;justify-content:center}
+.row>span+span{border-color:#ebeff6}.row .nm{align-self:stretch;font-size:16px;position:relative;padding-right:32px}
+.nm small{font-size:12px}.nm strong{font-size:12px}.nm:after{content:'';position:absolute;right:16px;top:calc(50% - 5px);width:6px;height:6px;border-right:1.7px solid #8497b0;border-bottom:1.7px solid #8497b0;transform:rotate(45deg)}
+.row[aria-expanded=true] .nm:after{transform:rotate(225deg)}
+.row[aria-expanded=true],.more{background:#f5f8ff}
+.t b{font-size:16px}.rate{font-size:13px;color:#2b53b6}.rate.pause{color:#718099}
+.n,.plan,.more,.igline small{font-size:13px;line-height:1.5}.n{color:#61728a;margin-top:3px}.n i{color:#33455f}.plan{margin-top:5px;gap:4px 12px}.plan strong,.plan .done{font-weight:700}.plan strong{color:#234ca8}
+.st,.igslot strong,.igslot a{font-size:12px;font-weight:650;line-height:1.6;padding:1px 7px;border-radius:5px}
+.igslot a{text-decoration:none}.igslot a,.st.ok{color:#067457;background:#e0f6ed}.st.todo,.igslot .check{color:#9e4d0b;background:#fff1dd}.st.try,.igslot .waiting{color:#2452be;background:#e9f0ff}
+.igline{padding:17px 20px;grid-template-columns:23% 30% minmax(0,1fr);font-size:15px}
+.igline time{color:#1f3251;font-size:15px}.igslots{gap:9px 20px}.igslot{display:inline-flex;align-items:center;gap:7px}
+.igline:hover{background:#f8faff}
+@media(max-width:1080px){.row>span{padding:10px 13px}.hd span{padding:10px 13px}.igline{grid-template-columns:22% 28% 1fr}.sub{max-width:360px}}
+@media(max-width:940px){.hd{top:60px}.pc-filters button{padding:6px 11px}}
+@media(max-width:880px){.hd{top:92px}}
+@media(max-width:760px){
+ .pc-filters{width:100%}.pc-filters button{flex:1;padding:7px 3px;font-size:13px}.top{margin-bottom:12px}.sub{font-size:12px}h2{font-size:19px}
+ .row,.more,.igline{grid-template-columns:1fr}.machine span{font-size:12px}.gr.machine{padding:9px 12px}.machine b{font-size:14px}
+ .row .nm{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:3px 9px;font-size:17px}
+ .row>span{padding:4px 13px}.row>span+span{border-left:0}.k{font-size:12px}.t b,.igline time{font-size:15px}.row>.todo .n:only-child{display:none}.n,.rate,.plan,.more,.igline small{font-size:12px}
+ .igline{padding:13px 14px;gap:5px}.igslots{display:grid;grid-template-columns:1fr;margin-top:6px}.igslot{display:flex;gap:12px}.igslot strong,.igslot a{margin-left:auto}
+}
+`
 const line = (key, k) => (K[key] || {})[k] || {}
 const day = s => String(s || '').replace(/^(\d\d-\d\d).*/, '$1').replace(/^내일.*/, '내일').replace(/^\d\d:\d\d$/, '오늘')
 // 편성 횟수와 당일 실제 배정을 구분한다. 주제가 바뀐 뒤에는 이전 기준을 표시하지 않는다.
@@ -96,7 +136,7 @@ function machineRows() {
     groups.get(groups.has(planned) ? planned : '?').push({c, handoff})
   }
   return [...groups].map(([pc, rows]) => {
-    if (!rows.length) return ''
+    if (!rows.length || (selectedPC !== 'all' && pc !== selectedPC)) return ''
     const counts = rows.map(({c}) => rate(c.S)?.label.match(/하루\s*(\d+)편/)?.[1])
     const total = counts.every(Boolean) ? ' · 숏폼 하루 ' + counts.reduce((n,v) => n + Number(v),0) + '편' : ''
     const [label, cls] = machines[pc]
@@ -125,10 +165,13 @@ function instagramPlan() {
 }
 function render() {
   const todo = T.channels.reduce((n, c) => n + (c.L.state === '정할것') + (c.S.state === '정할것'), 0)
-  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}게시 담당 PC 기준 · 채널을 눌러 게시 간격과 변경 기록 보기</span></div>
+  root.innerHTML = `<style>${css}</style><div class="top"><h2>채널 주제표</h2><span class="sub">${todo ? `<b>주제를 정할 자리 ${todo}곳</b> · ` : ''}채널을 눌러 상세 보기</span>
+<div class="pc-filters" role="group" aria-label="게시 PC 필터">${[['all','전체'], ...Object.entries(machines).filter(([k]) => k!=='?').map(([k,[n]])=>[k,n.split(' · ')[0]])].map(([value,n])=>`<button type="button" data-pc="${value}" aria-pressed="${selectedPC===value}">${n}</button>`).join('')}</div></div>
 <div class="tb"><div class="hd"><span>채널</span><span>롱폼 주제 · 게시 주기</span><span>숏폼 주제 · 게시 주기</span></div>${machineRows()}</div>${instagramPlan()}`
 }
-root.addEventListener('click', e => { const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
+root.addEventListener('click', e => { const pc=e.target.closest('[data-pc]')
+  if(pc){ selectedPC=pc.dataset.pc;render();root.querySelector('[data-pc="'+selectedPC+'"]')?.focus({preventScroll:true});return }
+  const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
 document.addEventListener('board-day-slots', e => {
   if (!e.detail?.day || !Array.isArray(e.detail.slots)) return
   schedule = e.detail
@@ -147,9 +190,15 @@ async function load() {
   try {
     const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: ['topics', 'kites', 'queue', 'queue_next'], token }) }), j = await r.json()
     if (!j.ok || !j.data?.topics?.channels) throw 0
-    igToday = j.data.queue; nextBoard = j.data.queue_next; T = j.data.topics; K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
+    igToday = j.data.queue; nextBoard = j.data.queue_next; T = j.data.topics
+    if(igToday?.instagram){
+      const entries=T.instagram.flatMap(a=>(igToday.instagram[a.key]||[]).map(v=>({channel:'@'+a.account,time:v.time,state:v.state,title:(v.serial?'#'+v.serial+' · ':'')+a.subject})))
+      document.dispatchEvent(new CustomEvent('board-overview',{detail:{platform:'ig',total:T.instagram.length,day:igToday.day,entries}}))
+    }
+    K = Object.fromEntries((j.data.kites?.channels || []).map(c => [c.key, c])); render()
   } catch (e) { if (!T) root.innerHTML = `<style>${css}</style><div class="err">채널 주제표를 불러오지 못했습니다. 새로고침을 눌러 주세요.</div>` }
 }
+document.addEventListener('board-refresh',load)
 load(); setInterval(() => { if (!document.hidden && !host.hidden) load() }, 180000)
-document.addEventListener('board-tab', e => { if (e.detail === 'topic') load() })
+document.addEventListener('board-tab', e => { if (['topic','ig'].includes(e.detail)) load() })
 })()
