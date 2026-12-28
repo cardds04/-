@@ -5,6 +5,19 @@ let days=[],dragDay=-1,q,moves=[],drag='',filter='',busy=false,last=0,version=0
 const channelGroup=window.channelScope
 const managed=c=>channelGroup.managed(c.key)&&c.managed!==false
 const labels=['오늘','내일','모레']
+function hourLabel(day,z,d){
+ if(!z.id||z.state!=='대기'||!channelGroup.managed(z.key))return esc(z.time)
+ const slot=channelGroup.slotTime(day.day,z,day.day,day),gate=channelGroup.gate(day,z.key,z.kind)
+ const note=slot.check?'추세를 다시 확인할 시각':slot.estimated?'추세에 따라 변경':'기준 시각 · 변경 가능'
+ const hint=d===0?[gate.reason,gate.info].filter(Boolean).join(' · '):'앞선 영상의 추세에 따라 공개 시각이 바뀝니다.'
+ return '<span class="slotClock">'+esc(slot.label)+'</span><b class="trendwait" title="'+esc(hint)+'">'+esc(note)+'</b>'
+}
+function laneSummary(day,key){
+ return ['롱폼','숏폼'].filter(kind=>day.trend28?.[key+':'+kind]).map(kind=>{
+  const gate=channelGroup.gate(day,key,kind)
+  return '<div class="trendDecision" data-mode="'+gate.state+'"><b>'+kind+' · '+esc(gate.label)+'</b><span>'+esc(gate.reason)+'</span><small>'+esc(gate.info)+'</small></div>'
+ }).join('')
+}
 const mark=(d,op)=>{moves.push({d,op});version++}
 root.innerHTML=`<style>
 :host{display:block;margin:12px 0 28px;color:#1a304a;font:13px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
@@ -58,7 +71,11 @@ article .film p{font-size:16px;margin:7px 0;-webkit-line-clamp:2}article .film b
 @media(max-width:650px){.row,.store>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}.row .film,.store .film{padding:4px;gap:4px}.row .film img,.store .film img,.row .no{width:48px;height:86px}main .film.wide img{width:100%;height:80px}.film p{font-size:13px}#count{font-size:14px}footer select,footer input{font-size:12px;padding:5px;max-width:80px}}
 @media(max-height:700px),(max-width:650px){article .film img,article .film .no{height:98px;width:62px}article .film{flex-basis:270px}article .film p{-webkit-line-clamp:2;font-size:14px}footer{padding-top:6px;padding-bottom:6px}article{margin-top:5px}}
 .hour{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:18px;color:#134f9c;background:#eaf3ff;border:1px dashed #91b6e4;padding:7px 9px;margin-bottom:4px}
-.hour span{font-size:12px}.hour:has(.trendwait){flex-wrap:wrap}.hour .trendwait{order:1;width:100%;font-size:12px;color:#9a5b00}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
+.hour span{font-size:12px}.hour:has(.trendwait){flex-wrap:wrap;gap:2px}.hour .slotClock{font-size:14px}.hour .trendwait{order:1;width:100%;font-size:12px;color:#79500d;text-align:left}.hour:disabled{color:#62738a;background:#f5f7fa;opacity:1;border:1px solid #e9edf2}
+main .row>div.trendDecision{display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:4px 10px;border-left:3px solid #bf8127;border-radius:3px;background:#fff8e9;line-height:1.5;font-size:13px;word-break:keep-all}
+main .row>div.trendDecision[data-mode=open]{background:#eaf7f1;border-color:#148465}
+main .row>div.trendDecision[data-mode=unknown]{background:#f2f5fa;border-color:#94a3b8}
+.trendDecision small{margin-left:auto;font-size:12px}
 .row .eligible .hour, .eligible.over .hour{background:#cefae7;border-color:#128153;color:#065d46}
 .row .eligible.over .hour{color:white;background:#087057}
 .film.selected{outline:3px solid #2474f0;outline-offset:-3px}
@@ -390,7 +407,7 @@ function film(id,z,q=days[0]){
  const name=q.channels.find(c=>c.key===x?.origin)?.name||x?.origin
  const color=state==='게시 성공'?'ok':state==='대기'?'wait':state==='실패'?'bad':state==='미확정'||state==='배정 확인'?'check':state==='예약'||state==='진행 중'?'wait':'muted'
  const t=stock?(stock.day?.slice(5).replace('-','/')||'날짜 미정')+(x.time?' '+x.time:''):z?(z.actual||''):name+' · '+x.kind
- const info=[x?.title,z?'예정 '+z.time:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
+ const info=[x?.title,z&&!z.actual?channelGroup.slotTime(q.day,z,q.day,q).label:x?.number,z?.actual&&'공개 '+z.actual,!x?.thumb&&'썸네일 미준비'].filter(Boolean).join(' · ')
  const keys=x?.box
  const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_=-]{8,180}$/.test(k)
  const folder=state!=='게시 성공'&&valid(keys?.dir)?'https://mybox.naver.com/main/web/my?resourceKey='+encodeURIComponent(keys.dir):''
@@ -506,7 +523,6 @@ el('main').addEventListener('click',e=>{
  if(drag)choose(drag)
  root.querySelector('[data-future="'+CSS.escape(key)+'"]')?.focus({preventScroll:true})
 })
-document.addEventListener('trend-hold',()=>{try{if(days.length&&!root.querySelector('dialog[open]'))render()}catch{}})
 function renderArchive(){
  const channels=q.channels.filter(c=>!channelGroup.managed(c.key))
  const pc=c=>c.pc==='사무실'?'사무실 PC':c.pc==='히든'?'2번 PC':c.pc?esc(c.pc)+'번 PC':'담당 확인 필요'
@@ -558,7 +574,7 @@ function render(){
    const ss=Object.entries(day.slots).filter(([,z])=>z.key===c.key).sort(([,a],[,b])=>a.time.localeCompare(b.time)||a.kind.localeCompare(b.kind,'ko'))
    const bar=`<div class="daybar"><b>${labels[d]}　${day.day.slice(5).replace('-','/')}</b><small>게시 ${ss.filter(([,z])=>z.state==='게시 성공').length}/${ss.length} · 대기 ${ss.filter(([,z])=>z.state==='대기').length}</small><button class="addTime" data-day="${d}" data-plus="${esc(c.key)}">＋ 시간 추가</button></div>`
    const blank=`<button class="newSlot" data-day="${d}" data-new="${esc(c.key)}" data-target="@new">＋ 빈칸에 놓아 새 일정</button>`
-   return bar+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${esc(z.time)}${d===0&&z.kind==='숏폼'&&z.state==='대기'&&window.trendHold?.[z.key+'|'+z.kind]?'<b class="trendwait">추세반영대기</b>':''}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
+   return bar+(d===0?laneSummary(day,c.key):'')+ss.map(([a,z])=>`<div data-day="${d}"><div class="${z.custom?'custom':''}" data-state="${esc(z.state)}" data-target="${esc(a)}"><button class="hour" data-hour="${esc(a)}" ${moveVideo.editable(day,z)?'':'disabled'}>${hourLabel(day,z,d)}<span>${esc(z.kind)} ${moveVideo.editable(day,z)?'✎':''}</span></button>${z.id?film(z.id,z,day):'<div class="dropHere">'+(moveVideo.editable(day,z)?'재고를 여기에 놓기':esc(z.state))+'</div>'}</div>${z.custom&&!z.id&&z.state==='미준비'?'<button class="removeTime" data-minus="'+esc(a)+'">− 시간 삭제</button>':''}</div>`).join('')+blank+unplaced+(d===0?toggle:'')
   }).join('')
   if(filter&&!list.some(z=>z.key===c.key&&z.state===filter))return ''
   const cutoff=new Date(Date.parse(q.day)+3*86400000).toISOString().slice(0,10)
@@ -709,7 +725,7 @@ async function load(force=false){
   // 주제표에는 방금 읽은 당일 배정만 전달한다. 임시 이동과 빈칸, 파일 정보는 제외한다.
   const slots=Object.values(q.slots||{}).filter(z=>z.id).map(({id,key,kind,state,actual,time})=>({id,key,kind,state,at:actual||time}))
   document.dispatchEvent(new CustomEvent('board-day-slots',{detail:{day:q.day,slots}}))
-  document.dispatchEvent(new CustomEvent('board-overview',{detail:{day:q.day,platform:'yt',keys:q.channels.map(c=>c.key),entries:Object.values(q.slots||{}).map(z=>({key:z.key,channel:q.channels.find(c=>c.key===z.key)?.name||z.key,time:z.time,state:z.state,title:q.items[z.id]?.title||z.number||z.kind}))}}))
+  document.dispatchEvent(new CustomEvent('board-overview',{detail:{day:q.day,platform:'yt',keys:q.channels.map(c=>c.key),entries:Object.values(q.slots||{}).map(z=>({key:z.key,channel:q.channels.find(c=>c.key===z.key)?.name||z.key,time:channelGroup.slotTime(q.day,z,q.day,q).label,sort:channelGroup.slotTime(q.day,z,q.day,q).sort,state:z.state,title:q.items[z.id]?.title||z.number||z.kind}))}}))
   const source=el('#source'),prior=source.value
   source.replaceChildren(new Option('전체 관리채널',''),...q.channels.filter(managed).map(c=>new Option(c.name,c.key)))
   if([...source.options].some(o=>o.value===prior))source.value=prior

@@ -94,14 +94,12 @@ const scope = window.channelScope
 function line(c, k) {
   if (!scope.managed(c.key) || c[k].state === '안함') return {}
   const history = K[c.key]?.[k] || {}
-  // 롱폼 대기는 숏폼 추세와 별도로, 실제 배정된 시간 칸에서 읽는다.
-  if (k !== 'L' || !igToday?.slots) return history
+  // 대기 순서는 현황판, 조회수는 추세판에서 읽는다. 시간 칸과 추세 예상 시각을 구분한다.
+  if (!igToday?.slots) return history
   const boards = [igToday]
   if (Date.parse(nextBoard?.day) - Date.parse(igToday.day) === 86400000) boards.push(nextBoard)
-  const wait = boards.flatMap((board, i) => Object.values(board.slots || {})
-    .filter(z => z.key === c.key && z.kind === KN[k] && z.id && ['대기', '예약', '진행 중'].includes(z.state))
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map(z => ({when: (i ? '내일 ' : '') + z.time, title: board.items?.[z.id]?.title || z.title || z.number})))
+  if (Date.parse(afterBoard?.day) - Date.parse(igToday.day) === 172800000) boards.push(afterBoard)
+  const wait = scope.lineQueue(boards,c.key,KN[k]).filter(z=>['대기','예약','예약 완료','진행 중'].includes(z.st))
   return {...history, wait}
 }
 const saved = (c, k) => (c.archive || []).filter(x => x.kind === KN[k] || x.kind === k)
@@ -133,7 +131,7 @@ function cell(c, k) {
     return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${count ? `<span class="rate pause">보관 ${count}편</span>` : ''}</span><span class="n"></span></span>`
   }
   if (p && z.state !== '정할것') bits.push(p.pub < (z.from || 0) ? '이 주제로 올린 편 아직 없음' : `${esc(day(p.at))} 올린 편 <i>${num(p.views)}회</i>`)      // 옛 주제로 올린 편의 조회수를 새 주제 아래 보이지 않는다
-  if (w) bits.push(/추세/.test(w.when) ? '다음 편 <i>앞 편 꺾이면</i>' : `다음 편 <i>${esc(day(w.when))}</i>`); else if (z.state !== '안함') bits.push('다음 편 없음')
+  if (w) bits.push(`다음 편 <i>${esc(w.when)}</i>`); else if (z.state !== '안함') bits.push('다음 편 없음')
   return `<span class="${cls}"><span class="t"><span class="k">${KN[k]}</span><b>${esc(z.name)}</b>${z.state === '안함' ? '' : `<span class="st ${cls}">${lab}</span>`}${r ? `<span class="rate${/보류|미정|^0편/.test(r.label) ? ' pause' : ''}" title="${esc(r.note)}">${esc(r.label)}</span>` : ''}</span>${daily(c, k)}<span class="n">${bits.join(' · ')}</span></span>`
 }
 function detail(c, k) {
@@ -143,10 +141,11 @@ function detail(c, k) {
   const archive = items.length ? `<h4>보관한 영상 · 이전 일정</h4><ul>${items.map(x => `<li><time>${esc(x.day)} ${esc(x.time)}</time> ${esc(x.title)}</li>`).join('')}</ul>` : ''
   return `<div><p><b>${KN[k]}${scope.active ? '' : ' · 기존 설명'}</b> ${esc(z.desc)}</p>${archive}${r ? `<p><b>${esc(r.label)}</b> · ${esc(r.note)}</p>` : ''}${W.length ? `<h4>다음에 올라갈 편</h4><ul>${W.map(x => `<li><time>${esc(x.when)}</time>${esc(x.title)}</li>`).join('')}</ul>` : ''}${P.length ? `<h4>최근에 올린 편</h4><ul>${P.map(x => `<li><time>${esc(day(x.at))}</time>${esc(x.title)} <b>${num(x.views)}회</b>${x.pub < (z.from || 0) ? ' <em>옛 주제</em>' : ''}</li>`).join('')}</ul>` : ''}${(z.log || []).length ? `<h4>주제가 바뀐 기록</h4><ul>${z.log.map(([d, t]) => `<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`
 }
-let igToday = null, nextBoard = null
+let igToday = null, nextBoard = null, afterBoard = null
 const machines = { '1': ['1번 PC','pc1'], '2': ['2번 PC · 제작맥','pc2'], '사무실': ['사무실 PC','office'], '?': ['담당 확인 필요','pending'] }
 function dailyTotal(rows) {
   if (!scope.active) return ' · 게시 중단'
+  if (T.experiment?.mode === 'trend28') return ' · 쇼츠는 채널별 추세에 따라 게시'
   const counts = { L: 0, S: 0 }
   for (const {c} of rows) {
     let known = false
@@ -225,9 +224,9 @@ document.addEventListener('board-day-slots', e => {
 async function load() {
   const token = localStorage.getItem('gb_admin_token'); if (!token) return
   try {
-    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: scope.active ? ['topics', 'kites', 'queue', 'queue_next'] : ['topics', 'queue', 'queue_next'], token }) }), j = await r.json()
+    const r = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get', names: scope.active ? ['topics', 'kites', 'queue', 'queue_next', 'queue_after'] : ['topics', 'queue', 'queue_next'], token }) }), j = await r.json()
     if (!j.ok || !j.data?.topics?.channels) throw 0
-    igToday = j.data.queue; nextBoard = j.data.queue_next; T = j.data.topics
+    igToday = j.data.queue; nextBoard = j.data.queue_next; afterBoard = j.data.queue_after; T = j.data.topics
     if(igToday?.instagram){
       const entries=T.instagram.flatMap(a=>(igToday.instagram[a.key]||[]).map(v=>({channel:'@'+a.account,time:v.time,state:v.state,title:(v.serial?'#'+v.serial+' · ':'')+a.subject})))
       document.dispatchEvent(new CustomEvent('board-overview',{detail:{platform:'ig',total:T.instagram.length,day:igToday.day,entries}}))

@@ -1,3 +1,9 @@
+function invalidateTrend28(q,slot){
+ delete slot.trendAt28
+ delete slot.trendOrder28
+ if(q.trend28)delete q.trend28[slot.key+':'+slot.kind]
+ if(slot.key==='gajok')delete q.familyExtra28
+}
 function moveVideo(q,id,target,preview=false){
  const mix='life_geureochi',held=target==='held'
  const item=i=>q.items[i]||q.reserve?.[i]
@@ -23,6 +29,7 @@ function moveVideo(q,id,target,preview=false){
  function set(s,i){
   if(!s)return
   const v=q.items[i]
+  invalidateTrend28(q,s)
   s.id=i;s.manual=true
   s.state=!v?'미준비':v.archive||v.origin!==s.key||q.transfers?.[i]&&!v.ready?'배정 확인':v.ready?'대기':'미준비'
  }
@@ -75,6 +82,6 @@ moveVideo.retime=function(q,changes){
  for(const [z,time] of patch){
   if(Object.values(q.slots).some(s=>z!==s&&z.key===s.key&&z.kind===s.kind&&(patch.get(s)||s.time)===time))throw Error('같은 형식의 시간과 겹칩니다.')
  }
- for(const [z,time] of patch){z.time=time;z.timeEdited=true}
+ for(const [z,time] of patch){invalidateTrend28(q,z);z.time=time;z.timeEdited=true}
  return patch.size
 }
