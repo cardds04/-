@@ -233,7 +233,7 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 @media(max-width:940px){footer:not(.opened):has(#bin.ready){display:block;inset:auto 8px 8px auto;height:auto;padding:0;border:0;width:min(300px,90vw)}footer:not(.opened):has(#bin.ready)>:not(#bin){display:none}#bin.ready{margin:0}}
 
 
-.summary{gap:12px}.revDays{display:grid;grid-template-columns:repeat(3,minmax(144px,1fr));gap:7px;flex:1;max-width:680px}
+.summary{gap:12px}.revDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;flex:1;min-width:0}
 .revDay{padding:7px 10px;border-radius:9px;background:#f2f8f6;border:1px solid #daeae4;font-variant-numeric:tabular-nums}
 .revDay .stamp{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;gap:3px}
 .revDay em{font:inherit;font-size:11px;color:#116044}.revDay.forecast{background:#fff8ed;border-color:#f4e2c1}
@@ -241,9 +241,9 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 .revDay.missing{background:#f6f8fb;border-color:#e7ebf1}.revDay.missing em,.revDay.missing b{color:#586a83}
 .revDay b,.revDay small,#accounts small{display:block;white-space:nowrap}
 .revDay b{line-height:1.45}.revDay small,#accounts small{font-weight:500;color:#526680}
-#accounts{overflow:auto;max-width:100%}#accounts table{min-width:760px;font-variant-numeric:tabular-nums}
-#accounts td:nth-last-child(-n+3),#accounts th:nth-last-child(-n+3){text-align:right;white-space:nowrap}
-@media(max-width:850px){.revDays{order:3;flex-basis:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.revDay{padding:6px}.revDay b{font-size:14px}.revDay small{white-space:normal;font-size:10px}.summary{gap:6px}.revDay .stamp{flex-wrap:wrap}}
+#accounts{overflow:auto;max-width:100%}#accounts table{min-width:1120px;font-variant-numeric:tabular-nums}
+#accounts td:nth-last-child(-n+7),#accounts th:nth-last-child(-n+7){text-align:right;white-space:nowrap}
+
 :host{display:block;font:14px/1.4 var(--font-anthropic-sans);color:var(--color-fg);font-variant-numeric:tabular-nums;letter-spacing:-.02em;container:queue / inline-size}
 :host([hidden]){display:none!important}
 button,input,select,.shelfGroup{border-radius:8px;border-color:var(--rule)}
@@ -273,14 +273,32 @@ footer,footer.expanded{background:white;border-left:1px solid var(--rule);box-sh
 footer #count{font-size:17px;color:var(--color-fg)}
 footer #groupMode,footer #dateSort,footer #source,footer #kind,footer input[type=search]{border-color:var(--rule);padding:9px}
 footer .shelfGroup{border-radius:10px}#bin{background:#fff8f8;border-color:#e4b1b9}
+@container queue (max-width:1480px){
+ .revDays{order:4;flex-basis:100%}
+}
+@container queue (max-width:1060px){
+ .revDays{gap:5px}.revDay{padding:7px}
+ .revDay small{white-space:normal;overflow-wrap:anywhere}
+}
+@container queue (min-width:571px) and (max-width:880px){
+ .revDays{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container queue (max-width:570px){
+ .revDays{grid-template-columns:1fr;gap:4px}
+ .revDay{display:grid;grid-template-columns:96px minmax(0,1fr) 128px;align-items:center;gap:8px;padding:5px 10px}
+ .revDay b,.revDay small{text-align:right}
+}
 @container queue (max-width:960px){
- .summary{gap:8px;padding:11px}.revDays{order:4;flex-basis:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .summary{gap:8px;padding:11px}
  nav .end{display:none}.revDay b{font-size:15px}
 }
 @container queue (max-width:800px){#notice{top:94px}header small{flex:1}header strong{font-size:20px}header{gap:6px}header button,header select{padding:7px;font-size:13px}header #day{flex-basis:60%}header .end{margin-left:0}}
 @container queue (max-width:570px){
  .summary>small{display:none}.summary>span,.summary button{font-size:12px}.summary>span b{font-size:17px}
- .revDay{padding:5px}.revDay b{font-size:13px}.revDay .stamp{font-size:11px;flex-wrap:wrap}.revDay small{white-space:normal;font-size:11px}
+ .revDay{grid-template-columns:90px minmax(0,1fr) 105px;gap:4px;padding:6px}.revDay b{font-size:13px}.revDay small{font-size:11px}
+}
+@container queue (max-width:350px){
+ .revDay{grid-template-columns:96px 1fr}.revDay small{grid-column:2}
  #day{font-size:12px}#reload{display:none}header select,header button{padding:7px 6px;font-size:12px}header select{max-width:32%}
  nav button{padding:6px 9px;font-size:12px}main .row{gap:6px}
  .row .film:not(.wide) img,.row .film .no{width:42px;height:76px}.row .film p{font-size:13px;word-break:break-all}.row .film{min-height:90px}.row .film .actions{gap:2px}
@@ -352,7 +370,7 @@ async function api(body){
 // The board day uses Korea time. Calendar arithmetic stays independent of the browser timezone.
 function incomeDates(day){
  const end=Date.parse(day+'T00:00:00Z')
- return [1,2,3].map(n=>new Date(end-n*86400000).toISOString().slice(0,10))
+ return Array.from({length:7},(_,i)=>new Date(end-(i+1)*86400000).toISOString().slice(0,10))
 }
 function incomeDay(rows,date){
  let value=0,old=0,known=0,settled=0,history=0
