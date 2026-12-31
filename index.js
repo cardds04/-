@@ -10,6 +10,15 @@
       //   옛 client_kv 스냅샷이 09-23 정리 때 지운 공유링크를 되살려 「폴더 없는 업체」가
       //   떴다 사라지던 문제(11-02 에스디디자인스페이스) 차단용.
       const directoryFolderLinkByDbId = new Map();
+      // 폴더 누락 확인은 브라우저에서 병합한 업체/결제 정보와 분리한다.
+      let folderDirectoryRows = null;
+      const folderScheduleIdentity = new Map();
+      function rememberFolderDirectory(rows) {
+        folderDirectoryRows = rows.map(c => ({
+          dbId: String(c.dbId || c.id || "").trim(), name: c.name, code: c.code,
+          naver_works_company_share_link: c.naver_works_company_share_link
+        }));
+      }
       const STORAGE_DIRECTORY_NAME_BY_CODE = "scheduleSiteDirectoryNameByCodeV1";
       let directoryNameMapHydratedFromLocal = false;
       const data = [];
@@ -6102,6 +6111,12 @@
           return false;
         }
         lastSchedulesPullSignature = signatureBeforePull;
+        folderScheduleIdentity.clear();
+        for (const row of rows || []) {
+          if (row.id) folderScheduleIdentity.set(String(row.id).trim(), {
+            date: row.date_key, name: row.company_name, code: row.code
+          });
+        }
         updateLastPullTime(STORAGE_LAST_SCHEDULE_PULL_AT, rows, "updated_at");
         // pull 직전에 서버에 아직 반영 안 된 로컬 항목을 기억해둔다.
         // 동기화 실패 후 realtime pull이 이 항목들을 지우는 것을 방지하기 위해 pull 후 다시 추가한다.
@@ -6706,6 +6721,7 @@
           const dcName = normalizeCompanyName(row?.name);
           if (dcCode && dcName && !directoryCompanyNameByCode.has(dcCode)) directoryCompanyNameByCode.set(dcCode, dcName);
         });
+        rememberFolderDirectory(normalized);
         directoryFolderLinkByDbId.clear();
         normalized.forEach((row) => {
           const id = String(row?.dbId || "").trim();
@@ -8394,6 +8410,7 @@ ${folderBtn}
             companyDirectoryAdminRows = (Array.isArray(fetchedRows) ? fetchedRows : []).filter(
               (r) => !isClientTestPatternCompanyName(r?.name)
             );
+            rememberFolderDirectory(companyDirectoryAdminRows);
             const inlineId = normalize(companyDirectoryInlineEditRowId || "");
             if (
               inlineId &&
@@ -20308,35 +20325,44 @@ ${folderBtn}
           try { if (typeof s.normalize === "function") s = s.normalize("NFKC"); } catch (_) {}
           return s.replace(/[​-‍﻿]/g, "").replace(/\s+/g, "").toLowerCase();
         };
-        const dirByCode = new Map();
-        const dirByName = new Map();
-        (companies || []).forEach((c) => {
-          const code = normalizeCompanyCode(c?.code).toLowerCase();
-          const nameKey = normTight(c?.name);
-          // 같은 고유번호·이름의 업체정보가 여러 줄이면 폴더 주소 있는 줄을 우선(10-12 봄해디자인 깜빡임:
-          //   두 줄 중 어느 게 먼저 읽히느냐에 따라 목록에 떴다 사라졌다 함)
-          const hasLink = (x) => /^https?:\/\//i.test(String(x?.naver_works_company_share_link || "").trim());
-          if (code && (!dirByCode.has(code) || (!hasLink(dirByCode.get(code)) && hasLink(c)))) dirByCode.set(code, c);
-          if (nameKey && (!dirByName.has(nameKey) || (!hasLink(dirByName.get(nameKey)) && hasLink(c)))) dirByName.set(nameKey, c);
-        });
-        // 폴더 없는 업체 1회씩 (이름 기준 중복 제거), 디렉터리 dbId 동행.
+        if (USE_SUPABASE_SYNC && folderDirectoryRows === null) {
+          box.innerHTML = linkBtn + '<div class="helper">업체 폴더 등록 정보를 확인 중입니다.</div>';
+          return;
+        }
+        const directory = folderDirectoryRows ?? companies;
         const missingMap = new Map();
+        const hasLink = c => /^https?:\/\//i.test(String(c?.naver_works_company_share_link || "").trim());
+        const bare = v => normTight(v).replace(/\/무$/, "");
+        const byNameIndex = new Map(), byCodeIndex = new Map();
+        const indexRow = (index, key, c) => {
+          if (!key) return;
+          if (!index.has(key)) index.set(key, []);
+          index.get(key).push(c);
+        };
+        directory.forEach(c => {
+          indexRow(byNameIndex, bare(c.name), c);
+          indexRow(byCodeIndex, normalizeCompanyCode(c.code).toLowerCase(), c);
+        });
         inWindow.forEach((row) => {
           const company = String(row?.company || "").trim();
           if (!company) return;
-          const code = normalizeCompanyCode(row?.companyCode || row?.code).toLowerCase();
-          const nameKey = normTight(company);
-          // 무료촬영 표식 「/무」는 업체정보관리 이름에 없다(10-29 디자인 스튜디오 야무진/무)
-          const bareKey = normTight(company.replace(/\s*\/\s*무$/, ""));
-          const dir = (code && dirByCode.get(code)) || (nameKey && dirByName.get(nameKey)) || (bareKey && dirByName.get(bareKey)) || null;
-          const link = String(dir?.naver_works_company_share_link || "").trim();
-          if (/^https?:\/\//i.test(link)) return; // 폴더 있음
-          if (!missingMap.has(nameKey)) {
-            missingMap.set(nameKey, {
-              name: company,
-              dbId: String(dir?.dbId || dir?.id || "").trim()
-            });
-          }
+          const nameKey = bare(company);
+          const saved = folderScheduleIdentity.get(String(row.customerScheduleId || "").trim());
+          const sameSchedule = saved && saved.date === row.date && bare(saved.name) === nameKey;
+          const code = normalizeCompanyCode(sameSchedule ? saved.code : row.companyCode || row.code).toLowerCase();
+          const byName = byNameIndex.get(nameKey) || [];
+          const byCode = byCodeIndex.get(code) || [];
+          // 이름과 코드가 서로 다른 업체를 가리킬 때 다른 업체의 저장 버튼을 붙이지 않는다.
+          const both = byName.filter(c => byCode.includes(c));
+          const candidates = both.length ? both : byName;
+          if (candidates.some(hasLink)) return;
+          // 개명·표기 차이로 이름이 없을 때만 단일 코드의 기존 연결을 인정한다.
+          if (!byName.length && byCode.length === 1 && hasLink(byCode[0])) return;
+          const dir = candidates.length === 1 && (both.length || (!byCode.length && (!code || !candidates[0].code))) ? candidates[0] : null;
+          const dbId = String(dir?.dbId || dir?.id || "").trim();
+          const conflict = !dir && !!(byName.length || byCode.length);
+          const key = dbId || nameKey + "|" + code;
+          missingMap.set(key, { name: company, dbId, conflict, directoryName: dir?.name || "" });
         });
         const missing = [...missingMap.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"));
         if (!missing.length) {
@@ -20346,11 +20372,11 @@ ${folderBtn}
         const rows = missing.map((m) => {
           const dbAttr = escapeHtml(m.dbId);
           const idDisabled = m.dbId ? "" : "disabled";
-          const placeholder = m.dbId ? "폴더 공유 URL" : "업체정보관리에서 먼저 등록 필요";
+          const placeholder = m.dbId ? "폴더 공유 URL" : m.conflict ? "업체명·코드 확인 필요" : "업체정보관리에서 먼저 등록 필요";
           return `<div class="customer-alert-row" style="padding:6px 8px;gap:6px;flex-wrap:wrap;">
             <span style="flex:0 0 100px;"><strong>${escapeHtml(m.name)}</strong></span>
             <input type="text" class="inline-input missing-folder-url-input" data-db-id="${dbAttr}" placeholder="${placeholder}" style="flex:1;min-width:160px;" ${idDisabled} />
-            <button type="button" class="btn-sm primary" data-action="missingFolderSaveUrl" data-db-id="${dbAttr}" ${idDisabled}>저장</button>
+            <button type="button" class="btn-sm primary" data-action="missingFolderSaveUrl" data-db-id="${dbAttr}" data-directory-name="${escapeHtml(m.directoryName)}" ${idDisabled}>저장</button>
           </div>`;
         }).join("");
         box.innerHTML =
@@ -20395,13 +20421,16 @@ ${folderBtn}
                 btn.textContent = originalText;
                 return;
               }
+              // 실제 저장 시에도 다른 업체 또는 이미 등록된 주소를 덮어쓰지 않는다.
+              const expectedName = btn.dataset.directoryName;
+              if (!expectedName) throw new Error("업체정보관리에서 업체명을 다시 확인해 주세요.");
               const resp = await fetch(
-                `${SUPABASE_URL}/rest/v1/${SUPABASE_COMPANY_DIRECTORY_TABLE}?id=eq.${encodeURIComponent(dbId)}`,
+                `${SUPABASE_URL}/rest/v1/${SUPABASE_COMPANY_DIRECTORY_TABLE}?select=id&id=eq.${encodeURIComponent(dbId)}&name=eq.${encodeURIComponent(expectedName)}&or=(naver_works_company_share_link.is.null,naver_works_company_share_link.eq.)`,
                 {
                   method: "PATCH",
                   headers: {
                     "Content-Type": "application/json",
-                    Prefer: "return=minimal",
+                    Prefer: "return=representation",
                     apikey: SUPABASE_ANON_KEY,
                     Authorization: `Bearer ${SUPABASE_ANON_KEY}`
                   },
@@ -20412,6 +20441,11 @@ ${folderBtn}
                 const t = await resp.text().catch(() => "");
                 throw new Error(t || `저장 실패 (${resp.status})`);
               }
+              const updated = await resp.json();
+              if (updated.length !== 1 || String(updated[0]?.id) !== dbId) {
+                throw new Error("업체명 또는 폴더 주소가 변경되었습니다. 업체정보관리에서 확인해 주세요.");
+              }
+              btn.blur();
               // 디렉터리 다시 받아 화면 재계산(폴더 URL 등록된 업체는 목록에서 사라짐)
               await pullAdminCompaniesFromSupabaseAndRefresh();
             } catch (e) {
