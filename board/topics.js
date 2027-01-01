@@ -26,7 +26,7 @@ h2{margin:0;font-size:25px;font-weight:700}
 .nm small,.nm strong{display:block;font-size:13px;line-height:1.4;margin-top:2px;font-weight:500;color:#69778a}
 .nm strong{font-weight:700;color:#154d97;word-break:normal}
 .row{border:0;border-top:1px solid #e1e7ee;background:#fff;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
-.row:hover{background:#f7f9fc}.row:focus-visible{outline:3px solid #3279f7;outline-offset:-3px}
+.row:hover{background:#f7f9fc}
 em{font-style:normal;font-size:13px;color:#97400a;background:#ffe3cf;border-radius:5px;padding:1px 6px;margin-left:4px}
 .row>span{padding:5px 16px 6px;min-width:0}.row>span+span{border-left:1px solid #e1e7ee}
 .nm{font-size:18px;font-weight:700;align-self:center;word-break:keep-all}
@@ -70,8 +70,13 @@ h2{font-size:22px;line-height:1.4;letter-spacing:-.045em}.sub{font-size:13px;col
 .row>span{padding:11px 20px;display:flex;flex-direction:column;justify-content:center}
 .row>span+span{border-color:#ebeff6}.row .nm{align-self:stretch;font-size:16px;position:relative;padding-right:32px}
 .nm small{font-size:12px}.nm strong{font-size:12px}.nm:after{content:'';position:absolute;right:16px;top:calc(50% - 5px);width:6px;height:6px;border-right:1.7px solid #8497b0;border-bottom:1.7px solid #8497b0;transform:rotate(45deg)}
-.row[aria-expanded=true] .nm:after{transform:rotate(225deg)}
-.row[aria-expanded=true],.more{background:#f5f8ff}
+.toggle{align-self:flex-start;font:inherit;letter-spacing:inherit;text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.row:has(.toggle[aria-expanded=true]) .nm:after{transform:rotate(225deg)}
+.row:has(.toggle[aria-expanded=true]),.more{background:#f5f8ff}
+.meta{display:flex;align-items:center;gap:9px;margin-top:2px}.meta small{margin:0}
+.yt{display:inline-flex;align-items:center;gap:3px;padding:4px 5px;margin:-4px -5px -4px 0;color:#2452be;font-size:12px;line-height:1.4;font-weight:650;white-space:nowrap;text-decoration:none;border-radius:5px}
+.yt:hover{background:#e8efff;text-decoration:underline;text-underline-offset:2px}
+.toggle:focus-visible,.yt:focus-visible{outline:2px solid #3279f7;outline-offset:2px}
 .t b{font-size:16px}.rate{font-size:13px;color:#2b53b6}.rate.pause{color:#718099}
 .n,.plan,.more,.igline small{font-size:13px;line-height:1.5}.n{color:#61728a;margin-top:3px}.n i{color:#33455f}.plan{margin-top:5px;gap:4px 12px}.plan strong,.plan .done{font-weight:700}.plan strong{color:#234ca8}
 .st,.igslot strong,.igslot a{font-size:12px;font-weight:650;line-height:1.6;padding:1px 7px;border-radius:5px}
@@ -85,7 +90,8 @@ h2{font-size:22px;line-height:1.4;letter-spacing:-.045em}.sub{font-size:13px;col
 @media(max-width:760px){
  .pc-filters{width:100%}.pc-filters button{flex:1;padding:7px 3px;font-size:13px}.top{margin-bottom:12px}.sub{font-size:12px}h2{font-size:19px}
  .row,.more,.igline{grid-template-columns:1fr}.machine span{font-size:12px}.gr.machine{padding:9px 12px}.machine b{font-size:14px}
- .row .nm{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:3px 9px;font-size:17px}
+ .row .nm{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px 9px;font-size:17px}
+ .toggle{align-self:center}.meta{margin-top:0}.yt{padding:7px 6px;margin:-7px -6px -7px 0;font-size:13px}
  .row>span{padding:4px 13px}.row>span+span{border-left:0}.k{font-size:12px}.t b,.igline time{font-size:15px}.row>.todo .n:only-child{display:none}.n,.rate,.plan,.more,.igline small{font-size:12px}
  .igline{padding:13px 14px;gap:5px}.igslots{display:grid;grid-template-columns:1fr;margin-top:6px}.igslot{display:flex;gap:12px}.igslot strong,.igslot a{margin-left:auto}
 }
@@ -161,6 +167,11 @@ function dailyTotal(rows) {
   const { L, S } = counts
   return L && S ? ` · 하루 ${L + S}편 · 롱폼 ${L}편 · 숏폼 ${S}편` : ` · ${L ? '롱폼' : '숏폼'} 하루 ${L + S}편`
 }
+function channelLink(c) {
+  if (!/^UC[\w-]{22}$/.test(c.channelId)) return ''
+  const label = esc(c.name) + ' 유튜브 채널 열기 (새 탭)'
+  return `<a class="yt" href="https://www.youtube.com/channel/${c.channelId}" target="_blank" rel="noopener noreferrer" aria-label="${label}" title="${label}">유튜브 <span aria-hidden="true">↗</span></a>`
+}
 function machineRows() {
   const byKey = q => new Map((q?.channels || []).map(c => [c.key, c.pc === '히든' ? '2' : String(c.pc || '?')]))
   const today = byKey(igToday), next = Date.parse(nextBoard?.day) - Date.parse(igToday?.day) === 86400000 ? byKey(nextBoard) : new Map()
@@ -178,7 +189,10 @@ function machineRows() {
     const [label, cls] = machines[pc]
     return `<div class="gr machine ${cls}"><b>${label}</b><span>${rows.length}개 채널${total}</span></div>` + rows.map(({c, handoff}) => {
       const o = open.has(c.key)
-      return `<button type="button" class="row" data-key="${esc(c.key)}" aria-expanded="${o}"><span class="nm">${esc(c.name)}<small>${G[c.group] || ''}</small>${handoff}</span>${cell(c, 'L')}${cell(c, 'S')}</button>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
+      return `<div class="row" data-key="${esc(c.key)}"><span class="nm">
+        <button type="button" class="toggle" aria-expanded="${o}">${esc(c.name)}</button>
+        <span class="meta"><small>${G[c.group] || ''}</small>${channelLink(c)}</span>${handoff}
+      </span>${cell(c, 'L')}${cell(c, 'S')}</div>${o ? `<div class="more"><div></div>${detail(c, 'L')}${detail(c, 'S')}</div>` : ''}`
     }).join('')
   }).join('') || '<div class="gr">이 PC에 배정된 채널이 없습니다.</div>'
 }
@@ -207,7 +221,13 @@ function render() {
 }
 root.addEventListener('click', e => { const pc=e.target.closest('[data-pc]')
   if(pc){ selectedPC=pc.dataset.pc;render();root.querySelector('[data-pc="'+selectedPC+'"]')?.focus({preventScroll:true});return }
-  const b = e.target.closest('.row'); if (!b) return; const k = b.dataset.key; open.has(k) ? open.delete(k) : open.add(k); render(); root.querySelector(`.row[data-key="${k}"]`)?.focus() })
+  const b = e.target.closest('.row')
+  if (!b || e.target.closest('a')) return
+  const k = b.dataset.key
+  open.has(k) ? open.delete(k) : open.add(k)
+  render()
+  root.querySelector(`.row[data-key="${CSS.escape(k)}"] .toggle`)?.focus({preventScroll:true})
+})
 document.addEventListener('board-day-slots', e => {
   if (!e.detail?.day || !Array.isArray(e.detail.slots)) return
   schedule = e.detail
