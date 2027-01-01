@@ -241,8 +241,8 @@ button.setTrash{color:#a12531;border:1px solid #e9bcc2;background:white;font-siz
 .revDay.missing{background:#f6f8fb;border-color:#e7ebf1}.revDay.missing em,.revDay.missing b{color:#586a83}
 .revDay b,.revDay small,#accounts small{display:block;white-space:nowrap}
 .revDay b{line-height:1.45}.revDay small,#accounts small{font-weight:500;color:#526680}
-#accounts{overflow:auto;max-width:100%}#accounts table{min-width:1120px;font-variant-numeric:tabular-nums}
-#accounts td:nth-last-child(-n+7),#accounts th:nth-last-child(-n+7){text-align:right;white-space:nowrap}
+#accounts{overflow:auto;max-width:100%}#accounts table{min-width:1230px;font-variant-numeric:tabular-nums}
+#accounts td:nth-last-child(-n+9),#accounts th:nth-last-child(-n+9){text-align:right;white-space:nowrap}
 
 :host{display:block;font:14px/1.4 var(--font-anthropic-sans);color:var(--color-fg);font-variant-numeric:tabular-nums;letter-spacing:-.02em;container:queue / inline-size}
 :host([hidden]){display:none!important}
@@ -254,7 +254,9 @@ header strong{font-size:22px;letter-spacing:-.045em}header small{font-size:13px;
 header button,header select,.summary button{padding:8px 12px;font-size:13px}
 #save,#commit,.addTime,.pick{background:var(--blue);border-color:var(--blue)}#batchOpen,#expandHeld{background:#eef3ff;color:#224fb8;border-color:#d9e4fe}
 .summary{border:1px solid var(--rule);border-radius:14px;padding:14px 16px;gap:14px;font-size:14px}
-.summary>span b{font-size:21px}.summary>small{line-height:1.55;font-size:12px}
+.revMonths{display:flex;gap:14px;white-space:nowrap}
+.revMonths span+span{padding-left:14px;border-left:1px solid var(--rule)}
+.revMonths b{display:block;font-size:21px}.summary>small{line-height:1.55;font-size:12px}
 .revDay{padding:7px 11px;border:0}.revDay .stamp{align-items:center}
 nav{padding:14px 0 0;background:none;gap:6px}
 nav button{background:#fff;border:1px solid var(--rule);font-size:13px;padding:7px 12px}
@@ -273,7 +275,7 @@ footer,footer.expanded{background:white;border-left:1px solid var(--rule);box-sh
 footer #count{font-size:17px;color:var(--color-fg)}
 footer #groupMode,footer #dateSort,footer #source,footer #kind,footer input[type=search]{border-color:var(--rule);padding:9px}
 footer .shelfGroup{border-radius:10px}#bin{background:#fff8f8;border-color:#e4b1b9}
-@container queue (max-width:1480px){
+@container queue (max-width:1600px){
  .revDays{order:4;flex-basis:100%}
 }
 @container queue (max-width:1060px){
@@ -294,7 +296,8 @@ footer .shelfGroup{border-radius:10px}#bin{background:#fff8f8;border-color:#e4b1
 }
 @container queue (max-width:800px){#notice{top:94px}header small{flex:1}header strong{font-size:20px}header{gap:6px}header button,header select{padding:7px;font-size:13px}header #day{flex-basis:60%}header .end{margin-left:0}}
 @container queue (max-width:570px){
- .summary>small{display:none}.summary>span,.summary button{font-size:12px}.summary>span b{font-size:17px}
+ .summary>small{display:none}.revMonths,.summary button{font-size:12px}.revMonths b{font-size:17px}
+ .revMonths{gap:8px}.revMonths span+span{padding-left:8px}.summary button{padding:7px}
  .revDay{grid-template-columns:90px minmax(0,1fr) 105px;gap:4px;padding:6px}.revDay b{font-size:13px}.revDay small{font-size:11px}
 }
 @container queue (max-width:350px){
@@ -394,29 +397,43 @@ function incomeMarkup(rows,date,card){
  const cls=label==='확정'?'':value==null?'missing':'forecast'
  return '<div class="revDay '+cls+'"><div class="stamp">'+date.slice(5).replace('-','/')+'<em>'+label+'</em></div><b>'+ (value==null?'—':won(value))+'</b>'+prev+'</div>'
 }
+function monthAmount(row,month){
+ if(row?.month===month&&Number.isFinite(row.month_total))return row.month_total
+ if(row?.prev_month===month&&Number.isFinite(row.prev_month_total))return row.prev_month_total
+ return Number.isFinite(row?.months?.[month])?row.months[month]:null
+}
 function finances(){
  const records=window.dash.data('revenue').data||[], y=window.dash.data('ypp').data||[]
  const latest=new Map()
  for(const r of records)if(r.uc&&r.ok!==false&&(!latest.has(r.uc)||r.read_at>latest.get(r.uc).read_at))latest.set(r.uc,r)
  const shown=q.channels.filter(managed)
- const data=[...latest.values()].filter(r=>shown.some(c=>norm(r.channel)===norm(c.name))),month=data.map(r=>r.month).filter(Boolean).sort().pop()
+ const data=[...latest.values()].filter(r=>shown.some(c=>norm(r.channel)===norm(c.name)))
  const dates=incomeDates(q.day)
- const valid=data.filter(r=>r.month===month&&Number.isFinite(r.month_total))
- const total=valid.length?won(valid.reduce((n,r)=>n+r.month_total,0)):'미집계'
+ const month=q.day.slice(0,7)
+ const previous=new Date(Date.parse(month+'-01T00:00:00Z')-86400000).toISOString().slice(0,7)
+ const months=[month,previous].map(key=>{
+  const amounts=data.map(r=>monthAmount(r,key)).filter(Number.isFinite)
+  const sum=amounts.length?won(amounts.reduce((a,b)=>a+b,0)):'미집계'
+  const partial=amounts.length>0&&amounts.length<data.length
+  return {key,count:amounts.length,total:sum,partial}
+ })
  const accounts=shown.map(c=>{
   const row=y.filter(r=>r.key===c.key).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]
   const rev=data.find(r=>norm(r.channel)===norm(c.name))
-  return {...c,status:row?.status||'미확인',at:row?.day,month:rev?.month===month?rev?.month_total:null,revenue:rev}
+  return {...c,status:row?.status||'미확인',at:row?.day,month:monthAmount(rev,month),revenue:rev}
  })
  const expanded=!el('#accounts').hidden
- el('.summary').innerHTML=`<span>${esc(month||'이번 달')} 총 예상 수익<b style="display:block">${total}</b></span><div class="revDays" title="확정은 유튜브 일별 집계 기준이며 최종 정산액과 다를 수 있습니다.">${dates.map(d=>incomeMarkup(data,d,true)).join('')}</div><small>파트너 승인 기록 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 수익 집계 ${valid.length}개</small><button class="end" aria-expanded="${expanded}">계정별 수익 ${expanded?'▴':'▾'}</button>`
+ const monthCards=months.map(m=>`<span>${esc(m.key)} ${m.partial?'일부 집계':'총 예상 수익'}<b>${m.total}</b></span>`).join('')
+ el('.summary').innerHTML=`<div class="revMonths" title="월별 합계에는 유튜브가 아직 집계하지 않은 날짜의 일별 예상치는 포함되지 않습니다.">${monthCards}</div><div class="revDays" title="확정은 유튜브 일별 집계 기준이며 최종 정산액과 다를 수 있습니다.">${dates.map(d=>incomeMarkup(data,d,true)).join('')}</div><small>파트너 승인 기록 ${accounts.filter(c=>c.status==='파트너 승인됨').length}개 · 수익 집계 ${months[0].count}개</small><button class="end" aria-expanded="${expanded}">계정별 수익 ${expanded?'▴':'▾'}</button>`
  el('.summary button').onclick=e=>{
   const box=el('#accounts');box.hidden=!box.hidden
   e.currentTarget.setAttribute('aria-expanded',String(!box.hidden))
   e.currentTarget.textContent='계정별 수익 '+(box.hidden?'▾':'▴')
  }
  const dailyCells=rows=>dates.map(d=>incomeMarkup(rows,d,false)).join('')
- el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>파트너 승인 기록</th><th>확인일</th><th>월 누적</th>'+dates.map(d=>'<th>'+d.slice(5).replace('-','/')+'</th>').join('')+'</tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td>${dailyCells(c.revenue?[c.revenue]:[])}</tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td><td>${total}</td>${dailyCells(data)}</tr></tfoot></table>`
+ const monthHeaders=months.map(m=>`<th>${esc(m.key)} 누적</th>`).join('')
+ const monthTotals=months.map(m=>`<td>${m.total}${m.partial?'<small>일부 집계</small>':''}</td>`).join('')
+ el('#accounts').innerHTML='<table><thead><tr><th>유튜브 계정</th><th>파트너 승인 기록</th><th>확인일</th>'+monthHeaders+dates.map(d=>'<th>'+d.slice(5).replace('-','/')+'</th>').join('')+'</tr></thead><tbody>'+accounts.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.status)}</td><td>${esc(c.at||'—')}</td><td>${won(c.month)}</td><td>${won(monthAmount(c.revenue,previous))}</td>${dailyCells(c.revenue?[c.revenue]:[])}</tr>`).join('')+`</tbody><tfoot><tr><td colspan="3">집계 계정 합계</td>${monthTotals}${dailyCells(data)}</tr></tfoot></table>`
  return accounts
 }
 function film(id,z,q=days[0]){
